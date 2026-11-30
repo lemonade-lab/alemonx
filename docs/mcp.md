@@ -137,10 +137,17 @@ Git 版本查询读取已拉取的远程引用。需要最新引用时，在确�
 2. 用 `alemonjs_list_robot_operations` 按 `status: "failed"` 查近期失败，按 `taskId` 调用 `alemonjs_get_project_task` 查看时间、步骤和脱敏输出。工作台 HTTP 合并实时任务、持久化任务和仍在保留期内的事件日志，每个机器人最多列出近期 40 条。事件日志的保留期最长为 7 天，并受存储上限限制。CLI 连接可查看本 MCP 进程的任务。
 3. 用 `alemonjs_get_robot_logs` 的 `background` 模式默认读取 stdout 和 stderr，可用 `since`、`until`、`query` 和 `page` 缩小范围。AlemonJS 默认把 `logger.error` 的控制台输出写到 stdout。仅需查看某个通道时可指定 `source: "out"` 或 `source: "err"`，响应中的 `sourceFilter` 显示实际使用的来源筛选。时间范围采用带时区的 RFC3339。带时间戳的行会返回 `timestamp`。PM2 诊断只连接已有守护进程。后台日志从可信的进程登记或保存的进程列表定位，包含可归属的默认命名 `pm2-logrotate` 归档及系统 `logrotate` 的编号归档（普通或 gzip）。`readScope` 返回实际读取的当前文件数、归档数和限制，以及所选通道读取到的行数和时间跨度。每次最多 16 个文件，每个文件最多读取 4 MiB 和 20,000 行。普通文件从尾部读取，gzip 归档从开头限量解压。`undatedExcluded` 表示因日期或时间范围筛选而排除的匹配行数。`truncated` 为真表示部分文件或内容未读入。
 
+诊断的 `runtimeBindings` 提供登录标识、QQ 应用 ID、后端来源地址及渠道模式，方便重启前核对目标。工作台观测到本次 PM2 启动后的平台就绪事件时，`platformConnection` 返回 `ready_observed` 和事件时间。
+
+要重启单个后台进程，从诊断选择 `online` 进程，并将它的 `id` 和 `pid` 分别作为 `processId` 和 `expectedPid` 传给 `alemonjs_restart_robot_process`，附上项目 `root` 和 `confirm: true`。保存返回的任务 ID，待任务完成后重新读取诊断，核对新 PID、端口和应用状态。MCP 在重启前查询当前 PM2 登记，目标 PID 变化时拒绝执行。
+
+`alemonjs_get_package_runtime_config` 和 `alemonjs_get_catalog_package_config` 用 `configured` 表示字段是否已有值。凭据值不会通过这些接口返回，MCP 也拒绝直接读取 `alemon.config.yaml`。
+
 ## 推荐的 Agent 工作流
 
 1. 读取 `alemonjs://mcp/capabilities`。
 2. 用 `alemonjs_project_status`、`alemonjs_list_project_files` 了解目标项目。
+   大项目可传 `limit` 启用分页（每页最多 200 个文件），并用上次返回的 `nextCursor` 继续。可传 `directory` 限定项目内的子目录。
 3. 读取必要的源码文件，提出修改和影响说明。
 4. 得到用户确认后，以 `confirm: true` 写入文件或调用 `alemonjs_start_project_action`。
 5. 保存提交结果中的任务 ID，用 `alemonjs_get_project_task` 查看执行结果。

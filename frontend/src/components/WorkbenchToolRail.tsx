@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { FolderTree, House, Settings } from 'lucide-react'
 import { Button } from './Button'
 import { DSHWhaleIcon } from './DSHWhaleIcon'
+import { ExperimentalBadge } from './ExperimentalBadge'
 import { WorkbenchTools } from './WorkbenchTools'
 import { useWorkbenchWindowDrag } from '../hooks/useWorkbenchWindowDrag'
 import { useViewportPopoverPosition } from '../hooks/useViewportPopoverPosition'
@@ -11,6 +12,7 @@ export type WorkbenchToolAction = {
   id: string
   label: string
   icon: ReactNode
+  experimental?: boolean
   activate: () => void
 }
 
@@ -33,18 +35,24 @@ function RailButton({
   tooltip = label,
   icon,
   active,
+  experimental,
   onClick
 }: {
   label: string
   tooltip?: string
   icon: ReactNode
   active?: boolean
+  experimental?: boolean
   onClick: () => void
 }) {
   const id = useId()
+  const badgeId = experimental ? `${id}-experimental` : undefined
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
+  const description = [badgeId, visible && tooltip !== label ? id : undefined]
+    .filter(Boolean)
+    .join(' ') || undefined
   const position = useViewportPopoverPosition({
     anchor: null,
     anchorRef: trigger,
@@ -59,10 +67,10 @@ function RailButton({
         ref={trigger}
         type="button"
         variant="icon"
-        className="size-8 shrink-0 [&>svg]:size-4 aria-[current=page]:bg-(--theme-accent-soft)! aria-[current=page]:text-(--theme-accent-text)!"
+        className="relative size-8 shrink-0 [&>svg]:size-4 aria-[current=page]:bg-(--theme-accent-soft)! aria-[current=page]:text-(--theme-accent-text)!"
         aria-label={label}
         aria-current={active ? 'page' : undefined}
-        aria-describedby={visible && tooltip !== label ? id : undefined}
+        aria-describedby={description}
         onPointerEnter={event => {
           if (event.pointerType !== 'touch') setVisible(true)
         }}
@@ -86,6 +94,7 @@ function RailButton({
         }}
       >
         {icon}
+        {badgeId && <ExperimentalBadge id={badgeId} className="-right-1 -bottom-0.5" />}
       </Button>
       {visible && createPortal(
         <div
@@ -196,6 +205,7 @@ export function WorkbenchToolRail({
               key={tool.id}
               label={tool.label}
               icon={tool.icon}
+              experimental={tool.experimental}
               active={activeSystemTool === tool.id}
               onClick={tool.activate}
             />

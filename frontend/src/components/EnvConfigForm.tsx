@@ -1,15 +1,14 @@
-import { useNavigationState } from '../hooks/useNavigationState'
 import { useStoreState } from '../store/guideStore'
 import { useEffect } from 'react'
-import { ClipboardList, FileText, KeyRound, Plus, Trash2 } from 'lucide-react'
-import { Tabs } from './Tabs'
+import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import { RobotPanel } from './RobotPanel'
-import { SourceTextarea } from './SourceTextarea'
+import { OpenTextFileButton } from './OpenTextFileButton'
 
 type Entry = { key: string; value: string }
 type Props = {
   content: string
   onChange: (content: string) => void
+  onOpenText: () => void
 }
 
 function parse(content: string): Entry[] {
@@ -43,8 +42,7 @@ function sameEntries(left: Entry[], right: Entry[]) {
   )
 }
 
-export function EnvConfigForm({ content, onChange }: Props) {
-  const [mode, setMode] = useNavigationState<'visual' | 'text'>('env.editor', [], 'visual', ['visual', 'text'])
+export function EnvConfigForm({ content, onChange, onOpenText }: Props) {
   const [entries, setEntries] = useStoreState<Entry[]>([])
   useEffect(() => {
     const next = parse(content)
@@ -57,54 +55,16 @@ export function EnvConfigForm({ content, onChange }: Props) {
     setEntries(next)
     onChange(serialize(next))
   }
-  const editor = (
-    <Tabs
-      ariaLabel=".env 编辑模式"
-      value={mode}
-      onChange={setMode}
-      variant="segmented"
-      items={[
-        {
-          id: 'visual',
-          label: '表单',
-          icon: <ClipboardList className="size-3.5" />
-        },
-        { id: 'text', label: '文本', icon: <FileText className="size-3.5" /> }
-      ]}
-    />
-  )
   const inputClass =
     'min-h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2.5 font-mono text-sm text-slate-700 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
-  if (mode === 'text')
-    return (
-      <RobotPanel
-        scrollBody
-        bodyKey={mode}
-        className="env-config-form max-w-190"
-        icon={<KeyRound className="size-4" />}
-        title="环境变量"
-        description="管理密钥、端口和第三方服务地址"
-        actions={editor}
-      >
-        <SourceTextarea
-            file=".env"
-            aria-label="编辑 .env"
-          className="min-h-72 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 font-mono text-sm text-slate-700 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-          content={content}
-          onChange={onChange}
-          placeholder={'BOT_TOKEN=\nPORT=17117'}
-        />
-      </RobotPanel>
-    )
   return (
     <RobotPanel
       scrollBody
-      bodyKey={mode}
       className="env-config-form max-w-190"
       icon={<KeyRound className="size-4" />}
       title="环境变量"
       description="管理密钥、端口和第三方服务地址"
-      actions={editor}
+      actions={<OpenTextFileButton file=".env" onOpen={onOpenText} />}
     >
       <div className="grid gap-2">
         {entries.map((entry, index) => (

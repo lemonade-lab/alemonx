@@ -3003,28 +3003,24 @@ select.git-clone-input {
   scrollbar-width: thin;
 }
 
-.console-page::-webkit-scrollbar,
-.file-editor textarea::-webkit-scrollbar {
+.console-page::-webkit-scrollbar {
   height: 8px;
   width: 8px;
 }
 
-.console-page::-webkit-scrollbar-track,
-.file-editor textarea::-webkit-scrollbar-track {
+.console-page::-webkit-scrollbar-track {
   background: transparent;
   margin: 10px 2px;
 }
 
-.console-page::-webkit-scrollbar-thumb,
-.file-editor textarea::-webkit-scrollbar-thumb {
+.console-page::-webkit-scrollbar-thumb {
   background: rgb(138 133 124 / 0.32);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
 }
 
-.console-page::-webkit-scrollbar-thumb:hover,
-.file-editor textarea::-webkit-scrollbar-thumb:hover {
+.console-page::-webkit-scrollbar-thumb:hover {
   background-color: rgb(104 100 92 / 0.56);
 }
 
@@ -3340,27 +3336,14 @@ select.git-clone-input {
 .config-form .primary-button {
   justify-self: end;
 }
-.editor-mode button.active {
-  background: var(--theme-accent-soft);
-  color: var(--theme-accent-text);
-  font-weight: 700;
-}
 .config-section[open] summary {
   border-bottom: 1px solid var(--theme-border-default);
 }
 .config-section[open] summary::after {
   transform: rotate(90deg);
 }
-.file-editor > header {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-}
 .config-form-header .primary-button:disabled {
   opacity: 0.55;
-}
-.file-editor > header h2 {
-  margin: 0;
 }
 
 .robot-root {
@@ -3397,30 +3380,6 @@ select.git-clone-input {
   border-bottom: 2px solid var(--theme-accent);
   color: var(--theme-accent-text);
   font-weight: 700;
-}
-
-.file-editor {
-  max-width: 760px;
-}
-
-.file-editor h2 {
-  color: var(--theme-text-strong);
-  font:
-    700 0.86rem/1 Inter,
-    sans-serif;
-  margin: 0 0 12px;
-}
-.file-editor textarea {
-  border: 1px solid var(--theme-border-default);
-  border-radius: 8px;
-  font:
-    0.78rem ui-monospace,
-    monospace;
-  height: 320px;
-  margin-bottom: 10px;
-  padding: 10px;
-  resize: vertical;
-  width: 100%;
 }
 
 .robot-actions {
@@ -6047,17 +6006,8 @@ textarea:hover {
 .git-release-panel {
   max-width: 760px;
 }
-.file-editor > header,
 .release-toolbar {
   min-height: 52px;
-}
-.file-editor {
-  border-color: var(--line);
-  border-radius: var(--radius-surface);
-}
-.file-editor textarea {
-  border-color: var(--line-strong);
-  border-radius: var(--radius-control);
 }
 .environment-panel,
 .operation-tasks-popover {
@@ -7517,9 +7467,9 @@ button > svg,
   gap: 5px;
   min-height: 44px;
   min-width: 0;
-  padding: 6px 2px;
+  padding: 16px 2px 6px;
 }
-.control-quick-actions button > span:last-child {
+.control-quick-actions [data-quick-action-label] {
   line-height: 1.15;
   overflow: hidden;
   text-align: center;
@@ -9066,7 +9016,7 @@ button > svg,
   border-top: 1px solid var(--theme-border-subtle);
   padding-top: calc(var(--spacing) * 2);
 }
-.robot-workspace-controls .control-quick-actions button > span:last-child {
+.robot-workspace-controls .control-quick-actions [data-quick-action-label] {
   font-size: 0.6875rem;
 }
 .robot-workspace-controls .control-navigation > :not([data-project-navigation]) {

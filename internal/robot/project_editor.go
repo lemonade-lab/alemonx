@@ -58,12 +58,34 @@ func projectText(content string) ProjectTextFile {
 	return ProjectTextFile{Content: content, Revision: fileContentRevision(content)}
 }
 
+const missingProjectConfigRevision = "missing"
+
+func isOptionalProjectConfig(name string) bool {
+	return name == ".env" || name == ".npmrc" || name == "alemon.config.yaml"
+}
+
+// Directory listings and automation continue to use the ordinary path
+// exclusions. Only the workbench text editor opens the exact root dotfiles.
+func workspaceProjectTextPath(root, name string) (string, error) {
+	if name == ".env" || name == ".npmrc" {
+		project, err := projectPath(root)
+		if err != nil {
+			return "", err
+		}
+		return resolveManagedProjectFile(project, name)
+	}
+	return managedProjectFile(root, name)
+}
+
 func (Manager) ReadWorkspaceProjectText(root, name string) (ProjectTextFile, error) {
-	path, err := managedProjectFile(root, name)
+	path, err := workspaceProjectTextPath(root, name)
 	if err != nil {
 		return ProjectTextFile{}, err
 	}
 	data, _, err := readRegularProjectFile(path)
+	if errors.Is(err, os.ErrNotExist) && isOptionalProjectConfig(name) {
+		return ProjectTextFile{Revision: missingProjectConfigRevision}, nil
+	}
 	if err != nil {
 		return ProjectTextFile{}, err
 	}
@@ -73,7 +95,7 @@ func (Manager) ReadWorkspaceProjectText(root, name string) (ProjectTextFile, err
 	return projectText(string(data)), nil
 }
 
-// SaveWorkspaceProjectText updates an existing file only when its contents
+// SaveWorkspaceProjectText updates a file only when its contents
 // still match the revision presented by the editor. Each workbench write is
 // serialized with other editor saves and managed runtime config changes.
 func (Manager) SaveWorkspaceProjectText(root, name, content, revision string) (ProjectTextFile, error) {
@@ -92,11 +114,27 @@ func (Manager) SaveWorkspaceProjectText(root, name, content, revision string) (P
 	}
 	defer lockProjectFiles(project)()
 
-	path, err := managedProjectFile(project, name)
+	path, err := workspaceProjectTextPath(project, name)
 	if err != nil {
 		return ProjectTextFile{}, err
 	}
+	if sameWorkspacePath(path, filepath.Join(project, ".npmrc")) && looksLikeYAMLConfig(content) {
+		return ProjectTextFile{}, errNpmrcLooksLikeYAML
+	}
+	configYAML := sameWorkspacePath(path, filepath.Join(project, "alemon.config.yaml"))
+	if configYAML {
+		content = normalizeRuntimeConfigYAML(content)
+	}
 	data, info, err := readRegularProjectFile(path)
+	if errors.Is(err, os.ErrNotExist) && isOptionalProjectConfig(name) {
+		if revision != missingProjectConfigRevision {
+			return ProjectTextFile{}, ErrProjectFileRevision
+		}
+		if err := createProjectConfigFile(path, content); err != nil {
+			return ProjectTextFile{}, err
+		}
+		return projectText(content), nil
+	}
 	if err != nil {
 		return ProjectTextFile{}, err
 	}
@@ -105,8 +143,7 @@ func (Manager) SaveWorkspaceProjectText(root, name, content, revision string) (P
 		return ProjectTextFile{}, ErrProjectFileNotText
 	}
 	mode := info.Mode().Perm()
-	if sameWorkspacePath(path, filepath.Join(project, "alemon.config.yaml")) {
-		content = normalizeRuntimeConfigYAML(content)
+	if configYAML {
 		mode = 0o600
 	}
 	if revision != fileContentRevision(current) && content != current {
@@ -114,7 +151,7 @@ func (Manager) SaveWorkspaceProjectText(root, name, content, revision string) (P
 	}
 	if content != current {
 		err := writeFileAtomicallyAfterCheck(path, []byte(content), mode, func() error {
-			if _, err := managedProjectFile(project, name); err != nil {
+			if _, err := workspaceProjectTextPath(project, name); err != nil {
 				return ErrProjectFileRevision
 			}
 			latest, latestInfo, err := readRegularProjectFile(path)
@@ -128,4 +165,24 @@ func (Manager) SaveWorkspaceProjectText(root, name, content, revision string) (P
 		}
 	}
 	return projectText(content), nil
+}
+
+func createProjectConfigFile(path, content string) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return ErrProjectFileRevision
+	}
+	if err != nil {
+		return fmt.Errorf("保存失败：%w", err)
+	}
+	_, writeErr := io.WriteString(file, content)
+	if writeErr == nil {
+		writeErr = file.Sync()
+	}
+	closeErr := file.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		_ = os.Remove(path)
+		return fmt.Errorf("保存失败：%w", err)
+	}
+	return nil
 }

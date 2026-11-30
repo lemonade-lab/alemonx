@@ -42,13 +42,15 @@ export function ExplorerFileEditor({
   file,
   projectName,
   draft,
-  onDraftChange
+  onDraftChange,
+  onSaved
 }: {
   root: string
   file: string
   projectName: string
   draft?: ExplorerFileDraft
   onDraftChange: (draft?: ExplorerFileDraft) => void
+  onSaved: (result: { content: string; revision: string }) => void
 }) {
   const dispatch = useDispatch<typeof store.dispatch>()
   const args = { root, file }
@@ -94,6 +96,7 @@ export function ExplorerFileEditor({
         )
       )
       onDraftChange()
+      onSaved(result)
       setNotice('已保存')
       setReloadError('')
     } catch (failure) {

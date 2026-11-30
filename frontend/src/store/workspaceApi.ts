@@ -1493,8 +1493,14 @@ export const workspaceApi = createApi({
       invalidatesTags: (result, _error, { root, file }) => result ? [
         { type: 'RobotFile', id: `${root}:${file}` },
         { type: 'GitStatus', id: root },
-        ...(file === 'alemon.config.yaml' ? ['PackageConfig' as const] : []),
-        ...(file === 'package.json' ? [{ type: 'PackageManifest' as const, id: root }] : [])
+        ...(file === 'alemon.config.yaml' ? [
+          'PackageConfig' as const,
+          { type: 'WorkspaceProjectDirectory' as const, id: JSON.stringify([root, '']) }
+        ] : []),
+        ...(file === 'package.json' ? [
+          { type: 'PackageManifest' as const, id: root },
+          { type: 'NpmStatus' as const, id: root }
+        ] : [])
       ] : []
     }),
     robotFile: build.query<RobotResult, { root: string; file: string }>({
@@ -1590,17 +1596,6 @@ export const workspaceApi = createApi({
           tags.push({ type: 'PackageConfig' })
         return tags
       }
-    }),
-    writePackageManifest: build.mutation<
-      RobotResult,
-      { root: string } & PackageManifest
-    >({
-      query: body => ({ url: 'robot/manifest', method: 'PUT', body }),
-      invalidatesTags: (_result, _error, body) => [
-        { type: 'PackageManifest', id: body.root },
-        { type: 'GitStatus', id: body.root },
-        { type: 'NpmStatus', id: body.root }
-      ]
     }),
     writePackageConfig: build.mutation<
       RobotResult,
@@ -1768,7 +1763,6 @@ export const {
   useRobotOperationMutation,
   useStartRobotTaskMutation,
   useWriteRobotFileMutation,
-  useWritePackageManifestMutation,
   useWritePackageConfigMutation,
   useSaveRobotLoginMutation,
   useInitializeGitMutation

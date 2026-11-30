@@ -37,8 +37,8 @@ var pm2Snapshots = struct {
 	entries map[string]*pm2Snapshot
 }{entries: make(map[string]*pm2Snapshot)}
 
-// A status poll can use an installed CLI but must never provision a package.
-func pm2ReadLauncher(root string) (name string, prefix []string, err error) {
+// installedPM2Launcher resolves an existing CLI without provisioning one.
+func installedPM2Launcher(root string) (name string, prefix []string, err error) {
 	switch {
 	case localPM2(root):
 		if packagemanager.UsesBunRuntime(root) {
@@ -129,7 +129,7 @@ func pm2JList(ctx context.Context, root string, shared bool) ([]PM2Process, erro
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	name, prefix, err := pm2ReadLauncher(root)
+	name, prefix, err := installedPM2Launcher(root)
 	if err != nil {
 		return nil, err
 	}

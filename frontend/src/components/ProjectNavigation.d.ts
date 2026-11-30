@@ -6,6 +6,7 @@ export type ProjectNavigationItem = {
   icon: ReactNode
   onSelect: () => void
   loading?: boolean
+  experimental?: boolean
   children?: Array<{
     id: string
     label: string

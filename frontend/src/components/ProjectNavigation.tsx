@@ -1,9 +1,11 @@
 import { Check, ChevronRight, LoaderCircle } from 'lucide-react'
+import cn from 'classnames'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useViewportPopoverPosition } from '../hooks/useViewportPopoverPosition'
 import { useIsMobileViewport } from '../hooks/useIsMobileViewport'
 import type { ProjectNavigationProps } from './ProjectNavigation.d'
+import { ExperimentalBadge } from './ExperimentalBadge'
 
 const itemClass =
   'flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition hover:bg-(--theme-surface-hover)'
@@ -113,6 +115,8 @@ export function ProjectNavigation({
         const loading = item === loadingItem
         const hasSubitems = Boolean(item.children?.length)
         const open = expanded?.id === item.id
+        const badgeId = item.experimental ? `${id}-experimental-${item.id}` : undefined
+        const hasTrailingIcon = loading || hasSubitems || (dropdown && active)
         return (
           <Fragment key={item.id}>
             <button
@@ -126,8 +130,10 @@ export function ProjectNavigation({
                 trigger.current = event.currentTarget
                 setExpandedID(open ? null : item.id)
               }}
-              className={dropdown ? rowClass : `${rowClass} ${active || open ? selectedClass : normalClass}`}
+              className={cn(rowClass, !dropdown && (active || open ? selectedClass : normalClass), badgeId && 'relative')}
               aria-current={active ? 'page' : undefined}
+              aria-label={badgeId ? item.label : undefined}
+              aria-describedby={badgeId}
               aria-busy={loading || undefined}
               aria-expanded={hasSubitems ? open : undefined}
               aria-controls={open ? id : undefined}
@@ -149,6 +155,9 @@ export function ProjectNavigation({
                 />
               )}
               {dropdown && active && !hasSubitems && !loading && <Check className="ml-auto size-4 shrink-0" aria-hidden="true" />}
+              {badgeId && (
+                <ExperimentalBadge id={badgeId} className={hasTrailingIcon ? 'top-0.5 right-8' : 'top-0.5 right-1'} />
+              )}
             </button>
             {(dropdown || inlineSubmenu) && open && submenu}
           </Fragment>

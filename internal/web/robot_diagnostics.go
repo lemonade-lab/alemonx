@@ -92,6 +92,13 @@ func (s *server) robotDiagnosticSnapshot(ctx context.Context, root string) robot
 		}
 	}
 	report.LocalRuntime = latest
+	if latest == nil || latest.Status != "running" {
+		key := robotLoginKey(root)
+		s.mu.RLock()
+		observation := s.backgroundPlatformReady[key]
+		s.mu.RUnlock()
+		report.PlatformConnection = observedBackgroundPlatform(observation, report.PM2.Processes)
+	}
 	return report
 }
 

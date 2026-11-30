@@ -114,10 +114,17 @@ The workbench **Runtime → Production Diagnostics** view and MCP use the same p
 2. Filter `alemonjs_list_robot_operations` with `status: "failed"`, then call `alemonjs_get_project_task` by task ID for its timeline and redacted output. Workbench HTTP merges live tasks, durable MCP tasks, and retained journal entries and returns at most 40 recent operations per project. The journal retains up to seven days within its size limit. For asynchronous operations, Workbench HTTP records `mcp.task.accepted` before execution and `mcp.task.result` after execution. Save the task ID to look up the initiating account, robot, and outcome after a restart, even after journal expiry. If no outcome was recorded before restart, the task is marked `interrupted` with an unknown result. The workbench does not replay it.
 3. For `alemonjs_get_robot_logs` in `background` mode, the default reads both stdout and stderr. Use `since`, `until`, `query`, or `page` to narrow the results. AlemonJS sends the console output from `logger.error` to stdout by default. To inspect a single stream, select `source: "out"` or `source: "err"`. The response reports the applied stream filter in `sourceFilter`. Use RFC3339 timestamps for time ranges. PM2 reads use the existing daemon or its saved process list and include attributable archives using the default `pm2-logrotate` naming convention or numbered system `logrotate` files (plain or gzip). `readScope` records the active and archived file counts and limits, as well as the scanned line count and timestamp span for the selected streams. Each query reads up to 16 files, with up to 4 MiB and 20,000 lines per file. Reads use the tail of plain files and a bounded decompressed prefix for gzip archives. `undatedExcluded` counts matching lines omitted by date or time-range filters. A true `truncated` flag indicates skipped files or content.
 
+The `runtimeBindings` diagnostic field reports the login identifier, QQ app ID, backend origins, and channel mode so operators can check the target. When the workbench observes a platform-ready event after the current PM2 start, `platformConnection` reports `ready_observed` with the event timestamp.
+
+To restart one background process, select an `online` process from diagnostics. Call `alemonjs_restart_robot_process` with the project `root`, its `id` as `processId`, its `pid` as `expectedPid`, and `confirm: true`. Save the task ID. After the task completes, check diagnostics again for the new PID, ports, and application health. The tool checks the current PM2 registration and rejects a changed PID.
+
+`alemonjs_get_package_runtime_config` and `alemonjs_get_catalog_package_config` use `configured` to indicate whether values are present. Credential values are omitted, and MCP rejects direct reads of `alemon.config.yaml`.
+
 ## Recommended agent workflow
 
 1. Read `alemonjs://mcp/capabilities`.
 2. Use `alemonjs_project_status` and `alemonjs_list_project_files` to understand the target project.
+   For large projects, pass `limit` to page through up to 200 paths at a time, then use `nextCursor` to continue. Pass `directory` to restrict the listing to a project subdirectory.
 3. Read the necessary source files and propose changes with their impact.
 4. After user confirmation, write files with `confirm: true` or call `alemonjs_start_project_action`.
 5. Poll long operations with `alemonjs_get_project_task` until `completed` or `failed`.

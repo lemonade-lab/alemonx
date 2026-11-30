@@ -47,7 +47,12 @@ type robotLoginWatcher struct {
 	startedAt time.Time
 }
 
-func (s *server) startRobotLoginWatcher(root string, startedAt time.Time, background bool) {
+type backgroundPlatformObservation struct {
+	runStartedAt time.Time
+	readyAt      time.Time
+}
+
+func robotLoginKey(root string) string {
 	key := filepath.Clean(root)
 	if resolved, err := filepath.EvalSymlinks(key); err == nil {
 		key = resolved
@@ -55,6 +60,11 @@ func (s *server) startRobotLoginWatcher(root string, startedAt time.Time, backgr
 	if runtime.GOOS == "windows" {
 		key = strings.ToLower(key)
 	}
+	return key
+}
+
+func (s *server) startRobotLoginWatcher(root string, startedAt time.Time, background bool) {
+	key := robotLoginKey(root)
 	s.mu.Lock()
 	previous := s.loginWatchers[key]
 	if previous != nil && previous.startedAt.After(startedAt) {
@@ -70,6 +80,7 @@ func (s *server) startRobotLoginWatcher(root string, startedAt time.Time, backgr
 		s.loginWatchers = make(map[string]*robotLoginWatcher)
 	}
 	s.loginWatchers[key] = watcher
+	delete(s.backgroundPlatformReady, key)
 	s.mu.Unlock()
 
 	go func() {
@@ -119,6 +130,9 @@ func (s *server) watchRobotLoginEvents(ctx context.Context, root string, started
 	readEvents := func() {
 		journal.read(ctx, eventsPath, func(record robotCBPFileRecord) {
 			if record.At >= startedAt.UnixMilli()-1000 {
+				if background && record.Name == "connection.ready" && record.Data != nil {
+					s.observeBackgroundPlatformReady(root, startedAt, time.UnixMilli(record.At))
+				}
 				publish(record.Name, record.Data)
 			}
 		})
@@ -149,6 +163,36 @@ func (s *server) watchRobotLoginEvents(ctx context.Context, root string, started
 			}
 		}
 	}
+}
+
+func (s *server) observeBackgroundPlatformReady(root string, startedAt, readyAt time.Time) {
+	if readyAt.Before(startedAt) || readyAt.After(time.Now()) {
+		return
+	}
+	key := robotLoginKey(root)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// An older watcher must not publish readiness after being replaced.
+	if current := s.loginWatchers[key]; current == nil || !current.startedAt.Equal(startedAt) {
+		return
+	}
+	if s.backgroundPlatformReady == nil {
+		s.backgroundPlatformReady = make(map[string]backgroundPlatformObservation)
+	}
+	s.backgroundPlatformReady[key] = backgroundPlatformObservation{runStartedAt: startedAt, readyAt: readyAt}
+}
+
+func observedBackgroundPlatform(platform backgroundPlatformObservation, pm2 []robot.DiagnosticPM2Process) robot.DiagnosticSignal {
+	unknown := robot.DiagnosticSignal{State: "unknown", Evidence: "platform_session_not_observed"}
+	if platform.readyAt.IsZero() || len(pm2) != 1 {
+		return unknown
+	}
+	p := pm2[0]
+	if p.Status != "online" || p.PID <= 0 || p.StartedAt == nil ||
+		p.StartedAt.Before(platform.runStartedAt) || p.StartedAt.After(platform.readyAt) {
+		return unknown
+	}
+	return robot.DiagnosticSignal{State: "ready_observed", Evidence: "platform_ready_event_after_pm2_start", ObservedAt: &platform.readyAt}
 }
 
 func robotLoginProcessActive(processes []robot.PM2Process) bool {

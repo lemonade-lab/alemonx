@@ -17,8 +17,6 @@ export type NavigationArea =
   | 'git.tab'
   | 'environment.section'
   | 'system-plugins.section'
-  | 'env.editor'
-  | 'npmrc.editor'
   | 'robot.platform'
   | 'update.mode'
   | 'sidebar.visited'
@@ -37,8 +35,6 @@ const areas: NavigationArea[] = [
   'git.tab',
   'environment.section',
   'system-plugins.section',
-  'env.editor',
-  'npmrc.editor',
   'robot.platform',
   'update.mode',
   'sidebar.visited'
@@ -114,7 +110,7 @@ export const { setNavigationValue } = slice.actions
 export const persistedNavigation = persistReducer(
   {
     key: 'alemonx-navigation',
-    version: 2,
+    version: 3,
     storage: {
       getItem: (key: string) => Promise.resolve(preferenceStorage.getItem(key)),
       setItem: (key: string, value: string) =>

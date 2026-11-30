@@ -143,7 +143,7 @@ func (Manager) StreamPM2Logs(ctx context.Context, root string, onLine func(strin
 	if err != nil {
 		return err
 	}
-	name, args, err := pm2ReadLauncher(path)
+	name, args, err := installedPM2Launcher(path)
 	if err != nil {
 		return err
 	}
@@ -203,16 +203,17 @@ type LocalPackage struct {
 // backpack entry. A checked-out Git package always wins over npm metadata,
 // matching the framework's source-first plugin convention.
 type LocalPackageVersions struct {
-	Source   string            `json:"source"`
-	Current  string            `json:"current"`
-	Latest   string            `json:"latest,omitempty"`
-	Versions []string          `json:"versions"`
-	Labels   map[string]string `json:"labels,omitempty"`
-	Branch   string            `json:"branch,omitempty"`
-	Ahead    int               `json:"ahead,omitempty"`
-	Dirty    bool              `json:"dirty,omitempty"`
-	Page     int               `json:"page,omitempty"`
-	HasMore  bool              `json:"hasMore,omitempty"`
+	Source    string            `json:"source"`
+	RefSource string            `json:"refSource,omitempty"`
+	Current   string            `json:"current"`
+	Latest    string            `json:"latest,omitempty"`
+	Versions  []string          `json:"versions"`
+	Labels    map[string]string `json:"labels,omitempty"`
+	Branch    string            `json:"branch,omitempty"`
+	Ahead     int               `json:"ahead,omitempty"`
+	Dirty     bool              `json:"dirty,omitempty"`
+	Page      int               `json:"page,omitempty"`
+	HasMore   bool              `json:"hasMore,omitempty"`
 }
 
 func (m Manager) LocalPackageVersions(root, packageName string, page int) (LocalPackageVersions, error) {
@@ -259,13 +260,17 @@ func (m Manager) localPackageVersions(root, packageName string, page int, fetch 
 			}
 			latest, _ := gitRun(item.Path, "rev-parse", "origin/"+status.Branch)
 			latest = strings.TrimSpace(latest)
-			return LocalPackageVersions{Source: "git", Current: status.Head, Latest: latest, Versions: commits, Labels: labels, Branch: status.Branch, Ahead: status.Ahead, Dirty: status.Dirty, Page: page, HasMore: hasMore}, nil
+			refSource := "cached_git_refs"
+			if fetch {
+				refSource = "refreshed_git_refs"
+			}
+			return LocalPackageVersions{Source: "git", RefSource: refSource, Current: status.Head, Latest: latest, Versions: commits, Labels: labels, Branch: status.Branch, Ahead: status.Ahead, Dirty: status.Dirty, Page: page, HasMore: hasMore}, nil
 		}
 		versions, loadErr := catalog.LoadPackageVersions(item.Name)
 		if loadErr != nil {
 			return LocalPackageVersions{}, loadErr
 		}
-		return LocalPackageVersions{Source: "npm", Current: item.Version, Latest: versions.Latest, Versions: versions.Versions, Page: 1}, nil
+		return LocalPackageVersions{Source: "npm", RefSource: "npm_registry", Current: item.Version, Latest: versions.Latest, Versions: versions.Versions, Page: 1}, nil
 	}
 	return LocalPackageVersions{}, errors.New("背包中没有这个本地插件包")
 }
@@ -511,11 +516,78 @@ func (Manager) ListProjectFiles(root string) ([]string, error) {
 		return nil, err
 	}
 	files := make([]string, 0)
-	err = filepath.WalkDir(path, func(current string, entry os.DirEntry, walkErr error) error {
+	err = walkProjectFiles(path, path, func(relative string) error {
+		files = append(files, relative)
+		if len(files) > 1000 {
+			return errors.New("项目文件超过 1000 个，请使用分页或指定子目录")
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("读取项目文件列表失败：%w", err)
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+type ProjectFilePage struct {
+	Files      []string `json:"files"`
+	NextCursor string   `json:"nextCursor,omitempty"`
+}
+
+// ListProjectFilePage walks the selected subtree in filepath.WalkDir order.
+// A cursor is the last visible path returned by the previous page.
+func (Manager) ListProjectFilePage(root, directory, cursor string, limit int) (ProjectFilePage, error) {
+	page := ProjectFilePage{Files: []string{}}
+	if limit == 0 {
+		limit = 100
+	}
+	if limit < 1 || limit > 200 {
+		return page, errors.New("每页文件数量必须在 1 到 200 之间")
+	}
+	path, err := projectPath(root)
+	if err != nil {
+		return page, err
+	}
+	start := path
+	if directory != "" && directory != "." {
+		start, err = managedProjectFile(path, filepath.FromSlash(directory))
+		if err != nil {
+			return page, err
+		}
+		info, err := os.Lstat(start)
+		if err != nil || !info.IsDir() {
+			return page, errors.New("子目录不存在或不是可访问的普通目录")
+		}
+	}
+	found := cursor == ""
+	err = walkProjectFiles(path, start, func(relative string) error {
+		if !found {
+			found = relative == cursor
+			return nil
+		}
+		if len(page.Files) == limit {
+			page.NextCursor = page.Files[len(page.Files)-1]
+			return filepath.SkipAll
+		}
+		page.Files = append(page.Files, relative)
+		return nil
+	})
+	if err != nil {
+		return page, fmt.Errorf("读取项目文件列表失败：%w", err)
+	}
+	if !found {
+		return page, errors.New("文件列表游标已失效，请从第一页重新开始")
+	}
+	return page, nil
+}
+
+func walkProjectFiles(path, start string, visit func(string) error) error {
+	return filepath.WalkDir(start, func(current string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if current == path {
+		if current == start {
 			return nil
 		}
 		relative, err := filepath.Rel(path, current)
@@ -528,23 +600,11 @@ func (Manager) ListProjectFiles(root string) ([]string, error) {
 			}
 			return nil
 		}
-		if entry.IsDir() {
+		if entry.IsDir() || !entry.Type().IsRegular() {
 			return nil
 		}
-		if !entry.Type().IsRegular() {
-			return nil
-		}
-		files = append(files, filepath.ToSlash(relative))
-		if len(files) > 1000 {
-			return errors.New("项目文件过多；请缩小项目目录后重试")
-		}
-		return nil
+		return visit(filepath.ToSlash(relative))
 	})
-	if err != nil {
-		return nil, fmt.Errorf("读取项目文件列表失败：%w", err)
-	}
-	sort.Strings(files)
-	return files, nil
 }
 
 // ReadProjectFile reads a non-sensitive, regular file below a managed robot
@@ -1742,7 +1802,7 @@ func (m Manager) Write(root, name, content string) (Result, error) {
 		return Result{}, err
 	}
 	if filepath.Base(path) == ".npmrc" && looksLikeYAMLConfig(content) {
-		return Result{}, errors.New(".npmrc 内容看起来是 YAML 配置（例如 alemon.config.yaml 被误存到了 .npmrc）。npm 无法识别这类内容并会把其中的值打印到日志；请改存到 alemon.config.yaml")
+		return Result{}, errNpmrcLooksLikeYAML
 	}
 	mode := os.FileMode(0o644)
 	if filepath.Base(path) == "alemon.config.yaml" {
@@ -1802,6 +1862,7 @@ func writeFileAtomicallyAfterCheck(path string, content []byte, mode os.FileMode
 }
 
 var yamlKeyValuePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+\s*:\s`)
+var errNpmrcLooksLikeYAML = errors.New(".npmrc 内容看起来是 YAML 配置（例如 alemon.config.yaml 被误存到了 .npmrc）。npm 无法识别这类内容并会把其中的值打印到日志；请改存到 alemon.config.yaml")
 
 // looksLikeYAMLConfig detects lines such as `mysql:` or `host: value` that
 // belong in alemon.config.yaml, not in an npm .npmrc file. npm would treat
@@ -2291,6 +2352,10 @@ func managedProjectFile(root, name string) (string, error) {
 	if relative == "." || filepath.IsAbs(relative) || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || blockedProjectPath(relative) {
 		return "", errors.New("不允许访问该项目文件")
 	}
+	return resolveManagedProjectFile(projectRoot, relative)
+}
+
+func resolveManagedProjectFile(projectRoot, relative string) (string, error) {
 	target := filepath.Join(projectRoot, relative)
 	directory := filepath.Dir(target)
 	directoryRelative, err := filepath.Rel(projectRoot, directory)

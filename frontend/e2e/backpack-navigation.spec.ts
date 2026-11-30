@@ -393,53 +393,12 @@ test('navigation migration rejects unknown areas and non-navigation values', () 
       [key]: 'readme',
       'password': 'secret',
       '["credentials"]': 'secret',
+      '["env.editor"]': 'text',
+      '["npmrc.editor"]': 'text',
       '["settings.section"]': { password: 'secret' }
     })
   ).toEqual({ [key]: 'readme' })
   expect(migrateNavigationValues(null)).toEqual({})
-})
-
-test('editor navigation survives reload without persisting environment values', async ({
-  page
-}) => {
-  await page.route('**/editor-navigation-regression', route =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `
-    <div id="root"></div><script type="module">
-    import '/src/styles.css';
-    import RefreshRuntime from '/@react-refresh';
-    RefreshRuntime.injectIntoGlobalHook(window); window.$RefreshReg$=()=>{}; window.$RefreshSig$=()=>type=>type;
-    window.__vite_plugin_react_preamble_installed__=true;
-    const {default:React}=await import('/node_modules/.vite/deps/react.js');
-    const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
-    const {Provider}=await import('/node_modules/.vite/deps/react-redux.js');
-    const {store,restoreStore}=await import('/src/store/guideStore.ts');
-    const {EnvConfigForm}=await import('/src/components/EnvConfigForm.tsx');
-    await restoreStore();
-    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Provider,{store},React.createElement(EnvConfigForm,{content:'TOKEN=fixture-private-value',onChange:()=>{}})));
-    </script>`
-    })
-  )
-  await page.goto('/editor-navigation-regression')
-  await page.getByRole('tab', { name: '文本' }).click()
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => localStorage.getItem('persist:alemonx-navigation') ?? ''
-      )
-    )
-    .toContain('text')
-  await page.reload()
-  await expect(page.getByRole('tab', { name: '文本' })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
-  expect(
-    await page.evaluate(() =>
-      localStorage.getItem('persist:alemonx-navigation')
-    )
-  ).not.toContain('fixture-private-value')
 })
 
 test('navigation scopes recognize Windows and UNC paths without folding Unix paths', () => {

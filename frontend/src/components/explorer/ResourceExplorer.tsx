@@ -136,6 +136,7 @@ export function ResourceExplorer({
   fileTabsTarget,
   fileRequest,
   onConsumeFileRequest,
+  onFileSaved,
   onOpenFile
 }: {
   projects: Project[]
@@ -144,8 +145,9 @@ export function ResourceExplorer({
   directoryInDrawer: boolean
   currentProjectDirectoryOnly?: boolean
   fileTabsTarget: HTMLDivElement | null
-  fileRequest: OpenFile | null
+  fileRequest: (OpenFile & { pendingSave?: boolean }) | null
   onConsumeFileRequest: () => void
+  onFileSaved: (root: string, path: string, content: string, revision: string) => void
   onOpenFile: () => void
 }) {
   const [openFiles, setOpenFiles] = useStoreState<OpenFile[]>([])
@@ -232,10 +234,10 @@ export function ResourceExplorer({
   }, [onOpenFile, setOpenFiles, setSelected])
 
   useEffect(() => {
-    if (!fileRequest) return
+    if (!fileRequest || fileRequest.pendingSave) return
     onConsumeFileRequest()
     if (projects.some(project => project.path === fileRequest.root))
-      open(fileRequest)
+      open({ root: fileRequest.root, path: fileRequest.path })
   }, [fileRequest, onConsumeFileRequest, open, projects])
 
   function startCreate(directory: boolean) {
@@ -429,7 +431,11 @@ export function ResourceExplorer({
           className="flex min-h-0 min-w-0 flex-1 flex-col bg-(--theme-surface-panel)"
           aria-label="文件内容"
         >
-          {active && activeProject ? (
+          {fileRequest?.pendingSave ? (
+            <p className="p-4 text-sm text-(--theme-text-muted)" role="status">
+              正在保存表单修改，随后打开 {fileRequest.path}…
+            </p>
+          ) : active && activeProject ? (
             <ExplorerFileEditor
               key={JSON.stringify(active)}
               root={active.root}
@@ -437,6 +443,9 @@ export function ResourceExplorer({
               projectName={activeProject.name}
               draft={drafts[JSON.stringify(active)]}
               onDraftChange={draft => updateDraft(active, draft)}
+              onSaved={({ content, revision }) =>
+                onFileSaved(active.root, active.path, content, revision)
+              }
             />
           ) : (
             <p className="m-auto p-4 text-sm text-(--theme-text-muted)">

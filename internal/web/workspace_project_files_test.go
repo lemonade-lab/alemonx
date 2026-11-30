@@ -23,7 +23,7 @@ func TestWorkspaceProjectFilesAreScopedToAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"package.json": "{}", "index.ts": "export {}", ".env": "PRIVATE=fixture", "binary.dat": "\x00",
+		"package.json": "{}", "index.ts": "export {}", ".env": "PRIVATE=fixture", ".env.local": "LOCAL=fixture", "binary.dat": "\x00",
 	} {
 		if err := os.WriteFile(filepath.Join(project, name), []byte(content), 0600); err != nil {
 			t.Fatal(err)
@@ -128,7 +128,29 @@ func TestWorkspaceProjectFilesAreScopedToAccount(t *testing.T) {
 
 	get(other, "index.ts", http.StatusForbidden)
 	get(owner, "../auth.json", http.StatusBadRequest)
-	get(owner, ".env", http.StatusBadRequest)
+	get(other, ".env", http.StatusForbidden)
+	get(owner, ".env.local", http.StatusBadRequest)
+	get(owner, "src/.env", http.StatusBadRequest)
+	if err := json.Unmarshal([]byte(get(owner, ".env", http.StatusOK)), &preview); err != nil || preview.Content != "PRIVATE=fixture" {
+		t.Fatalf("unexpected environment document: %+v, error = %v", preview, err)
+	}
+	save(other, ".env", preview.Revision, "blocked", http.StatusForbidden)
+	save(owner, ".env", preview.Revision, "PRIVATE=updated", http.StatusOK)
+	save(owner, ".env", preview.Revision, "stale draft", http.StatusConflict)
+
+	for name, content := range map[string]string{
+		".npmrc":             "registry=https://registry.example.test/\n",
+		"alemon.config.yaml": "port: 17117\n",
+	} {
+		if err := json.Unmarshal([]byte(get(owner, name, http.StatusOK)), &preview); err != nil || preview.Content != "" || preview.Revision == "" {
+			t.Fatalf("unexpected new %s document: %+v, error = %v", name, preview, err)
+		}
+		if name == ".npmrc" {
+			save(owner, name, preview.Revision, "port: 17117\n", http.StatusBadRequest)
+		}
+		save(owner, name, preview.Revision, content, http.StatusOK)
+		save(owner, name, preview.Revision, "stale=true\n", http.StatusConflict)
+	}
 	get(owner, "binary.dat", http.StatusUnsupportedMediaType)
 	create := func(token, name string, directory bool, code int) {
 		t.Helper()
@@ -154,5 +176,12 @@ func TestWorkspaceProjectFilesAreScopedToAccount(t *testing.T) {
 
 	if err := os.Symlink(filepath.Join(root, "auth.json"), filepath.Join(project, "linked.ts")); err == nil {
 		get(owner, "linked.ts", http.StatusBadRequest)
+		if err := os.Remove(filepath.Join(project, ".env")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(root, "auth.json"), filepath.Join(project, ".env")); err != nil {
+			t.Fatal(err)
+		}
+		get(owner, ".env", http.StatusBadRequest)
 	}
 }

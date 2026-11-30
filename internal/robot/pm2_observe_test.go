@@ -159,3 +159,64 @@ func serveDiagnosticPM2Fixture(listener *net.UnixListener, reply []byte) error {
 	_, err = connection.Write(frame[3:])
 	return err
 }
+
+func TestRestartPM2ProcessUsesLiveTargetAndInstalledCLI(t *testing.T) {
+	if _, err := system.ResolveCommand("node"); err != nil {
+		t.Skip("requires an installed Node.js")
+	}
+	home, err := os.MkdirTemp("", "alx-pm2-restart-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	t.Setenv("PM2_HOME", home)
+	t.Setenv("PM2_DAEMON_RPC_PORT", "")
+	root := t.TempDir()
+	entry := filepath.Join(root, "node_modules", "pm2", "bin", "pm2")
+	if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		filepath.Join(root, "package.json"): `{"name":"fixture","packageManager":"npm"}`,
+		entry:                               `require('fs').writeFileSync('restart-request.json', JSON.stringify(process.argv.slice(2)))`,
+	} {
+		if err := os.WriteFile(name, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: filepath.Join(home, "rpc.sock"), Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	reply, err := json.Marshal(map[string]any{"args": []any{[]map[string]any{
+		{"pm_id": 0, "name": "fixture", "pid": 123, "pm2_env": map[string]any{"pm_cwd": root, "status": "online"}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := filepath.Join(root, "restart-request.json")
+	for _, pid := range []int{321, 123} {
+		served := make(chan error, 1)
+		go func() { served <- serveDiagnosticPM2Fixture(listener, reply) }()
+		_, err := (Manager{}).RestartPM2Process(context.Background(), root, 0, pid)
+		if serveErr := <-served; serveErr != nil {
+			t.Fatal(serveErr)
+		}
+		if pid == 321 {
+			if err == nil {
+				t.Fatal("restart succeeded with a stale PID")
+			}
+			if _, err := os.Stat(record); !os.IsNotExist(err) {
+				t.Fatalf("restart was dispatched for a stale PID: %v", err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body, err := os.ReadFile(record); err != nil || string(body) != `["restart","0"]` {
+			t.Fatalf("unexpected restart command %s (%v)", body, err)
+		}
+	}
+}

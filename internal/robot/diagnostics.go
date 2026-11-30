@@ -16,6 +16,7 @@ type RobotDiagnostics struct {
 	ObservedAt         time.Time             `json:"observedAt"`
 	Project            *RuntimeOverview      `json:"project,omitempty"`
 	Preflight          *RuntimePreflight     `json:"preflight,omitempty"`
+	RuntimeBindings    *RuntimeBindings      `json:"runtimeBindings,omitempty"`
 	LocalRuntime       *DiagnosticOperation  `json:"localRuntime,omitempty"`
 	PM2                DiagnosticPM2         `json:"pm2"`
 	PlatformConnection DiagnosticSignal      `json:"platformConnection"`
@@ -60,8 +61,9 @@ type DiagnosticPM2Process struct {
 }
 
 type DiagnosticSignal struct {
-	State    string `json:"state"`
-	Evidence string `json:"evidence"`
+	State      string     `json:"state"`
+	Evidence   string     `json:"evidence"`
+	ObservedAt *time.Time `json:"observedAt,omitempty"`
 }
 
 type DiagnosticPort struct {
@@ -111,6 +113,11 @@ func (m Manager) DiagnoseRobot(ctx context.Context, root string, observePorts fu
 		if len(preflight.Missing) > 0 {
 			add("preflight_missing", "运行预检发现缺项，请查看 preflight.missing。")
 		}
+	}
+	if bindings, err := runtimeBindings(root); err != nil {
+		add("runtime_bindings_unavailable", err.Error())
+	} else {
+		result.RuntimeBindings = bindings
 	}
 	pm2, err := m.DiagnosticPM2Status(ctx, root)
 	result.PM2 = pm2

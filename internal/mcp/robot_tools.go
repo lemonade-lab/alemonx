@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +24,9 @@ func robotTools() []map[string]any {
 		tool("alemonjs_manage_robot_plugin", "安装或卸载机器人插件", "从官方资源目录安装 Git 插件到指定机器人的背包，或卸载背包内指定插件。返回操作任务。", objectSchema(map[string]any{"root": root, "action": map[string]any{"type": "string", "enum": []string{"install", "uninstall"}}, "resourceId": stringSchema("安装时填写官方 Git 插件资源 ID。"), "package": stringSchema("卸载时填写背包包名。"), "confirm": confirm}, "root", "action", "confirm"), false, true),
 		tool("alemonjs_set_robot_plugin_enabled", "启用或停用背包插件", "调整指定机器人下次启动时加载的背包插件。", objectSchema(map[string]any{"root": root, "package": stringSchema("背包中的包名。"), "enabled": boolSchema("true 为启用，false 为停用。"), "confirm": confirm}, "root", "package", "enabled", "confirm"), false, true),
 		tool("alemonjs_control_robot_runtime", "启动或停止机器人", "按开发模式或 PM2 后台模式启动或停止指定机器人。工作台连接还支持前台模式。", objectSchema(map[string]any{"root": root, "mode": map[string]any{"type": "string", "enum": []string{"development", "foreground", "background"}}, "action": map[string]any{"type": "string", "enum": []string{"start", "stop"}}, "confirm": confirm}, "root", "mode", "action", "confirm"), false, true),
+		tool("alemonjs_restart_robot_process", "重启指定 PM2 进程", "按生产诊断返回的 PM2 进程 ID 和当前 PID 重启一个机器人后台进程。进程变更时拒绝执行。返回任务 ID，完成后另行核对启动状态。", objectSchema(map[string]any{
+			"root": root, "processId": map[string]any{"type": "integer", "minimum": 0}, "expectedPid": map[string]any{"type": "integer", "minimum": 1}, "confirm": confirm,
+		}, "root", "processId", "expectedPid", "confirm"), false, true),
 		tool("alemonjs_get_robot_diagnostics", "检查机器人生产状态", "只读检查项目、登录配置缺项、PM2 进程、监听端口、本机运行和近期任务。报告会区分未登记、守护进程离线和无法读取。", objectSchema(map[string]any{"root": root}, "root"), true, false),
 		tool("alemonjs_list_robot_operations", "列出机器人操作时间线", "列出当前机器人近期任务、状态、时间和失败原因。使用 get_project_task 按 ID 读取步骤和输出。工作台内置 HTTP 可以查询工作台任务。", objectSchema(map[string]any{
 			"root": root, "status": map[string]any{"type": "string", "enum": []string{"running", "completed", "failed", "stopped", "cancelled"}},
@@ -89,22 +93,24 @@ func (s *Server) robotTool(ctx context.Context, name string, arguments []byte) (
 		return s.listAccountRobots()
 	}
 	var input struct {
-		ResourceID string `json:"resourceId"`
-		Root       string `json:"root"`
-		Package    string `json:"package"`
-		Enabled    *bool  `json:"enabled"`
-		Confirm    bool   `json:"confirm"`
-		Mode       string `json:"mode"`
-		Action     string `json:"action"`
-		Query      string `json:"query"`
-		Page       int    `json:"page"`
-		PerPage    int    `json:"perPage"`
-		Source     string `json:"source"`
-		Date       string `json:"date"`
-		Since      string `json:"since"`
-		Until      string `json:"until"`
-		Status     string `json:"status"`
-		Limit      int    `json:"limit"`
+		ResourceID  string `json:"resourceId"`
+		Root        string `json:"root"`
+		Package     string `json:"package"`
+		Enabled     *bool  `json:"enabled"`
+		Confirm     bool   `json:"confirm"`
+		ProcessID   *int   `json:"processId"`
+		ExpectedPID int    `json:"expectedPid"`
+		Mode        string `json:"mode"`
+		Action      string `json:"action"`
+		Query       string `json:"query"`
+		Page        int    `json:"page"`
+		PerPage     int    `json:"perPage"`
+		Source      string `json:"source"`
+		Date        string `json:"date"`
+		Since       string `json:"since"`
+		Until       string `json:"until"`
+		Status      string `json:"status"`
+		Limit       int    `json:"limit"`
 	}
 	if err := decodeArguments(arguments, &input); err != nil {
 		return "", err
@@ -162,6 +168,13 @@ func (s *Server) robotTool(ctx context.Context, name string, arguments []byte) (
 			return "", fmt.Errorf("请在用户确认后传 confirm=true")
 		}
 		return s.controlRobot(root, input.Mode, input.Action)
+	case "alemonjs_restart_robot_process":
+		if !input.Confirm || input.ProcessID == nil || *input.ProcessID < 0 || input.ExpectedPID <= 0 {
+			return "", fmt.Errorf("请确认并指定 PM2 进程 ID 和诊断返回的当前 PID")
+		}
+		return s.submitProjectAction(ProjectAction{
+			Root: root, Action: "pm2-process-restart", Message: strconv.Itoa(*input.ProcessID), ExpectedPID: input.ExpectedPID,
+		})
 	case "alemonjs_get_robot_diagnostics":
 		return encodeResult(s.diagnoseRobot(ctx, root))
 	case "alemonjs_list_robot_operations":
@@ -260,7 +273,7 @@ func (s *Server) robotRunOptions(ctx context.Context, root string) (string, erro
 	if status.HasAppScript && s.policy.ControlRobot != nil {
 		available = append(available, "foreground")
 	}
-	if status.HasStartScript {
+	if status.HasStartScript || status.PM2Configured || len(background.Processes) > 0 {
 		available = append(available, "background")
 	}
 	return encodeResult(map[string]any{

@@ -66,12 +66,13 @@ type Policy struct {
 
 // ProjectAction carries a confirmed operation to the workbench task runner.
 type ProjectAction struct {
-	Root    string `json:"root"`
-	Action  string `json:"action"`
-	Package string `json:"package"`
-	Message string `json:"message"`
-	Version string `json:"version"`
-	Tag     string `json:"tag"`
+	Root        string `json:"root"`
+	Action      string `json:"action"`
+	Package     string `json:"package"`
+	Message     string `json:"message"`
+	Version     string `json:"version"`
+	Tag         string `json:"tag"`
+	ExpectedPID int    `json:"expectedPid,omitempty"`
 }
 
 type operationTask struct {
@@ -271,12 +272,15 @@ func tools() []map[string]any {
 		toolExternal("alemonjs_list_catalog", "读取生态目录", "读取官方 AlemonJS 应用或环境连接目录。", objectSchema(map[string]any{"kind": map[string]any{"type": "string", "enum": []string{"apps", "environment"}, "description": "目录类型。"}}, "kind")),
 		toolExternal("alemonjs_get_catalog_document", "读取生态文档", "读取开放平台资源详情中的 Markdown 文档。", objectSchema(map[string]any{"source": stringSchema("开放平台资源 ID。")}, "source")),
 		tool("alemonjs_get_catalog_package_config", "读取生态配置", "读取当前机器人已安装包的配置声明。", objectSchema(map[string]any{"root": stringSchema("机器人目录。"), "package": stringSchema("已安装包名。")}, "root", "package"), true, false),
-		tool("alemonjs_list_project_files", "列出项目文件", "列出机器人项目内可由 AI 管理的源码和配置文件。会排除密钥、Git 元数据、依赖目录和符号链接。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。")}, "root"), true, false),
-		tool("alemonjs_read_project_file", "读取项目文件", "读取机器人项目内的源码或配置文件。不能读取 .env、.npmrc、密钥、Git 元数据、依赖目录或符号链接。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。"), "path": stringSchema("相对于机器人项目根目录的文件路径，例如 src/index.ts。")}, "root", "path"), true, false),
+		tool("alemonjs_list_project_files", "列出项目文件", "列出机器人项目内可由 AI 管理的源码和配置文件。大项目可按子目录或游标分页。", objectSchema(map[string]any{
+			"root": stringSchema("机器人项目的绝对路径。"), "directory": stringSchema("可选的项目相对子目录。"),
+			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 200}, "cursor": stringSchema("上一页返回的 nextCursor。"),
+		}, "root"), true, false),
+		tool("alemonjs_read_project_file", "读取项目文件", "读取机器人项目内的源码或配置文件。不能读取 alemon.config.yaml、.env、.npmrc、密钥、Git 元数据、依赖目录或符号链接；运行配置使用脱敏接口。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。"), "path": stringSchema("相对于机器人项目根目录的文件路径，例如 src/index.ts。")}, "root", "path"), true, false),
 		tool("alemonjs_write_project_file", "写入项目文件", "创建或更新机器人项目中的源码或配置文件。必须在用户明确确认后调用；不能写入密钥、Git 元数据、依赖目录或符号链接。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。"), "path": stringSchema("相对于机器人项目根目录的文件路径；父目录必须已存在。"), "content": stringSchema("完整的新文本内容。"), "confirm": map[string]any{"type": "boolean", "description": "用户已经明确确认本次文件写入时为 true。"}}, "root", "path", "content", "confirm"), false, true),
 		tool("alemonjs_package_inventory", "读取本地安装状态", "读取项目依赖与背包的真实安装、启用状态，可与官方资源按包名或仓库匹配。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。")}, "root"), true, false),
 		tool("alemonjs_list_local_packages", "列出本地包", "列出机器人项目 packages 目录中已发现的本地 AlemonJS 包。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。")}, "root"), true, false),
-		tool("alemonjs_get_package_runtime_config", "读取运行配置", "读取已安装 AlemonJS 包声明的运行配置字段与当前值。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。"), "package": stringSchema("已安装的包名。")}, "root", "package"), true, false),
+		tool("alemonjs_get_package_runtime_config", "读取运行配置", "读取已安装 AlemonJS 包声明的运行配置。凭据字段只返回是否已配置。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。"), "package": stringSchema("已安装的包名。")}, "root", "package"), true, false),
 		tool("alemonjs_save_package_runtime_config", "保存运行配置", "按包声明的字段校验后保存 AlemonJS 运行配置。必须在用户明确确认后调用。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。"), "package": stringSchema("已安装的包名。"), "values": map[string]any{"type": "object", "additionalProperties": true, "description": "按配置声明传入原生 JSON 值，包括字符串、数字、布尔值、数组、对象或 null。"}, "confirm": boolSchema("用户已经确认保存运行配置时为 true。")}, "root", "package", "values", "confirm"), false, true),
 		tool("alemonjs_get_package_manifest", "读取发布信息", "读取 package.json 中由 Setup 管理的发布信息。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。")}, "root"), true, false),
 		tool("alemonjs_save_package_manifest", "保存发布信息", "校验并保存 package.json 的名称、版本、仓库和发布访问级别。必须在用户明确确认后调用。", objectSchema(map[string]any{"root": stringSchema("机器人项目的绝对路径。"), "manifest": manifestSchema(), "confirm": boolSchema("用户已经确认保存发布信息时为 true。")}, "root", "manifest", "confirm"), false, true),
@@ -368,7 +372,7 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 	switch name {
 	case "alemonjs_list_robots", "alemonjs_list_robot_backpack", "alemonjs_get_robot_run_options",
 		"alemonjs_manage_robot_plugin", "alemonjs_set_robot_plugin_enabled", "alemonjs_control_robot_runtime", "alemonjs_get_robot_logs",
-		"alemonjs_get_robot_diagnostics", "alemonjs_list_robot_operations":
+		"alemonjs_get_robot_diagnostics", "alemonjs_list_robot_operations", "alemonjs_restart_robot_process":
 		return s.robotTool(ctx, name, arguments)
 	case "alemonjs_get_backpack_plugin_details", "alemonjs_list_backpack_plugin_versions",
 		"alemonjs_update_backpack_plugins", "alemonjs_manage_backpack_plugin_version", "alemonjs_import_backpack_plugin",
@@ -517,11 +521,7 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 		if err := s.authorizeRoot(input.Root); err != nil {
 			return "", err
 		}
-		config, err := s.robots.PackageConfig(input.Root, input.Package)
-		if err != nil {
-			return "", err
-		}
-		return encodeResult(config)
+		return s.readPackageRuntimeConfig(input.Root, input.Package)
 	case "alemonjs_read_project_file":
 		var input struct {
 			Root string `json:"root"`
@@ -533,17 +533,33 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 		if err := s.authorizeRoot(input.Root); err != nil {
 			return "", err
 		}
+		base := filepath.Base(filepath.FromSlash(strings.ReplaceAll(input.Path, "\\", "/")))
+		base, _, _ = strings.Cut(base, ":")
+		base = strings.TrimRight(base, ". ")
+		if strings.EqualFold(base, "alemon.config.yaml") || strings.EqualFold(base, "alemon.config.yml") {
+			return "", fmt.Errorf("运行配置可能包含凭据，请使用脱敏配置或机器人诊断接口")
+		}
 		result, err := s.robots.ReadProjectFile(input.Root, input.Path)
 		return result.Output, err
 	case "alemonjs_list_project_files":
 		var input struct {
-			Root string `json:"root"`
+			Root      string `json:"root"`
+			Directory string `json:"directory"`
+			Limit     int    `json:"limit"`
+			Cursor    string `json:"cursor"`
 		}
 		if err := decodeArguments(arguments, &input); err != nil {
 			return "", err
 		}
 		if err := s.authorizeRoot(input.Root); err != nil {
 			return "", err
+		}
+		if input.Limit != 0 || input.Cursor != "" || input.Directory != "" {
+			page, err := s.robots.ListProjectFilePage(input.Root, input.Directory, input.Cursor, input.Limit)
+			if err != nil {
+				return "", err
+			}
+			return encodeResult(page)
 		}
 		files, err := s.robots.ListProjectFiles(input.Root)
 		if err != nil {
@@ -609,11 +625,7 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 		if err := s.authorizeRoot(input.Root); err != nil {
 			return "", err
 		}
-		config, err := s.robots.PackageConfig(input.Root, input.Package)
-		if err != nil {
-			return "", err
-		}
-		return encodeResult(config)
+		return s.readPackageRuntimeConfig(input.Root, input.Package)
 	case "alemonjs_save_package_runtime_config":
 		var input struct {
 			Root    string         `json:"root"`
@@ -1034,6 +1046,14 @@ func (s *Server) submitProjectAction(input ProjectAction) (string, error) {
 	}
 	return encodeResult(s.startTask(input.Root, input.Action, func() (string, error) {
 		defer release()
+		if input.Action == "pm2-process-restart" && input.ExpectedPID > 0 {
+			id, err := strconv.Atoi(input.Message)
+			if err != nil {
+				return "", err
+			}
+			result, err := s.robots.RestartPM2Process(context.Background(), input.Root, id, input.ExpectedPID)
+			return result.Output, err
+		}
 		result, err := s.robots.Run(input.Root, input.Action, input.Message, input.Package, input.Version, input.Tag, "", true)
 		return result.Output, err
 	}))

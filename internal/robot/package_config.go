@@ -30,6 +30,8 @@ type PackageConfig struct {
 	WebServerPort bool                       `json:"webServerPort,omitempty"`
 }
 
+var ErrRuntimeConfigSyntax = errors.New("无法解析机器人运行配置")
+
 var packageNamePattern = regexp.MustCompile(`^(?:@[a-zA-Z0-9][a-zA-Z0-9._-]*/)?[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 var yamlNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
@@ -179,7 +181,7 @@ func packageConfigFromManifest(path string, data []byte, subject string) (Packag
 	}
 	config.Values, err = readConfigValues(string(content), candidates, declaration.Config)
 	if err != nil {
-		return PackageConfig{}, fmt.Errorf("无法解析机器人运行配置：%w", err)
+		return PackageConfig{}, fmt.Errorf("%w：%w", ErrRuntimeConfigSyntax, err)
 	}
 	return config, nil
 }

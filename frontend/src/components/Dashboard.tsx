@@ -7,6 +7,7 @@ import type { TerminalPanelHandle } from './TerminalPanel'
 import { WorkbenchTerminalSplitter } from './WorkbenchTerminalSplitter'
 import { WorkbenchAuxiliaryStart } from './WorkbenchAuxiliaryStart'
 import { WorkbenchToolRail, type WorkbenchToolAction } from './WorkbenchToolRail'
+import { ExperimentalBadge } from './ExperimentalBadge'
 import { RobotDirectoryTree } from './RobotDirectoryTree'
 import { RobotWorkspaceSplitter } from './RobotWorkspaceSplitter'
 import { useAccountRobots } from '../hooks/useAccountRobots'
@@ -127,13 +128,13 @@ import { Tabs } from './Tabs'
 import { NpmrcConfigForm } from './NpmrcConfigForm'
 import { EnvConfigForm } from './EnvConfigForm'
 import { SourceTextarea } from './SourceTextarea'
+import { OpenTextFileButton } from './OpenTextFileButton'
 import { RobotPanel } from './RobotPanel'
 import { isWorkbenchBrowserPageURL } from '../lib/workbenchBrowserAddress'
 import { EnvironmentFixDialog } from './EnvironmentFixDialog'
 import type { Report } from '../features/guide/types'
 import { OpsOverview } from './OpsOverview'
 import { NpmPublishPanel } from './NpmPublishPanel'
-import { PackageManifestPanel } from './PackageManifestPanel'
 import { DSHWhaleIcon } from './DSHWhaleIcon'
 import { ErrorNotice } from './ErrorNotice'
 import { EmptyState } from './EmptyState'
@@ -349,10 +350,11 @@ const coreFeatureCatalog: Array<{
   id: SystemFeature
   label: string
   icon: ReactNode
+  experimental?: boolean
 }> = [
   { id: 'plugins', label: '插件', icon: <Plug /> },
   { id: 'browser', label: '浏览', icon: <Globe2 /> },
-  { id: 'data', label: '数据', icon: <Database /> },
+  { id: 'data', label: '数据', icon: <Database />, experimental: true },
   { id: 'ops-overview', label: '运维', icon: <ShieldCheck /> },
   { id: 'tasks', label: '任务', icon: <ClipboardList /> },
   { id: 'environment', label: '环境检查', icon: <CheckCircle2 /> }
@@ -376,8 +378,9 @@ const directoryActions: Array<{
   label: string
   icon: ReactNode
   kind: 'section' | 'page'
+  experimental?: boolean
 }> = [
-  { id: 'runtime', label: '运行', icon: <Play />, kind: 'section' },
+  { id: 'runtime', label: '运行', icon: <Play />, kind: 'section', experimental: true },
   { id: 'config', label: '配置', icon: <Settings />, kind: 'section' },
   { id: 'backpack', label: '背包', icon: <Archive />, kind: 'section' },
   { id: 'plugins', label: '插件', icon: <Package />, kind: 'page' },
@@ -1161,7 +1164,6 @@ export function Dashboard({
   const [section, setSection] = useStoreState<Section>(
     () => navigationFromURL.section
   )
-  const [file, setFile] = useStoreState('.npmrc')
   const [operationNotices, setOperationNotices] = useStoreState<
     (HostToast & { taskRoot?: string })[]
   >([])
@@ -1275,7 +1277,11 @@ export function Dashboard({
   const [guideStepsTarget, setGuideStepsTarget] = useState<HTMLDivElement | null>(null)
   const [guideProgressTarget, setGuideProgressTarget] = useState<HTMLDivElement | null>(null)
   const [gitProjectSelection, setGitProjectSelection] = useStoreState<{ workspaceID: string; projectID: string } | null>(null)
-  const [explorerFileRequest, setExplorerFileRequest] = useStoreState<{ root: string; path: string } | null>(null)
+  const [explorerFileRequest, setExplorerFileRequest] = useStoreState<{
+    root: string
+    path: string
+    pendingSave?: boolean
+  } | null>(null)
   const [terminalToolbarTarget, setTerminalToolbarTarget] = useState<HTMLDivElement | null>(null)
   const auxiliaryVisible = auxiliaryEnabled && auxiliaryTab !== null
   const terminalVisible = terminalOpen && (!auxiliaryEnabled || auxiliaryTab === 'terminal')
@@ -1423,7 +1429,6 @@ export function Dashboard({
         // interrupt ordinary project navigation.
       })
   }, [root, setSystemCurrentRobot])
-  const draftKey = `${root}:${file}`
   const applyingURLNavigation = useRef(false)
   const lastURLNavigationSearch = useRef(location.search)
   const pendingHistoryNavigation = useRef(false)
@@ -1568,10 +1573,9 @@ export function Dashboard({
     root,
     section
   ])
+  const configDotfile = section === 'npmrc' ? '.npmrc' : section === 'env' ? '.env' : null
   const content = useSelector((state: RootState) =>
-    file === 'alemon.config.yaml'
-      ? (state.workspace.robotConfigs[root] ?? '')
-      : (state.workspace.drafts[draftKey] ?? '')
+    state.workspace.drafts[`${root}:${configDotfile}`] ?? ''
   )
   const configContent = useSelector(
     (state: RootState) => state.workspace.robotConfigs[root] ?? ''
@@ -1664,12 +1668,15 @@ export function Dashboard({
   const [saveRobotLogin] = useSaveRobotLoginMutation()
   const [setAppEnabled] = useSetAppEnabledMutation()
   const [moveApp] = useMoveAppMutation()
-  const fileSaveTimers = useRef(new Map<string, number>())
+  const fileSaveTimers = useRef(new Map<string, {
+    timer: number
+    save: () => Promise<void>
+  }>())
   const fileSaveChains = useRef(new Map<string, Promise<void>>())
   const configRevisions = useRef(new Map<string, string>())
   useEffect(
     () => () => {
-      fileSaveTimers.current.forEach(timer => window.clearTimeout(timer))
+      fileSaveTimers.current.forEach(({ timer }) => window.clearTimeout(timer))
     },
     []
   )
@@ -1939,21 +1946,15 @@ export function Dashboard({
       dispatch(setDraft({ key: `${root}:${targetFile}`, content: nextContent }))
     const key = `${root}:${targetFile}`
     const activeTimer = fileSaveTimers.current.get(key)
-    if (activeTimer !== undefined) window.clearTimeout(activeTimer)
-    fileSaveTimers.current.set(
-      key,
-      window.setTimeout(() => {
-        fileSaveTimers.current.delete(key)
-        if (targetFile === 'alemon.config.yaml')
-          void queueConfigSave(root, () =>
-            persistFile(root, targetFile, nextContent)
-          )
-        else
-          void queueFileSave(key, () =>
-            persistFile(root, targetFile, nextContent)
-          )
-      }, 500)
-    )
+    if (activeTimer) window.clearTimeout(activeTimer.timer)
+    const save = () => {
+      fileSaveTimers.current.delete(key)
+      return queueFileSave(key, () => persistFile(root, targetFile, nextContent))
+    }
+    fileSaveTimers.current.set(key, {
+      timer: window.setTimeout(() => void save(), 500),
+      save
+    })
   }
   // “应用”只启动前台 app 脚本。开发模式由运行面板单独控制，不能因为打开
   // WebView 而被隐式启用。
@@ -2529,17 +2530,23 @@ export function Dashboard({
       hasRobotConfig
     )
       return
+    let current = true
     void readRobotFile({ root, file: 'alemon.config.yaml' }, true)
       .unwrap()
-      .then(result =>
+      .then(result => {
+        if (!current) return
+        if (result.revision) configRevisions.current.set(root, result.revision)
         dispatch(
           setRobotConfig({
             root,
             content: result.output ?? ''
           })
         )
-      )
-      .catch(() => dispatch(setRobotConfig({ root, content: '' })))
+      })
+      .catch(() => {
+        if (current) dispatch(setRobotConfig({ root, content: '' }))
+      })
+    return () => { current = false }
   }, [
     dispatch,
     foregroundLogsOpen,
@@ -2566,21 +2573,8 @@ export function Dashboard({
     setBusy(true)
     try {
       if (method === 'GET') {
-        const result = await readRobotFile(
-          { root: data.root, file: data.file },
-          true
-        ).unwrap()
-        if (data.file === 'alemon.config.yaml')
-          dispatch(
-            setRobotConfig({ root: data.root, content: result.output ?? '' })
-          )
-        else
-          dispatch(
-            setDraft({
-              key: `${data.root}:${data.file}`,
-              content: result.output ?? ''
-            })
-          )
+        const result = await readRobotFile({ root: data.root, file: data.file }).unwrap()
+        dispatch(setDraft({ key: `${data.root}:${data.file}`, content: result.output ?? '' }))
         return true
       }
       if (method === 'PUT') {
@@ -2971,23 +2965,8 @@ export function Dashboard({
     markUserNavigation()
     closeTemporaryContentPage()
     setSection(nextSection)
-    if (nextSection === 'npmrc') {
-      setFile('.npmrc')
-      api('GET', { root, file: '.npmrc' })
-    }
-    if (nextSection === 'env') {
-      setFile('.env')
-      api('GET', { root, file: '.env' })
-    }
-  }
-  function openTextConfig() {
-    markUserNavigation()
-    setConfigEditor('text')
-    setFile('alemon.config.yaml')
-  }
-  function openVisualConfig() {
-    markUserNavigation()
-    setConfigEditor('visual')
+    if (nextSection === 'npmrc' || nextSection === 'env')
+      void api('GET', { root, file: nextSection === 'npmrc' ? '.npmrc' : '.env' })
   }
   function selectPage(nextPage: Page) {
     setMobilePanel(null)
@@ -3011,16 +2990,61 @@ export function Dashboard({
     if (guideActive) leaveGuideForTool(true)
     else markUserNavigation()
     setExplorerOpen(false)
+    setExplorerFileRequest(null)
     setAIOpen(true)
   }
-  function openExplorer() {
+  const revealExplorer = useCallback(() => {
     setMobilePanel(null)
-    if (guideActive) leaveGuideForTool(false)
-    else if (aiOpen) markUserNavigation()
     setAIOpen(false)
     if (!explorerActive) setAuxiliaryTab(null)
     setExplorerMounted(true)
     setExplorerOpen(true)
+  }, [explorerActive, setAIOpen, setAuxiliaryTab, setExplorerMounted, setExplorerOpen, setMobilePanel])
+
+  function openExplorer() {
+    if (guideActive) leaveGuideForTool(false)
+    else if (aiOpen) markUserNavigation()
+    revealExplorer()
+  }
+
+  function openRobotFileEditor(path: string) {
+    if (!root) return
+    openExplorer()
+    setAuxiliaryTab(null)
+    const key = `${root}:${path}`
+    const scheduled = fileSaveTimers.current.get(key)
+    if (scheduled) {
+      window.clearTimeout(scheduled.timer)
+      void scheduled.save()
+    }
+    const saving = fileSaveChains.current.get(key)
+    const request = { root, path, pendingSave: Boolean(saving) }
+    setExplorerFileRequest(request)
+    if (saving) void saving.then(() => {
+      setExplorerFileRequest(current => current === request ? { root, path } : current)
+    })
+  }
+
+  useEffect(() => {
+    if (guideActive || !root || (navigationFromURL.root && navigationFromURL.root !== root)) return
+    if (page === 'robot' && section === 'config' && configEditor === 'text') {
+      setConfigEditor('visual')
+      revealExplorer()
+      setExplorerFileRequest({ root, path: 'alemon.config.yaml' })
+    } else if (developerMode && page === 'build' && buildMode === 'manifest') {
+      setBuildMode('git')
+      revealExplorer()
+      setExplorerFileRequest({ root, path: 'package.json' })
+    }
+  }, [buildMode, configEditor, developerMode, guideActive, navigationFromURL.root, page, revealExplorer, root, section, setBuildMode, setConfigEditor, setExplorerFileRequest])
+
+  function syncEditedRobotFile(targetRoot: string, path: string, content: string, revision: string) {
+    if (path === 'alemon.config.yaml') {
+      configRevisions.current.set(targetRoot, revision)
+      dispatch(setRobotConfig({ root: targetRoot, content }))
+    } else if (path === '.env' || path === '.npmrc') {
+      dispatch(setDraft({ key: `${targetRoot}:${path}`, content }))
+    }
   }
   function openOperationTask(taskRoot: string, taskId: string) {
     if (openNativeRobotTool('tasks', taskRoot, taskId)) return
@@ -3170,53 +3194,39 @@ export function Dashboard({
         <NpmrcConfigForm
           content={content}
           onChange={nextContent => updateFileContent('.npmrc', nextContent)}
+          onOpenText={() => openRobotFileEditor('.npmrc')}
         />
       )}
       {developerMode && section === 'env' && (
         <EnvConfigForm
           content={content}
           onChange={nextContent => updateFileContent('.env', nextContent)}
+          onOpenText={() => openRobotFileEditor('.env')}
         />
       )}
-      {section === 'config' &&
-        (configEditor === 'visual' ? (
-          <RobotConfigForm
-            root={root}
-            onInstall={(action, target) =>
-              api('POST', { root, action, package: target })
-            }
-            content={configContent}
-            onChange={next => updateFileContent('alemon.config.yaml', next)}
-            toolbar={
-              <EditorMode
-                active={configEditor}
-                onVisual={openVisualConfig}
-                onText={openTextConfig}
-              />
-            }
-            extensionConfig={
-              <ProjectExtensionConfigsPanel
-                configs={extensionConfigs}
-                loading={extensionConfigsLoading}
-                onSave={(pkg, values) => savePackageConfig(pkg, values)}
-              />
-            }
-          />
-        ) : (
-          <FileEditor
-            file="alemon.config.yaml"
-            toolbar={
-              <EditorMode
-                active={configEditor}
-                onVisual={openVisualConfig}
-                onText={openTextConfig}
-              />
-            }
-            content={configContent}
-            placeholder="配置内容"
-            onChange={nextContent => updateFileContent('alemon.config.yaml', nextContent)}
-          />
-        ))}
+      {section === 'config' && (
+        <RobotConfigForm
+          root={root}
+          onInstall={(action, target) =>
+            api('POST', { root, action, package: target })
+          }
+          content={configContent}
+          onChange={next => updateFileContent('alemon.config.yaml', next)}
+          toolbar={
+            <OpenTextFileButton
+              file="alemon.config.yaml"
+              onOpen={() => openRobotFileEditor('alemon.config.yaml')}
+            />
+          }
+          extensionConfig={
+            <ProjectExtensionConfigsPanel
+              configs={extensionConfigs}
+              loading={extensionConfigsLoading}
+              onSave={(pkg, values) => savePackageConfig(pkg, values)}
+            />
+          }
+        />
+      )}
       {section === 'runtime' && (
         <RuntimePanel
           overview={runtime}
@@ -3443,14 +3453,7 @@ export function Dashboard({
         {page === 'robot' && robotContent}
         {developerMode && page === 'build' && (
           <section className="bot-build-page">
-            {buildMode === 'manifest' ? (
-              <PackageManifestPanel
-                root={root}
-                onSaveError={message =>
-                  showOperationNotice(message, 'error', '配置未保存')
-                }
-              />
-            ) : buildMode === 'npm' ? (
+            {buildMode === 'npm' ? (
               <NpmPublishPanel
                 root={root}
                 busy={busy}
@@ -3532,11 +3535,12 @@ export function Dashboard({
       }))
     )
   }
-  const systemTools = coreFeatureCatalog.map(({ id, label, icon }) => ({
+  const systemTools = coreFeatureCatalog.map(({ id, label, icon, experimental }) => ({
     id,
     label: id === 'environment' ? '全局环境' : label,
     icon: id === 'environment' && checking ? <Loader2 className="animate-spin" />
       : id === 'environment' && environmentWarning ? <AlertTriangle /> : icon,
+    experimental,
     activate: () => {
       const existing = openWindows.find(window => window.id === `system:${id}`)
       if (existing) existing.activate()
@@ -3566,6 +3570,7 @@ export function Dashboard({
     else if (aiOpen) markUserNavigation()
     setAIOpen(false)
     setExplorerOpen(false)
+    setExplorerFileRequest(null)
     setAuxiliaryTab(null)
     setTerminalOpen(false)
     onMinimizeSettings()
@@ -3622,6 +3627,10 @@ export function Dashboard({
         onOpenLive={() => { closeMenu?.(); void openLive() }}
         onPage={nextPage => { closeMenu?.(); selectPage(nextPage) }}
         onSection={openSection}
+        onOpenManifest={() => {
+          closeMenu?.()
+          openRobotFileEditor('package.json')
+        }}
         onBuildMode={mode => {
           markUserNavigation()
           setBuildMode(mode)
@@ -4061,12 +4070,14 @@ export function Dashboard({
                     setMobilePanel(null)
                     setAIOpen(false)
                     setExplorerOpen(false)
+                    setExplorerFileRequest(null)
                     openProject(id)
                     setSystemFeature(null)
                   }}
                   onOpenDSH={id => {
                     setMobilePanel(null)
                     setExplorerOpen(false)
+                    setExplorerFileRequest(null)
                     openProject(id, true)
                   }}
                   onRemove={removeProject}
@@ -4202,6 +4213,7 @@ export function Dashboard({
                               fileTabsTarget={fileTabsTarget}
                               fileRequest={explorerFileRequest}
                               onConsumeFileRequest={() => setExplorerFileRequest(null)}
+                              onFileSaved={syncEditedRobotFile}
                               onOpenFile={() => {
                                 setMobilePanel(null)
                                 if (!explorerActive) openExplorer()
@@ -11775,6 +11787,7 @@ function ControlCard({
   onPage,
   onSection,
   onBuildMode,
+  onOpenManifest,
   onCatalog,
   onGit
 }: {
@@ -11797,10 +11810,12 @@ function ControlCard({
   onOpenLive: () => void
   onPage: (page: Page) => void
   onSection: (section: Section) => void
-  onBuildMode: (mode: 'manifest' | 'npm' | 'git') => void
+  onBuildMode: (mode: 'npm' | 'git') => void
+  onOpenManifest: () => void
   onCatalog: (title: string) => void
   onGit: () => void
 }) {
+  const quickActionId = useId()
   const gitRoot = project?.path ?? ''
   const gitOverviewBranchesArgs = useMemo(
     () => ({ root: gitRoot, view: 'branch' as const }),
@@ -11860,7 +11875,7 @@ function ControlCard({
       onSection('config')
     } else if (item.id === 'build') {
       onPage('build')
-      onBuildMode('manifest')
+      onBuildMode('git')
     } else if (item.kind === 'section') {
       onPage('robot')
       onSection(item.id as Section)
@@ -11873,8 +11888,11 @@ function ControlCard({
       onPage('robot')
       onSection(id as Section)
     } else if (primary === 'build') {
-      onPage('build')
-      onBuildMode(id as 'manifest' | 'npm' | 'git')
+      if (id === 'manifest') onOpenManifest()
+      else {
+        onPage('build')
+        onBuildMode(id === 'npm' ? 'npm' : 'git')
+      }
     } else {
       onPage(primary as Page)
       onCatalog(id)
@@ -11890,6 +11908,7 @@ function ControlCard({
           id: item.id,
           label: item.label,
           icon: item.icon,
+          experimental: item.experimental,
           onSelect: () => selectPrimary(item),
           loading:
             activePrimary === item.id &&
@@ -11915,6 +11934,7 @@ function ControlCard({
   )
   const quickActions = [
     {
+      id: 'app',
       label: '应用',
       accessibleLabel: appLaunching ? '正在启动应用…' : '打开应用',
       title: appLaunching ? '正在启动应用，请稍候…' : '打开应用（需配置应用端口并启动机器人）',
@@ -11923,7 +11943,9 @@ function ControlCard({
       onClick: onOpenApp
     },
     {
+      id: 'test',
       label: '测试',
+      experimental: true,
       accessibleLabel: testLaunching ? '正在启动测试…' : '打开测试',
       title: testLaunching ? '正在启动测试，请稍候…' : '打开测试（需配置机器人端口并启动沙盒模式）',
       icon: testLaunching ? spinner : <FlaskConical className="size-3.5" />,
@@ -11931,36 +11953,48 @@ function ControlCard({
       onClick: onOpenTest
     },
     {
+      id: 'live',
       label: '聊天',
+      experimental: true,
       accessibleLabel: '打开在线聊天',
       title: '连接已登录机器人的 CBP 在线聊天',
       icon: <MessageSquare className="size-3.5" />,
       onClick: onOpenLive
     },
     {
+      id: 'ops',
       label: '运维',
+      experimental: true,
       accessibleLabel: '打开运维',
       title: '打开运维',
       icon: <ShieldCheck className="size-3.5" />,
       onClick: onOpenOps
     }
   ]
-  const quickActionButtons = quickActions.map(action => (
-    <button
-      key={action.label}
-      type="button"
-      className={dropdown
-        ? 'workbench-action-item'
-        : 'inline-flex min-h-8 items-center justify-center gap-1 rounded-md px-1 text-[11px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200'}
-      onClick={action.onClick}
-      disabled={action.disabled}
-      aria-label={action.accessibleLabel}
-      title={action.title}
-    >
-      {action.icon}
-      <span>{action.label}</span>
-    </button>
-  ))
+  const quickActionButtons = quickActions.map(action => {
+    const badgeId = action.experimental ? `${quickActionId}-experimental-${action.id}` : undefined
+    return (
+      <button
+        key={action.id}
+        type="button"
+        className={cn(
+          dropdown
+            ? 'workbench-action-item'
+            : 'inline-flex min-h-8 items-center justify-center gap-1 rounded-md px-1 text-[11px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200',
+          badgeId && 'relative'
+        )}
+        onClick={action.onClick}
+        disabled={action.disabled}
+        aria-label={action.accessibleLabel}
+        aria-describedby={badgeId}
+        title={action.title}
+      >
+        {action.icon}
+        <span data-quick-action-label>{action.label}</span>
+        {badgeId && <ExperimentalBadge id={badgeId} className={dropdown ? 'top-0.5 right-1' : 'top-0 right-0'} />}
+      </button>
+    )
+  })
   if (dropdown) {
     return (
       <>
@@ -12501,65 +12535,6 @@ function PM2ProcessesPanel({
         onConfirm={() => void confirmAction()}
       />
     </DesktopWindow>
-  )
-}
-function EditorMode({
-  active,
-  onVisual,
-  onText
-}: {
-  active: 'visual' | 'text'
-  onVisual: () => void
-  onText: () => void
-}) {
-  return (
-    <Tabs
-      ariaLabel="配置编辑模式"
-      value={active}
-      onChange={value => (value === 'text' ? onText() : onVisual())}
-      variant="segmented"
-      items={[
-        {
-          id: 'visual',
-          label: '表单',
-          icon: <ClipboardList className="size-3.5" />
-        },
-        { id: 'text', label: '文本', icon: <FileText className="size-3.5" /> }
-      ]}
-    />
-  )
-}
-function FileEditor({
-  file,
-  toolbar,
-  content,
-  placeholder,
-  onChange
-}: {
-  file: string
-  toolbar?: ReactNode
-  content: string
-  placeholder: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <RobotPanel
-      className="file-editor"
-      scrollBody
-      icon={<Settings className="size-4" />}
-      title="文本编辑"
-      description="直接编辑当前配置文件内容"
-      actions={toolbar}
-    >
-      <SourceTextarea
-        file={file}
-        aria-label={`编辑 ${file}`}
-        className="min-h-105 w-full resize-y rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs leading-5 text-slate-800 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-        content={content}
-        onChange={onChange}
-        placeholder={placeholder}
-      />
-    </RobotPanel>
   )
 }
 function GitReleasePanelNext({

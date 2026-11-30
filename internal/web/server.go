@@ -391,6 +391,8 @@ type server struct {
 	consoleCache       map[string]consoleSnapshot
 	outputBuffers      map[string]*operationOutputBuffer
 	runtimePorts       map[string]runtimePortState
+
+	backgroundPlatformReady map[string]backgroundPlatformObservation
 	// pm2Status lets tests substitute the fresh PM2 state used by startup checks.
 	pm2Status             func(string) (robot.PM2Status, error)
 	requestID             atomic.Uint64
@@ -5803,17 +5805,20 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		reject(http.StatusConflict, portBusy)
 		return
 	}
-	created.CanCancel, created.CanRetry = true, account == "" && input.Token == ""
-	var payload []byte
-	if created.CanRetry {
-		payload, _ = json.Marshal(input)
+	created.CanCancel = input.ExpectedPID == 0
+	created.CanRetry = created.CanCancel && account == "" && input.Token == ""
+	if created.CanCancel {
+		var payload []byte
+		if created.CanRetry {
+			payload, _ = json.Marshal(input)
+		}
+		s.mu.Lock()
+		if s.taskControls == nil {
+			s.taskControls = map[string]*operationControl{}
+		}
+		s.taskControls[created.ID] = &operationControl{cancel: cancel, request: payload}
+		s.mu.Unlock()
 	}
-	s.mu.Lock()
-	if s.taskControls == nil {
-		s.taskControls = map[string]*operationControl{}
-	}
-	s.taskControls[created.ID] = &operationControl{cancel: cancel, request: payload}
-	s.mu.Unlock()
 	log.Printf("[ROBOT %s] 开始 action=%s root=%q", created.ID, created.Action, created.Root)
 	s.addOperation(created)
 	go func() {
@@ -5825,7 +5830,19 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		// must never require an AI-operations lease, budget, policy or key.
 		// GuardedPM2Executor remains reserved for advanced automatic maintenance.
 		startedAt := time.Now()
-		result, err = s.robots.Run(input.Root, input.Action, input.Message, input.Package, input.Version, input.Tag, input.Token, input.Confirm == "true")
+		if input.Action == "pm2-process-restart" && input.ExpectedPID > 0 {
+			var id int
+			id, err = strconv.Atoi(input.Message)
+			if err == nil {
+				if blockers := s.robotStartPortBlockers(input.Root, "app"); len(blockers) > 0 {
+					err = errors.New("重启前端口检查未通过：" + strings.Join(blockers, " "))
+				} else {
+					result, err = s.robots.RestartPM2Process(ctx, input.Root, id, input.ExpectedPID)
+				}
+			}
+		} else {
+			result, err = s.robots.Run(input.Root, input.Action, input.Message, input.Package, input.Version, input.Tag, input.Token, input.Confirm == "true")
+		}
 		if err == nil {
 			switch input.Action {
 			case "pm2", "pm2-restart", "pm2-reload", "pm2-process-start", "pm2-process-restart", "pm2-process-reload":
