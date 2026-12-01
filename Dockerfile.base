@@ -5,7 +5,7 @@
 
 FROM debian:bookworm-slim
 
-# Node.js 24 当前最新稳定 LTS 版本为 24.23.0
+# Node.js 24 稳定版（LTS）
 ARG NODE_VERSION=24.23.0
 ARG PYTHON_VERSION=3.12.11
 # 此哈希对应 Python-3.12.11.tgz。更改 PYTHON_VERSION 时需同步覆盖。
@@ -57,7 +57,7 @@ RUN set -eux; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
 
-# 2. 安装 nvm（仅安装，不在此 RUN 里用 heredoc 续行）
+# 2. 安装 nvm（仅安装，不在此 RUN 里 source）
 ENV NVM_DIR=${NVM_DIR}
 ENV NODE_VERSION=${NODE_VERSION}
 
@@ -73,8 +73,7 @@ RUN set -eux; \
     bash /tmp/nvm-install.sh; \
     rm -f /tmp/nvm-install.sh
 
-# 2.2 写全局 profile，使所有 shell 会话都能加载 nvm。
-# 用 printf 写文件，避免 heredoc 与 RUN 续行冲突。
+# 2.2 写全局 profile，供交互式 shell 使用（不影响构建期非交互 shell）
 RUN set -eux; \
     printf '%s\n' \
       'export NVM_DIR="/opt/nvm"' \
@@ -83,19 +82,21 @@ RUN set -eux; \
       > /etc/profile.d/nvm.sh; \
     chmod 0644 /etc/profile.d/nvm.sh
 
-# 2.3 通过 nvm 安装 Node.js 24 稳定版，并设为默认别名
+# 2.3 通过 nvm 安装 Node.js 24 稳定版
+# 关键修复：不用 bash -lc，直接在同一个 RUN shell 内用 "." 加载 nvm.sh
+# 使用官方源，避免镜像地址格式/可达性问题导致退出码 3
 RUN set -eux; \
-    export NVM_DIR="${NVM_DIR}"; \
-    export NVM_NODEJS_ORG_MIRROR="${ALX_NODE_MIRROR}"; \
-    bash -lc "source ${NVM_DIR}/nvm.sh && \
-        nvm install ${NODE_VERSION} && \
-        nvm alias default ${NODE_VERSION} && \
-        nvm use default && \
-        node --version && \
-        npm --version && \
-        corepack enable"; \
-    bash -lc "source ${NVM_DIR}/nvm.sh && node --version | grep -Fx 'v${NODE_VERSION}'"; \
-    node_bin_dir="$(bash -lc "source ${NVM_DIR}/nvm.sh && nvm which current" | xargs dirname)"; \
+    export NVM_DIR="/opt/nvm"; \
+    export NVM_NODEJS_ORG_MIRROR="https://nodejs.org/dist"; \
+    . "${NVM_DIR}/nvm.sh"; \
+    nvm install "${NODE_VERSION}"; \
+    nvm alias default "${NODE_VERSION}"; \
+    nvm use default; \
+    node --version | grep -Fx "v${NODE_VERSION}"; \
+    npm --version; \
+    corepack enable; \
+    # 为非登录 shell 创建软链接，确保 node/npm/npx 可直接使用
+    node_bin_dir="$(dirname "$(nvm which current)")"; \
     ln -sf "${node_bin_dir}/node" /usr/local/bin/node; \
     ln -sf "${node_bin_dir}/npm" /usr/local/bin/npm; \
     ln -sf "${node_bin_dir}/npx" /usr/local/bin/npx; \
@@ -199,7 +200,6 @@ RUN set -eux; \
     python -c 'import ssl, sqlite3, bz2, lzma, ctypes; import langchain, langchain_community, langchain_openai, langchain_anthropic, openai, anthropic'; \
     python --version; \
     python -m pip --version; \
-    bash -lc "source ${NVM_DIR}/nvm.sh && node --version && npm --version"; \
     node --version; \
     npm --version; \
     bun --version; \
