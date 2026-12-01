@@ -1,8 +1,8 @@
 # Runtime system dependencies are maintained in a separately released image.
 ARG ALX_RUNTIME_BASE=ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest
 
-# Build-time Node matches the runtime-base contract, checked in the final image.
-FROM node:22.22.3 AS node-runtime
+# Build-time Node matches the runtime-base contract (Node 24 LTS), checked in the final image.
+FROM node:24 AS node-runtime
 
 # 资源准备阶段 - 安装内置 Yarn 和 PM2
 FROM node-runtime AS resources
@@ -80,7 +80,8 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 FROM ${ALX_RUNTIME_BASE} AS runtime
 
 # Fail early when latest still points to an old or incompatible runtime base.
-RUN test "$(/usr/local/bin/node --version)" = "v22.22.3"
+# alemonbase 内置 Node.js 24 LTS，这里只校验主版本，避免小版本升级打断构建。
+RUN test "$(/usr/local/bin/node --version | cut -d. -f1)" = "v24"
 
 # 备份旧版本 Node.js
 RUN mv /usr/bin/node /usr/bin/node.v18.bak || true && \
