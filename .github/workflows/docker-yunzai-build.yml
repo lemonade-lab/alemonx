@@ -1,0 +1,80 @@
+name: Docker alemonx Yunzai push
+
+on:
+  workflow_dispatch:
+    inputs:
+      tencent_registry:
+        description: 腾讯云 TCR/CCR 仓库域名，例如 ccr.ccs.tencentyun.com
+        required: false
+        default: ccr.ccs.tencentyun.com
+        type: string
+      namespace:
+        description: 腾讯云镜像命名空间，例如 ningmengchongshui
+        required: false
+        default: ningmengchongshui
+        type: string
+      image_name:
+        description: 基础应用镜像仓库名称，例如 alemonx（Yunzai 镜像名会加 -yunzai）
+        required: false
+        default: alemonx
+        type: string
+      base_image_ref:
+        description: 基础应用镜像完整引用（含 tag 或 digest），例如 ccr.ccs.tencentyun.com/ningmengchongshui/alemonx@sha256:...
+        required: true
+        type: string
+      version:
+        description: Yunzai 镜像版本标签，留空使用 Git 提交 SHA，同时更新 latest
+        required: false
+        type: string
+      registry_username:
+        description: 腾讯云镜像仓库登录账号
+        required: true
+        type: string
+      docker_password:
+        description: 腾讯云镜像仓库登录密码或访问令牌
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push:
+    name: 构建并发布 Yunzai 预置版镜像
+    runs-on: ubuntu-latest
+    steps:
+      - name: 遮罩登录密码
+        uses: actions/github-script@v7
+        with:
+          script: core.setSecret(context.payload.inputs.docker_password)
+
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 配置 QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: 配置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录腾讯云镜像仓库
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.tencent_registry }}
+          username: ${{ inputs.registry_username }}
+          password: ${{ inputs.docker_password }}
+
+      - name: 构建并发布多架构 Yunzai 预置版镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.yunzai
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}-yunzai:latest
+            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}-yunzai:${{ inputs.version || github.sha }}
+          build-args: |
+            ALX_YUNZAI_BASE=${{ inputs.base_image_ref }}
+          cache-from: type=gha,scope=yunzai
+          cache-to: type=gha,scope=yunzai,mode=max

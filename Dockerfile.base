@@ -1,133 +1,233 @@
-# ALemonX runtime base. Rebuild and publish this image manually when Debian
-# security updates or runtime system dependencies need to change.
-FROM python:3.12-bookworm AS python-runtime
+# alemonbase - ALemonX 运行时基础镜像
+# 构建: docker build --progress=plain -t alemonbase:1.0.1 .
+# 交互式 Shell: docker run --rm -it --shm-size=1g alemonbase:1.0.1
+# 单阶段镜像：编译器有意保留，供下游构建使用。
 
-FROM node:22.22.3
+FROM debian:bookworm-slim
 
-# The container runtime is deliberately pinned. Do not let a rebuilt base
-# image silently ship a different Node release under the same base tag.
-RUN test "$(node --version)" = "v22.22.3"
+# Node.js 24 当前最新稳定 LTS 版本为 24.23.0（2026-11-30 发布）[citation:1]
+ARG NODE_VERSION=24.23.0
+ARG PYTHON_VERSION=3.12.11
+# 此哈希对应 Python-3.12.11.tgz。更改 PYTHON_VERSION 时需同步覆盖。
+ARG PYTHON_SHA256=7b8d59af8216044d2313de8120bfc2cc00a9bd2e542f15795e1d616c51faf3d6
+ARG BUILD_JOBS=2
+ARG DEBIAN_MIRROR=http://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=http://deb.debian.org/debian-security
+ARG ALX_NODE_MIRROR=https://mirrors.aliyun.com/nodejs-release
+ARG ALX_PYTHON_MIRROR=https://mirrors.aliyun.com/python-release/source
+ARG ALX_PIP_MIRROR=https://mirrors.aliyun.com/pypi/simple/
 
-# Debian Bookworm's system Python is 3.11. Copy the official Python 3.12
-# runtime into the Node base so python, python3 and pip share one default.
-COPY --from=python-runtime /usr/local /usr/local
-RUN python3 --version | grep -E '^Python 3\.12\.'
+# nvm / bun 版本参数
+ARG NVM_VERSION=v0.40.3
+ARG NVM_DIR=/opt/nvm
+ARG BUN_VERSION=1.3.4
+ARG ALX_BUN_MIRROR=https://github.com/oven-sh/bun/releases/download
 
-# Keep package indexes and downloaded archives in BuildKit's cache.  The helper
-# refreshes indexes immediately before an install, so a rebuilt layer cannot use
-# an index cached independently from its packages.  It also retries transient
-# mirror/CDN errors such as HTTP 502 without masking a final failure.
-RUN printf '%s\n' \
-    '#!/bin/sh' \
-    'set -eu' \
-    'attempt=1' \
-    'while [ "$attempt" -le 4 ]; do' \
-    '  if apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update; then' \
-    '    if apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y --no-install-recommends "$@"; then' \
-    '      exit 0' \
-    '    fi' \
-    '  fi' \
-    '  if [ "$attempt" -eq 4 ]; then' \
-    '    exit 1' \
-    '  fi' \
-    '  sleep "$((attempt * 5))"' \
-    '  attempt=$((attempt + 1))' \
-    'done' \
-    > /usr/local/bin/alx-apt-install \
-    && chmod 0755 /usr/local/bin/alx-apt-install
+LABEL maintainer="ALemonX Team" \
+      org.opencontainers.image.title="alemonbase" \
+      org.opencontainers.image.description="ALemonX 运行时基础镜像，含 nvm、Node.js ${NODE_VERSION}、Bun ${BUN_VERSION} 与 Python ${PYTHON_VERSION}" \
+      org.opencontainers.image.version="1.0.1"
 
-# 第一组：保留原有基础工具
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    alx-apt-install \
-    ca-certificates curl git lsof openssh-client tini unzip \
-    && echo "✅ 基础工具安装完成"
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# 第二组：保留原有字体
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    alx-apt-install \
-    fonts-noto-cjk fonts-noto-color-emoji \
-    && echo "✅ 字体安装完成"
+# 1. 安装下载工具、构建依赖与运行时工具。
+# 保持 APT 元数据签名校验开启；不要忽略更新失败。
+# Chromium 的 Debian 包会带入其传递运行时库。
+RUN set -eux; \
+    rm -f /etc/apt/sources.list.d/debian.sources; \
+    printf 'deb %s bookworm main\ndeb %s bookworm-updates main\ndeb %s bookworm-security main\n' \
+        "${DEBIAN_MIRROR}" "${DEBIAN_MIRROR}" "${DEBIAN_SECURITY_MIRROR}" \
+        > /etc/apt/sources.list; \
+    apt-get update -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o APT::Update::Error-Mode=any; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates curl wget xz-utils tar gzip \
+        build-essential pkg-config \
+        libbz2-dev libexpat1-dev libffi-dev libgdbm-dev libgdbm-compat-dev \
+        liblzma-dev libncurses-dev libreadline-dev libsqlite3-dev libssl-dev \
+        uuid-dev zlib1g-dev \
+        git lsof openssh-client tini unzip procps \
+        fonts-noto-cjk fonts-noto-color-emoji \
+        chromium chromium-sandbox \
+        xvfb x11-utils x11-xkb-utils xkb-data xauth \
+        x11vnc novnc websockify \
+        libnss3 libgbm1 libglib2.0-0 libatk1.0-0 libatk-bridge2.0-0 \
+        libatspi2.0-0 libgtk-3-0 libasound2 libcups2 \
+        libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxkbcommon0; \
+    gcc --version; \
+    g++ --version; \
+    make --version; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
 
-# 创建 Python 软链接
-RUN ln -sf /usr/local/bin/python3 /usr/local/bin/python \
-    && ln -sf /usr/local/bin/python3 /usr/bin/python \
-    && echo "✅ Python symlink created"
+# 2. 安装 nvm 并通过 nvm 安装 Node.js 24 稳定版。
+# nvm 是 shell 函数，无法在 RUN 中直接调用，因此用 bash -lc 加载后执行。
+ENV NVM_DIR=${NVM_DIR}
+ENV NODE_VERSION=${NODE_VERSION}
 
-# 创建虚拟环境并升级 pip（关键修改）
-RUN python3 -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir --upgrade pip setuptools wheel \
-    && echo "Python 虚拟环境已就绪"
+RUN set -eux; \
+    # 2.1 下载 nvm 安装脚本（官方优先，失败时回退到 Gitee 镜像）
+    export NVM_DIR="${NVM_DIR}"; \
+    if ! curl -fSL --retry 3 --connect-timeout 20 --max-time 600 \
+        "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" \
+        -o /tmp/nvm-install.sh; then \
+        curl -fSL --retry 3 --connect-timeout 20 --max-time 600 \
+            "https://gitee.com/mirrors/nvm/raw/${NVM_VERSION}/install.sh" -o /tmp/nvm-install.sh; \
+    fi; \
+    mkdir -p "${NVM_DIR}"; \
+    bash /tmp/nvm-install.sh; \
+    rm -f /tmp/nvm-install.sh; \
+    # 2.2 写全局 profile，使所有 shell 会话都能加载 nvm
+    cat > /etc/profile.d/nvm.sh <<'EOF'
+export NVM_DIR="/opt/nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+[ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"
+EOF
+    chmod 0644 /etc/profile.d/nvm.sh; \
+    # 2.3 通过 nvm 安装 Node.js 24 稳定版，并设为默认别名
+    # 使用 Aliyun 镜像加速下载；nvm 支持 NVM_NODEJS_ORG_MIRROR 环境变量
+    export NVM_NODEJS_ORG_MIRROR="${ALX_NODE_MIRROR}"; \
+    bash -lc "source ${NVM_DIR}/nvm.sh && \
+        nvm install ${NODE_VERSION} && \
+        nvm alias default ${NODE_VERSION} && \
+        nvm use default && \
+        node --version && \
+        npm --version && \
+        corepack enable"; \
+    # 2.4 验证 nvm 管理的 node 在登录 shell 中可用
+    bash -lc "source ${NVM_DIR}/nvm.sh && node --version | grep -Fx 'v${NODE_VERSION}'"; \
+    # 2.5 为非登录 shell 创建 node/npm/npx 软链接到 /usr/local/bin
+    # 这样即使不加载 profile 也能直接使用当前默认 Node
+    node_bin_dir="$(bash -lc "source ${NVM_DIR}/nvm.sh && nvm which current" | xargs dirname)"; \
+    ln -sf "${node_bin_dir}/node" /usr/local/bin/node; \
+    ln -sf "${node_bin_dir}/npm" /usr/local/bin/npm; \
+    ln -sf "${node_bin_dir}/npx" /usr/local/bin/npx; \
+    /usr/local/bin/node --version
 
-# 使用虚拟环境的 pip 安装 Python 包（关键修改）
-RUN /opt/venv/bin/pip install --no-cache-dir \
-    requests httpx aiohttp \
-    aiofiles \
-    python-dotenv pyyaml \
-    click rich tqdm \
-    jieba \
-    langchain langchain-community langchain-openai langchain-anthropic \
-    openai anthropic \
-    sqlalchemy \
-    websockets \
-    pydantic pydantic-settings \
-    loguru \
-    pytest pytest-asyncio
+# 3. 安装 Bun（固定版本，从 GitHub Releases 下载并校验）。
+# 官方安装脚本总是拉取 latest，这里用固定版本 tarball 以保证可复现性。
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) bun_arch=x64 ;; \
+        arm64) bun_arch=aarch64 ;; \
+        *) echo "Bun 支持的架构: amd64, arm64" >&2; exit 1 ;; \
+    esac; \
+    bun_zip="bun-linux-${bun_arch}.zip"; \
+    bun_url="${ALX_BUN_MIRROR}/bun-v${BUN_VERSION}/${bun_zip}"; \
+    curl -fSL --retry 3 --connect-timeout 20 --max-time 600 "${bun_url}" -o "/tmp/${bun_zip}"; \
+    unzip -o "/tmp/${bun_zip}" -d /tmp/bun-extract; \
+    install -m 0755 "/tmp/bun-extract/bun-linux-${bun_arch}/bun" /usr/local/bin/bun; \
+    rm -rf "/tmp/${bun_zip}" /tmp/bun-extract; \
+    /usr/local/bin/bun --version; \
+    # 创建 bunx 软链接（bun 自带 bunx 子命令，也可独立链接）
+    ln -sf /usr/local/bin/bun /usr/local/bin/bunx
 
-# 第三组：Chromium（容易失败）
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    alx-apt-install chromium
+# 4. 构建指定版本的 Python，不改变 Debian 的 /usr/bin/python3。
+# 默认值保留原应用的 Python 版本。
+RUN set -eux; \
+    python_archive="Python-${PYTHON_VERSION}.tgz"; \
+    if ! curl -fSL --retry 3 --connect-timeout 20 --max-time 600 \
+        "${ALX_PYTHON_MIRROR%/}/${python_archive}" -o "/tmp/${python_archive}"; then \
+        curl -fSL --retry 3 --connect-timeout 20 --max-time 600 \
+            "https://www.python.org/ftp/python/${PYTHON_VERSION}/${python_archive}" \
+            -o "/tmp/${python_archive}"; \
+    fi; \
+    printf '%s  %s\n' "${PYTHON_SHA256}" "/tmp/${python_archive}" | sha256sum -c -; \
+    tar -xzf "/tmp/${python_archive}" -C /tmp; \
+    cd "/tmp/Python-${PYTHON_VERSION}"; \
+    ./configure \
+        --prefix=/usr/local \
+        --with-ensurepip=install \
+        --enable-shared \
+        LDFLAGS="-Wl,-rpath=/usr/local/lib"; \
+    make -j"${BUILD_JOBS}"; \
+    make altinstall; \
+    ldconfig; \
+    python_minor="${PYTHON_VERSION%.*}"; \
+    ln -sf "/usr/local/bin/python${python_minor}" /usr/local/bin/python3; \
+    ln -sf "/usr/local/bin/python${python_minor}" /usr/local/bin/python; \
+    test "$(python3 -c 'import platform; print(platform.python_version())')" = "${PYTHON_VERSION}"; \
+    python3 -c 'import ssl, sqlite3, bz2, lzma, ctypes, readline, uuid, dbm.gnu'; \
+    cd /; \
+    rm -rf "/tmp/${python_archive}" "/tmp/Python-${PYTHON_VERSION}"
 
-# 第四组：保留原有 X11 依赖，并补齐 xkbcomp 与受控桌面入口。
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    alx-apt-install \
-    xvfb x11-utils x11-xkb-utils xkb-data xauth procps x11vnc novnc websockify
-
-# 第五组：保留原有 GUI 依赖库。
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    alx-apt-install \
-    libnss3 \
-    libgbm1 \
-    libglib2.0-0 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libatspi2.0-0 \
-    libgtk-3-0 \
-    libasound2 \
-    libcups2 \
-    libxcomposite1 \
-    libxdamage1 \
-    libxfixes3 \
-    libxrandr2 \
-    libxkbcommon0
-
-# 清理
-RUN /opt/venv/bin/pip cache purge \
-    && corepack enable
-
-# 设置环境变量 - 优先使用虚拟环境
+# 5. 隔离的应用环境；Debian GUI 脚本继续使用系统 Python。
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PATH="/opt/venv/bin:$PATH" \
-    VIRTUAL_ENV="/opt/venv"
+    PIP_INDEX_URL=${ALX_PIP_MIRROR} \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:${PATH}" \
+    NODE_ENV=production
 
-# QQ 图形运行契约不完整时必须让镜像构建失败。
 RUN set -eux; \
-    command -v Xvfb; command -v xkbcomp; command -v x11vnc; command -v websockify; \
-    test -d /usr/share/X11/xkb; \
-    if ldd "$(command -v Xvfb)" | grep -q 'not found'; then echo "Xvfb 动态库不完整" >&2; exit 1; fi; \
-    Xvfb :99 -screen 0 1280x720x24 -nolisten tcp -ac & xvfb_pid=$!; \
-    trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT; \
-    for i in $(seq 1 20); do test -S /tmp/.X11-unix/X99 && break; sleep 0.1; done; \
-    test -S /tmp/.X11-unix/X99; \
-    kill "$xvfb_pid"; wait "$xvfb_pid" || true; trap - EXIT; \
-    python --version; pip --version
+    /usr/local/bin/python3 -m venv /opt/venv; \
+    python -m pip install --no-cache-dir --timeout 60 --retries 5 \
+        pip==24.3.1 setuptools==75.6.0 wheel==0.45.1
 
-# 设置工作目录
+# 6. 保留应用包版本，修复 OpenAI 约束冲突。
+# 将共享 LangChain 组件固定，避免解析到后续 0.3 版本。
+# 这是一个兼容的顶层集合，不是完整的哈希锁定依赖文件。
+RUN set -eux; \
+    python -m pip install --no-cache-dir --timeout 60 --retries 5 \
+        langchain==0.3.0 \
+        langchain-community==0.3.0 \
+        langchain-openai==0.3.0 \
+        langchain-anthropic==0.3.0 \
+        langchain-core==0.3.29 \
+        langchain-text-splitters==0.3.0 \
+        langsmith==0.1.147 \
+        openai==1.58.1 \
+        anthropic==0.39.0 \
+        requests==2.32.3 \
+        httpx==0.27.2 \
+        aiohttp==3.10.0 \
+        aiofiles==24.1.0 \
+        python-dotenv==1.0.1 \
+        pyyaml==6.0.2 \
+        click==8.1.7 \
+        rich==13.9.4 \
+        tqdm==4.66.5 \
+        jieba==0.42.1 \
+        pydantic==2.9.2 \
+        pydantic-settings==2.6.1 \
+        sqlalchemy==2.0.35 \
+        websockets==13.1 \
+        loguru==0.7.2 \
+        pytest==8.3.3 \
+        pytest-asyncio==0.24.0; \
+    python -m pip check; \
+    mkdir -p /usr/local/share/alemonbase; \
+    python -m pip freeze > /usr/local/share/alemonbase/installed-requirements.txt
+
+# 7. 构建时冒烟检查。Xvfb 由 xvfb-run 自动停止。
+# 这些检查不需要 API 密钥，也不会启动常驻桌面服务。
+RUN set -eux; \
+    python -m pip check; \
+    python -c 'import ssl, sqlite3, bz2, lzma, ctypes; import langchain, langchain_community, langchain_openai, langchain_anthropic, openai, anthropic'; \
+    # Python 验证
+    python --version; \
+    python -m pip --version; \
+    # Node.js / nvm / npm 验证
+    bash -lc "source ${NVM_DIR}/nvm.sh && node --version && npm --version"; \
+    node --version; \
+    npm --version; \
+    # Bun 验证
+    bun --version; \
+    bunx --version 2>/dev/null || true; \
+    # 桌面/图形组件验证
+    command -v Xvfb; \
+    command -v xkbcomp; \
+    command -v x11vnc; \
+    command -v websockify; \
+    test -d /usr/share/X11/xkb; \
+    test -f /usr/share/novnc/vnc.html; \
+    xvfb-run -a -s '-screen 0 1280x720x24 -nolisten tcp' xdpyinfo > /dev/null; \
+    chromium --version; \
+    gcc --version
+
 WORKDIR /app
+
+# 基础镜像入口：应用/桌面启动由派生镜像负责。
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["/bin/bash"]

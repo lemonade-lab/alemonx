@@ -22,10 +22,6 @@ on:
         description: 应用镜像版本标签，留空使用 Git 提交 SHA，同时更新 latest
         required: false
         type: string
-      publish_yunzai:
-        description: 同时构建并发布 Yunzai 预置版镜像（镜像仓库名加 -yunzai）
-        type: boolean
-        default: false
       registry_username:
         description: 腾讯云镜像仓库登录账号
         required: true
@@ -45,7 +41,7 @@ permissions:
 
 jobs:
   build-and-push:
-    name: 构建并发布
+    name: 构建并发布应用镜像
     runs-on: ubuntu-latest
     steps:
       - name: 遮罩登录密码
@@ -56,7 +52,7 @@ jobs:
       - name: 检出源码
         uses: actions/checkout@v4
 
-      - name: 在 Runner 上构建前端
+      - name: 配置 Node
         uses: actions/setup-node@v4
         with:
           node-version: 22.22.3
@@ -79,7 +75,7 @@ jobs:
           username: ${{ inputs.registry_username }}
           password: ${{ inputs.docker_password }}
 
-      - name: 构建并发布多架构镜像
+      - name: 构建并发布多架构应用镜像
         id: application
         uses: docker/build-push-action@v6
         with:
@@ -95,19 +91,3 @@ jobs:
             VERSION=${{ inputs.version || github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: 构建并发布 Yunzai 预置版镜像
-        if: inputs.publish_yunzai
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile.yunzai
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}-yunzai:latest
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}-yunzai:${{ inputs.version || github.sha }}
-          build-args: |
-            ALX_YUNZAI_BASE=${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}@${{ steps.application.outputs.digest }}
-          cache-from: type=gha,scope=yunzai
-          cache-to: type=gha,scope=yunzai,mode=max
