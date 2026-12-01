@@ -5,7 +5,7 @@
 
 FROM debian:bookworm-slim
 
-# Node.js 24 当前最新稳定 LTS 版本为 24.23.0（2026-11-30 发布）[citation:1]
+# Node.js 24 当前最新稳定 LTS 版本为 24.23.0
 ARG NODE_VERSION=24.23.0
 ARG PYTHON_VERSION=3.12.11
 # 此哈希对应 Python-3.12.11.tgz。更改 PYTHON_VERSION 时需同步覆盖。
@@ -31,8 +31,6 @@ LABEL maintainer="ALemonX Team" \
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # 1. 安装下载工具、构建依赖与运行时工具。
-# 保持 APT 元数据签名校验开启；不要忽略更新失败。
-# Chromium 的 Debian 包会带入其传递运行时库。
 RUN set -eux; \
     rm -f /etc/apt/sources.list.d/debian.sources; \
     printf 'deb %s bookworm main\ndeb %s bookworm-updates main\ndeb %s bookworm-security main\n' \
@@ -59,13 +57,11 @@ RUN set -eux; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
 
-# 2. 安装 nvm 并通过 nvm 安装 Node.js 24 稳定版。
-# nvm 是 shell 函数，无法在 RUN 中直接调用，因此用 bash -lc 加载后执行。
+# 2. 安装 nvm（仅安装，不在此 RUN 里用 heredoc 续行）
 ENV NVM_DIR=${NVM_DIR}
 ENV NODE_VERSION=${NODE_VERSION}
 
 RUN set -eux; \
-    # 2.1 下载 nvm 安装脚本（官方优先，失败时回退到 Gitee 镜像）
     export NVM_DIR="${NVM_DIR}"; \
     if ! curl -fSL --retry 3 --connect-timeout 20 --max-time 600 \
         "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" \
@@ -75,16 +71,21 @@ RUN set -eux; \
     fi; \
     mkdir -p "${NVM_DIR}"; \
     bash /tmp/nvm-install.sh; \
-    rm -f /tmp/nvm-install.sh; \
-    # 2.2 写全局 profile，使所有 shell 会话都能加载 nvm
-    cat > /etc/profile.d/nvm.sh <<'EOF'
-export NVM_DIR="/opt/nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-[ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"
-EOF
-    chmod 0644 /etc/profile.d/nvm.sh; \
-    # 2.3 通过 nvm 安装 Node.js 24 稳定版，并设为默认别名
-    # 使用 Aliyun 镜像加速下载；nvm 支持 NVM_NODEJS_ORG_MIRROR 环境变量
+    rm -f /tmp/nvm-install.sh
+
+# 2.2 写全局 profile，使所有 shell 会话都能加载 nvm。
+# 用 printf 写文件，避免 heredoc 与 RUN 续行冲突。
+RUN set -eux; \
+    printf '%s\n' \
+      'export NVM_DIR="/opt/nvm"' \
+      '[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"' \
+      '[ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"' \
+      > /etc/profile.d/nvm.sh; \
+    chmod 0644 /etc/profile.d/nvm.sh
+
+# 2.3 通过 nvm 安装 Node.js 24 稳定版，并设为默认别名
+RUN set -eux; \
+    export NVM_DIR="${NVM_DIR}"; \
     export NVM_NODEJS_ORG_MIRROR="${ALX_NODE_MIRROR}"; \
     bash -lc "source ${NVM_DIR}/nvm.sh && \
         nvm install ${NODE_VERSION} && \
@@ -93,18 +94,14 @@ EOF
         node --version && \
         npm --version && \
         corepack enable"; \
-    # 2.4 验证 nvm 管理的 node 在登录 shell 中可用
     bash -lc "source ${NVM_DIR}/nvm.sh && node --version | grep -Fx 'v${NODE_VERSION}'"; \
-    # 2.5 为非登录 shell 创建 node/npm/npx 软链接到 /usr/local/bin
-    # 这样即使不加载 profile 也能直接使用当前默认 Node
     node_bin_dir="$(bash -lc "source ${NVM_DIR}/nvm.sh && nvm which current" | xargs dirname)"; \
     ln -sf "${node_bin_dir}/node" /usr/local/bin/node; \
     ln -sf "${node_bin_dir}/npm" /usr/local/bin/npm; \
     ln -sf "${node_bin_dir}/npx" /usr/local/bin/npx; \
     /usr/local/bin/node --version
 
-# 3. 安装 Bun（固定版本，从 GitHub Releases 下载并校验）。
-# 官方安装脚本总是拉取 latest，这里用固定版本 tarball 以保证可复现性。
+# 3. 安装 Bun（固定版本，从 GitHub Releases 下载）。
 RUN set -eux; \
     case "$(dpkg --print-architecture)" in \
         amd64) bun_arch=x64 ;; \
@@ -118,11 +115,9 @@ RUN set -eux; \
     install -m 0755 "/tmp/bun-extract/bun-linux-${bun_arch}/bun" /usr/local/bin/bun; \
     rm -rf "/tmp/${bun_zip}" /tmp/bun-extract; \
     /usr/local/bin/bun --version; \
-    # 创建 bunx 软链接（bun 自带 bunx 子命令，也可独立链接）
     ln -sf /usr/local/bin/bun /usr/local/bin/bunx
 
 # 4. 构建指定版本的 Python，不改变 Debian 的 /usr/bin/python3。
-# 默认值保留原应用的 Python 版本。
 RUN set -eux; \
     python_archive="Python-${PYTHON_VERSION}.tgz"; \
     if ! curl -fSL --retry 3 --connect-timeout 20 --max-time 600 \
@@ -166,8 +161,6 @@ RUN set -eux; \
         pip==24.3.1 setuptools==75.6.0 wheel==0.45.1
 
 # 6. 保留应用包版本，修复 OpenAI 约束冲突。
-# 将共享 LangChain 组件固定，避免解析到后续 0.3 版本。
-# 这是一个兼容的顶层集合，不是完整的哈希锁定依赖文件。
 RUN set -eux; \
     python -m pip install --no-cache-dir --timeout 60 --retries 5 \
         langchain==0.3.0 \
@@ -200,22 +193,17 @@ RUN set -eux; \
     mkdir -p /usr/local/share/alemonbase; \
     python -m pip freeze > /usr/local/share/alemonbase/installed-requirements.txt
 
-# 7. 构建时冒烟检查。Xvfb 由 xvfb-run 自动停止。
-# 这些检查不需要 API 密钥，也不会启动常驻桌面服务。
+# 7. 构建时冒烟检查。
 RUN set -eux; \
     python -m pip check; \
     python -c 'import ssl, sqlite3, bz2, lzma, ctypes; import langchain, langchain_community, langchain_openai, langchain_anthropic, openai, anthropic'; \
-    # Python 验证
     python --version; \
     python -m pip --version; \
-    # Node.js / nvm / npm 验证
     bash -lc "source ${NVM_DIR}/nvm.sh && node --version && npm --version"; \
     node --version; \
     npm --version; \
-    # Bun 验证
     bun --version; \
     bunx --version 2>/dev/null || true; \
-    # 桌面/图形组件验证
     command -v Xvfb; \
     command -v xkbcomp; \
     command -v x11vnc; \
@@ -228,6 +216,5 @@ RUN set -eux; \
 
 WORKDIR /app
 
-# 基础镜像入口：应用/桌面启动由派生镜像负责。
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/bin/bash"]
