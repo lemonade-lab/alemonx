@@ -147,14 +147,14 @@ RUN set -eux; \
     rm -rf "/tmp/${python_archive}" "/tmp/Python-${PYTHON_VERSION}"
 
 # 5. 隔离的应用环境；Debian GUI 脚本继续使用系统 Python。
+# 机器人依赖安装由各项目控制，全局生产模式会跳过 devDependencies。
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_INDEX_URL=${ALX_PIP_MIRROR} \
     VIRTUAL_ENV=/opt/venv \
-    PATH="/opt/venv/bin:${PATH}" \
-    NODE_ENV=production
+    PATH="/opt/venv/bin:${PATH}"
 
 RUN set -eux; \
     /usr/local/bin/python3 -m venv /opt/venv; \
