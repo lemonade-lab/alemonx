@@ -67,7 +67,7 @@ function RailButton({
         ref={trigger}
         type="button"
         variant="icon"
-        className="relative size-8 shrink-0 [&>svg]:size-4 aria-[current=page]:bg-(--theme-accent-soft)! aria-[current=page]:text-(--theme-accent-text)!"
+        className={`${badgeId ? 'h-10! w-11! flex-col gap-1 p-0!' : 'size-8'} shrink-0 [&>svg]:size-4 aria-[current=page]:bg-(--theme-accent-soft)! aria-[current=page]:text-(--theme-accent-text)!`}
         aria-label={label}
         aria-current={active ? 'page' : undefined}
         aria-describedby={description}
@@ -94,7 +94,7 @@ function RailButton({
         }}
       >
         {icon}
-        {badgeId && <ExperimentalBadge id={badgeId} className="-right-1 -bottom-0.5" />}
+        {badgeId && <ExperimentalBadge id={badgeId} />}
       </Button>
       {visible && createPortal(
         <div

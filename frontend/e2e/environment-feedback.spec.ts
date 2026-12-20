@@ -61,6 +61,8 @@ test('long extension steps scroll inside the guide with the continue button fixe
   const capabilities = Array.from({ length: 24 }, (_, index) => ({
     id: `extension-${index + 1}`,
     name: `扩展 ${index + 1}`,
+    type: 'js-plugin',
+    subtype: 'js-plugin-game',
     installMode: 'npm',
     packageName: `fixture-extension-${index + 1}`
   }))
@@ -74,10 +76,12 @@ test('long extension steps scroll inside the guide with the continue button fixe
             id: 'develop', title: '开发机器人', description: '',
             steps: ['环境检查', '项目名称', '开发语言', '代码规范', '版本管理', '本地运行', '包管理器', '开发能力包', '图片开发', '样式方案', '开发技能', '确认创建']
           },
-          { id: 'install', title: '安装机器人', description: '', steps: ['环境检查', '机器人名称与位置', '确认安装'] }
+          { id: 'install', title: '安装机器人', description: '', steps: ['环境检查', '机器人名称与位置', '选择扩展包（可选）', '确认安装'] }
         ] })
       case '/api/v1/workspace/robots':
         return route.fulfill({ json: { scope: 'test', initialized: true, local: true, projects: [], activeProjectID: '' } })
+      case '/api/v1/catalog':
+        return route.fulfill({ json: [{ id: 'js-plugin-game', title: '游戏互动' }] })
       case '/api/v1/catalog/options':
         return route.fulfill({ json: { data: capabilities } })
       default:
@@ -87,14 +91,19 @@ test('long extension steps scroll inside the guide with the continue button fixe
 
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 600 })
-    for (const path of ['/guide/develop/step/8', '/guide/install/step/2']) {
+    for (const path of ['/guide/develop/step/8', '/guide/install/step/3']) {
       await page.goto(path)
-      if (path.includes('/install/')) await page.getByText('选择扩展包（可选）', { exact: true }).click()
       const scroll = page.locator('.wizard-scroll')
-      const first = scroll.getByRole('button', { name: /^扩展 1 点击添加$/ })
-      const last = scroll.getByRole('button', { name: /^扩展 24 / })
+      const group = scroll.getByRole('button', { name: /功能插件/ })
+      await expect(group).toHaveAttribute('aria-expanded', 'false')
+      await group.click()
+      const games = scroll.getByRole('button', { name: /游戏互动/ })
+      await expect(games).toHaveAttribute('aria-expanded', 'false')
+      await games.click()
+      const first = scroll.getByRole('button', { name: /^扩展 1$/ })
+      const last = scroll.getByRole('button', { name: /^扩展 24$/ })
       const actions = page.locator('.wizard-actions')
-      const next = actions.getByRole('button', { name: '继续', exact: true })
+      const next = actions.getByRole('button', { name: /^(继续|跳过)$/ })
       await expect(actions).toHaveCSS('position', 'absolute')
       await expect(first).toBeInViewport()
       await expect(last).not.toBeInViewport()
@@ -172,7 +181,7 @@ test('clean web guide rechecks Node.js and Git after an upgrade', async ({
 
   await page.goto('/guide/web/step/1')
   const actions = page.locator('.wizard-actions')
-  const next = actions.getByRole('button', { name: '继续', exact: true })
+  const next = actions.getByRole('button', { name: /^(继续|跳过)$/ })
   await expect(next).toBeDisabled()
   const initialBounds = await next.boundingBox()
   await page.getByRole('button', { name: /纯净版/ }).click()
@@ -210,7 +219,7 @@ test('Bun runtime installs independently of Node.js', async ({ page }) => {
               id: 'install',
               title: '安装机器人',
               description: '',
-              steps: ['环境', '位置', '确认']
+              steps: ['环境', '位置', '选择扩展包（可选）', '确认']
             }
           ]
         })
@@ -306,7 +315,12 @@ test('Bun runtime installs independently of Node.js', async ({ page }) => {
   await dialog.getByRole('button', { name: '完成', exact: true }).click()
   await expect(page.getByText('1.4.4', { exact: true })).toBeVisible()
   await next.click()
+  await expect(page.getByText('机器人名称', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('机器人扩展')).toHaveCount(0)
   await next.click()
+  await expect(page.getByRole('heading', { name: '选择扩展包' })).toBeVisible()
+  await page.getByRole('button', { name: '跳过', exact: true }).click()
+  await expect(page.getByText('扩展包：未选择')).toBeVisible()
   await expect(page.getByText('运行时：Bun')).toBeVisible()
   await page.getByRole('button', { name: '确认安装', exact: true }).click()
   await expect(page.getByText('机器人已安装', { exact: true })).toBeVisible()
@@ -329,7 +343,7 @@ test('Windows Git install offers the official installer if automatic installatio
               id: 'install',
               title: '安装机器人',
               description: '',
-              steps: ['环境', '位置', '确认']
+              steps: ['环境', '位置', '选择扩展包（可选）', '确认']
             }
           ]
         })

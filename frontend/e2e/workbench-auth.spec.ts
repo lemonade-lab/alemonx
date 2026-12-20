@@ -145,3 +145,27 @@ test('binding and signing in with GitHub use the workbench account', async ({
     await page.evaluate(() => localStorage.getItem('alx:auth:last-account'))
   ).toBe('fixture-user')
 })
+
+test('only an expired workbench session returns the user to login after a 401', async ({ page }) => {
+  let authenticated = true
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/auth/status')
+      return route.fulfill({ json: { enabled: true, authenticated, account: 'demo' } })
+    return route.fulfill({ status: path === '/api/v1/probe' ? 401 : 503, json: {} })
+  })
+  await page.goto('/dashboard/robot')
+  const tools = page.getByRole('navigation', { name: '工作台工具' })
+  await expect(tools).toBeVisible()
+  const probe = async () => {
+    const status = page.waitForResponse('**/api/v1/auth/status')
+    await page.evaluate(async () => { await fetch('/api/v1/probe') })
+    await (await status).finished()
+  }
+  await probe()
+  await expect(tools).toBeVisible()
+  authenticated = false
+  await probe()
+  await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible()
+  await expect(tools).toHaveCount(0)
+})

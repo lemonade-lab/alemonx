@@ -26,3 +26,42 @@ export async function authRequest(path: string, init?: RequestInit) {
 export function readAuthStatus() {
   return authRequest('status')
 }
+
+// Both direct fetch calls and RTK Query use the workbench session.
+export function watchSession(onExpired: () => void) {
+  let active = true
+  let checking = false
+  const check = async () => {
+    if (!active || checking || document.hidden) return
+    checking = true
+    try {
+      const status = await readAuthStatus()
+      if (active && status.enabled && !status.authenticated) onExpired()
+    } catch {
+      // A network failure alone does not invalidate the session.
+    } finally {
+      checking = false
+    }
+  }
+  const original = window.fetch
+  const monitored: typeof fetch = async (input, init) => {
+    const response = await original.call(window, input, init)
+    if (response.status === 401) {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href)
+      if (url.origin === location.origin && url.pathname.startsWith('/api/v1/') &&
+          url.pathname !== '/api/v1/auth/status') void check()
+    }
+    return response
+  }
+  window.fetch = monitored
+  const timer = window.setInterval(check, 60000)
+  window.addEventListener('focus', check)
+  document.addEventListener('visibilitychange', check)
+  return () => {
+    active = false
+    if (window.fetch === monitored) window.fetch = original
+    window.clearInterval(timer)
+    window.removeEventListener('focus', check)
+    document.removeEventListener('visibilitychange', check)
+  }
+}

@@ -1081,11 +1081,6 @@ button {
   opacity: 0.65;
 }
 
-.location-options {
-  display: grid;
-  gap: 8px;
-}
-
 .release-picker-label > span {
   align-items: center;
   display: flex;
@@ -2780,7 +2775,7 @@ select.git-clone-input {
   padding: 15px 15px 13px;
 }
 .control-card > header span,
-.control-card footer span {
+.control-card footer [data-quick-action-label] {
   color: var(--theme-text-muted);
   display: block;
   font-size: 0.7rem;
@@ -4003,7 +3998,7 @@ select.git-clone-input {
   color: var(--theme-text-muted);
   font-size: 0.75rem;
 }
-.directory-picker footer div {
+.directory-picker footer > div:last-child {
   display: flex;
   gap: 8px;
 }
@@ -7289,7 +7284,7 @@ button > svg,
   max-width: none;
 }
 .control-card > header span,
-.control-card footer span {
+.control-card footer [data-quick-action-label] {
   color: inherit;
   font-size: inherit;
 }

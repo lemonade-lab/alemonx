@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 const connector = {
   id: 'official',
   type: 'connector',
+  subtype: 'connector-qq',
   name: '官方连接',
   description: '连接简介',
   installMode: 'npm',
@@ -33,6 +34,8 @@ async function mount(
   await page.route('**/api/v1/**', route => {
     const url = new URL(route.request().url())
     const path = url.pathname
+    if (path.endsWith('/catalog') && url.searchParams.get('kind') === 'environment')
+      return route.fulfill({ json: [{ id: 'connector-qq', title: 'QQ' }] })
     if (path.endsWith('/catalog/options'))
       return route.fulfill(
         offline
@@ -244,6 +247,13 @@ test('creation preserves direct choice buttons without a search or installation 
   page
 }) => {
   await mount(page, false, false, 'OfficialExtensionChoices')
+  const connections = page.getByRole('button', { name: /平台连接/ })
+  await expect(connections).toHaveAttribute('aria-expanded', 'false')
+  await connections.click()
+  const qq = page.getByRole('button', { name: /^QQ/ })
+  await expect(qq).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('button', { name: /待安装连接/ })).toHaveCount(0)
+  await qq.click()
   await expect(page.getByRole('button', { name: /待安装连接/ })).toBeVisible()
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(page.getByRole('combobox')).toHaveCount(0)

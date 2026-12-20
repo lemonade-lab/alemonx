@@ -116,7 +116,6 @@ export function ProjectNavigation({
         const hasSubitems = Boolean(item.children?.length)
         const open = expanded?.id === item.id
         const badgeId = item.experimental ? `${id}-experimental-${item.id}` : undefined
-        const hasTrailingIcon = loading || hasSubitems || (dropdown && active)
         return (
           <Fragment key={item.id}>
             <button
@@ -142,6 +141,7 @@ export function ProjectNavigation({
                 {item.icon}
               </span>
               <span>{item.label}</span>
+              {badgeId && <ExperimentalBadge id={badgeId} />}
               {loading && (
                 <LoaderCircle
                   className="ml-auto size-4 shrink-0 motion-safe:animate-spin"
@@ -155,9 +155,6 @@ export function ProjectNavigation({
                 />
               )}
               {dropdown && active && !hasSubitems && !loading && <Check className="ml-auto size-4 shrink-0" aria-hidden="true" />}
-              {badgeId && (
-                <ExperimentalBadge id={badgeId} className={hasTrailingIcon ? 'top-0.5 right-8' : 'top-0.5 right-1'} />
-              )}
             </button>
             {(dropdown || inlineSubmenu) && open && submenu}
           </Fragment>

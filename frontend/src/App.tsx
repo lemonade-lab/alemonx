@@ -21,13 +21,14 @@ import {
   toggleCapability as toggleCapabilityAction,
   type RootState
 } from './store/guideStore'
-import { Dashboard } from './components/Dashboard'
+import { Dashboard, DirectoryPicker } from './components/Dashboard'
 import { DeferredPanel } from './components/DeferredPanel'
 import type { SettingsSection } from './components/settingsSections'
 import { navigationKey, setNavigationValue } from './store/navigationStore'
 import { EnvironmentFixDialog } from './components/EnvironmentFixDialog'
 import { DownloadProgress } from './components/DownloadProgress'
-import { ErrorNotice } from './components/ErrorNotice'
+import { Button } from './components/Button'
+import { projectPath } from './lib/projectPath'
 import {
   useGoalsQuery,
   useWorkspaceQuery,
@@ -343,7 +344,7 @@ function FlowView({
   const navigate = useNavigate()
   const location = useLocation()
   const dispatch = useDispatch()
-  const { data: workspace } = useWorkspaceQuery()
+  const { data: workspace, isError: workspaceError, refetch: reloadWorkspace } = useWorkspaceQuery()
   // A previously chosen "custom folder" is persisted by redux-persist and
   // would otherwise silently divert every new robot away from the workspace
   // bots directory. Reset to the workspace option each time the wizard opens.
@@ -372,9 +373,10 @@ function FlowView({
     null
   )
   const [browserDownloadNotice, setBrowserDownloadNotice] = useStoreState('')
-  const [folderError, setFolderError] = useStoreState('')
+  const [pickerOpen, setPickerOpen] = useStoreState(false)
   const automaticCheck = useRef<string | null>(null)
   const capabilities = config.capabilities ?? []
+  const [installExtensions, setInstallExtensions] = useStoreState<string[]>([])
   const { data: officialExtensions } = useResourceOptionsQuery(
     'connector,js-plugin',
     { skip: goal?.id !== 'develop' && goal?.id !== 'install' }
@@ -458,10 +460,56 @@ function FlowView({
     dispatch(setDeveloper({ [key]: value }))
   const toggleCapability = (value: string) =>
     dispatch(toggleCapabilityAction(value))
-  const chooseDestination = () => {
-    setFolderError('')
-    window.dispatchEvent(new Event('alemon:choose-directory'))
-  }
+  const custom = project.destinationMode === 'custom'
+  const parent = custom ? project.destination : workspace?.bots
+  const locationText = parent
+    ? projectPath(parent, project.name)
+    : workspaceError ? '无法读取默认保存位置' : '正在读取保存位置…'
+  const saveLocation = (
+    <div className="grid min-w-0 gap-1.5">
+      <div className="flex items-center justify-between gap-2 text-[0.82rem] text-(--theme-text-secondary)">
+        <strong id="save-location-label">保存位置</strong>
+        {custom && (
+          <button
+            type="button"
+            className="text-xs text-(--theme-accent-text) hover:underline"
+            onClick={() => dispatch(setProject({ destinationMode: 'current', destination: '' }))}
+          >
+            恢复默认
+          </button>
+        )}
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        <output
+          aria-labelledby="save-location-label"
+          className="min-w-0 flex-1 rounded-lg border border-(--theme-border-default) bg-(--theme-surface-raised) px-3 py-2 text-sm leading-5 text-(--theme-text-strong) [overflow-wrap:anywhere] select-text"
+        >
+          {locationText}
+        </output>
+        <Button type="button" className="shrink-0" onClick={() => setPickerOpen(true)}>
+          浏览…
+        </Button>
+      </div>
+      {!parent && workspaceError && (
+        <Button type="button" onClick={() => void reloadWorkspace()}>重新读取</Button>
+      )}
+      {pickerOpen && (
+        <DirectoryPicker
+          open
+          title="选择保存位置"
+          destinationProject={{ name: project.name, destination: parent ?? '' }}
+          multiple={false}
+          onClose={() => setPickerOpen(false)}
+          onSelect={([destination]) => {
+            dispatch(setProject(destination === workspace?.bots
+              ? { destinationMode: 'current', destination: '' }
+              : { destinationMode: 'custom', destination }))
+            setPickerOpen(false)
+          }}
+        />
+      )}
+    </div>
+  )
   useEffect(() => {
     if (routedStep !== step) setStep(routedStep)
   }, [routedStep, step, setStep])
@@ -624,54 +672,7 @@ function FlowView({
                   placeholder="my-alemonjs-bot"
                 />
               </label>
-              <div className="location-options">
-                <button
-                  className={
-                    project.destinationMode === 'current'
-                      ? 'choice selected'
-                      : 'choice'
-                  }
-                  onClick={() =>
-                    dispatch(setProject({ destinationMode: 'current' }))
-                  }
-                >
-                  <strong>工作区（推荐）</strong>
-                  <small>
-                    {workspace
-                      ? `保存到 ${workspace.bots}`
-                      : '保存到工作区的 bots 目录。'}
-                  </small>
-                </button>
-                <button
-                  className={
-                    project.destinationMode === 'custom'
-                      ? 'choice selected'
-                      : 'choice'
-                  }
-                  onClick={chooseDestination}
-                >
-                  <strong>选择指定文件夹</strong>
-                  <small
-                    className="truncate"
-                    title={
-                      project.destinationMode === 'custom' &&
-                      project.destination
-                        ? project.destination
-                        : '在目录选择器中选择保存位置。'
-                    }
-                  >
-                    {project.destinationMode === 'custom' && project.destination
-                      ? `已选择：${project.destination}`
-                      : '在目录选择器中选择保存位置。'}
-                  </small>
-                </button>
-              </div>
-              {folderError && (
-                <ErrorNotice
-                  message={folderError}
-                  onClose={() => setFolderError('')}
-                />
-              )}
+              {saveLocation}
             </div>
           </>
         )
@@ -859,13 +860,7 @@ function FlowView({
               <div className="config-summary">
                 <span>
                   位置：
-                  {project.destinationMode === 'current'
-                    ? workspace
-                      ? `${workspace.bots}/${project.name}`
-                      : `工作区/${project.name}`
-                    : project.destination
-                      ? `${project.destination}/${project.name}`
-                      : '请返回填写保存位置'}
+                  {locationText}
                 </span>
                 <span>
                   语言：{config.language === 'ts' ? 'TypeScript' : 'JavaScript'}
@@ -921,7 +916,7 @@ function FlowView({
         <>
           <h1>机器人放在哪里？</h1>
           <p>
-            给机器人起名并选一个保存位置。
+            修改机器人名称后，保存位置会同步更新。
           </p>
           <div className="project-fields">
             <label>
@@ -934,58 +929,23 @@ function FlowView({
                 placeholder="my-alemonjs-bot"
               />
             </label>
-            <div className="location-options">
-              <button
-                className={
-                  project.destinationMode === 'current'
-                    ? 'choice selected'
-                    : 'choice'
-                }
-                onClick={() =>
-                  dispatch(setProject({ destinationMode: 'current' }))
-                }
-              >
-                <strong>工作区（推荐）</strong>
-                <small>
-                  {workspace
-                    ? `保存到 ${workspace.bots}`
-                    : '保存到工作区的 bots 目录。'}
-                </small>
-              </button>
-              <button
-                className={
-                  project.destinationMode === 'custom'
-                    ? 'choice selected'
-                    : 'choice'
-                }
-                onClick={chooseDestination}
-              >
-                <strong>选择指定文件夹</strong>
-                <small>
-                  {project.destinationMode === 'custom' && project.destination
-                    ? `已选择：${project.destination}`
-                    : '在目录选择器中选择保存位置。'}
-                </small>
-              </button>
-            </div>
-            <details>
-              <summary className="cursor-pointer text-sm">
-                选择扩展包（可选）
-              </summary>
-              <div className="mt-3">
-                <OfficialExtensionChoices
-                  label="机器人扩展"
-                  selected={capabilities}
-                  onSelect={resource => toggleCapability(resource.id)}
-                />
-              </div>
-            </details>
-            {folderError && (
-              <ErrorNotice
-                message={folderError}
-                onClose={() => setFolderError('')}
-              />
-            )}
+            {saveLocation}
+          </div>
+        </>
+      )
+    if (flowStep === 2)
+      return (
+        <>
+          <h1>选择扩展包</h1>
+          <p>按需选择要一起安装的扩展包，也可以直接跳过。</p>
+          <div className="my-5 grid gap-3">
+            <OfficialExtensionChoices
+              label="机器人扩展"
+              selected={installExtensions}
+              onSelect={({ id }) => setInstallExtensions(current =>
+                current.includes(id) ? current.filter(item => item !== id) : [...current, id]
+              )}
+            />
           </div>
         </>
       )
@@ -1015,17 +975,16 @@ function FlowView({
             <div className="config-summary">
               <span>
                 位置：
-                {project.destinationMode === 'current'
-                  ? workspace
-                    ? `${workspace.bots}/${project.name}`
-                    : `工作区/${project.name}`
-                  : project.destination
-                    ? `${project.destination}/${project.name}`
-                    : '请返回填写保存位置'}
+                {locationText}
               </span>
               <span>运行时：{useBun ? 'Bun' : 'Node.js'}</span>
               <span>依赖安装：{useBun ? 'Bun' : 'Yarn'}</span>
               <span>项目存档：初始化 Git</span>
+              <span>
+                扩展包：{installExtensions.length
+                  ? installExtensions.map(id => officialExtensions?.data.find(item => item.id === id)?.name ?? id).join('、')
+                  : '未选择'}
+              </span>
             </div>
           </>
         )}
@@ -1263,7 +1222,7 @@ function FlowView({
           styleMode: 'css',
           downloadSkills: false,
           developmentPackages: [],
-          resourceIDs: capabilities.filter(item => !isLegacyCapability(item))
+          resourceIDs: installExtensions
         }
       : {
           template: 'dev',
@@ -1294,7 +1253,9 @@ function FlowView({
       return continueAction(checking || failedEnvironment || !environmentReport?.ready)
     }
     if (isInstaller || isDeveloper) {
-      const confirmationStep = isInstaller ? 2 : 11
+      if (isInstaller && flowStep === 2 && !installExtensions.length)
+        return { label: '跳过', disabled: false, onClick: next }
+      const confirmationStep = isInstaller ? 3 : 11
       if (flowStep < confirmationStep) return continueAction()
       if (flowStep !== confirmationStep || creation?.status === 'ready') return null
       return {

@@ -1,3 +1,4 @@
+import { projectPath as formatProjectPath } from '../lib/projectPath'
 import { RefreshButton } from './RefreshButton'
 import { RobotRuntimeSwitch } from './RobotRuntimeSwitch'
 import { RobotDiagnostics } from './RobotDiagnostics'
@@ -483,6 +484,7 @@ function needsGitHTTPSAuthorization(message: string) {
 export function DirectoryPicker({
   open,
   title = '选择目录',
+  destinationProject,
   multiple = true,
   priority = false,
   includeFiles = false,
@@ -495,6 +497,7 @@ export function DirectoryPicker({
 }: {
   open: boolean
   title?: string
+  destinationProject?: { name: string; destination: string }
   multiple?: boolean
   priority?: boolean
   includeFiles?: boolean
@@ -519,15 +522,15 @@ export function DirectoryPicker({
     directories: Directory[]
     files?: File[]
   }
-  const [path, setPath] = useStoreState('')
+  const [path, setPath] = useStoreState(destinationProject?.destination ?? '')
   const [query, setQuery] = useStoreState('')
   const [hidden, setHidden] = useStoreState(false)
   const [data, setData] = useStoreState<DirectoryData | null>(null)
   const [directoryError, setDirectoryError] = useStoreState('')
   const [directoryReload, setDirectoryReload] = useStoreState(0)
   const [selected, setSelected] = useStoreState<string[]>([])
-  const [history, setHistory] = useStoreState<string[]>([])
-  const [historyIndex, setHistoryIndex] = useStoreState(-1)
+  const [history, setHistory] = useStoreState<string[]>(path ? [path] : [])
+  const [historyIndex, setHistoryIndex] = useStoreState(path ? 0 : -1)
   const [contextMenu, setContextMenu] = useStoreState<{
     x: number
     y: number
@@ -621,6 +624,12 @@ export function DirectoryPicker({
     setPath
   ])
   if (!open) return null
+  const destination = destinationProject && data?.path === path && !directoryError
+    ? selected[0] || path
+    : ''
+  const preview = destination && destinationProject
+    ? formatProjectPath(destination, destinationProject.name)
+    : ''
   const suffixes = extensions
     .split(/[,，\s]+/)
     .map(item => item.replace(/^\./, '').toLowerCase())
@@ -929,6 +938,10 @@ export function DirectoryPicker({
                       visit(item.path)
                       return
                     }
+                    if (destinationProject && selected[0] === item.path) {
+                      setSelected([])
+                      return
+                    }
                     // 指定格式以当前目录为范围；点击匹配文件只是快捷地选中它所在目录。
                     selectDirectory(
                       selectionMode === 'extension' && item.kind === 'file'
@@ -989,23 +1002,31 @@ export function DirectoryPicker({
             </div>
           </main>
         </section>
-        <footer className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
-          <span
-            className="hiden ms:flex   min-w-0 truncate text-xs text-slate-500"
-            title={data?.path ?? ''}
-          >
-            {data?.path ?? '正在读取目录…'}
-          </span>
+        <footer className={cn('flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3', destinationProject && 'flex-wrap')}>
+          {destinationProject ? (
+            <div className="min-w-0 flex-auto basis-48 text-xs text-slate-500">
+              <div>单击选中，再次单击取消，双击进入文件夹</div>
+              <div className="truncate font-medium text-(--theme-text-primary)" title={preview}>
+                {preview ? `项目位置：${preview}` : directoryError || '正在读取目录…'}
+              </div>
+            </div>
+          ) : (
+            <span className="min-w-0 truncate text-xs text-slate-500" title={data?.path ?? ''}>
+              {data?.path ?? '正在读取目录…'}
+            </span>
+          )}
           <div className="flex shrink-0 gap-2">
             <button className="secondary-button" onClick={onClose}>
               取消
             </button>
             <button
               className="primary-button"
-              disabled={!selected.length}
-              onClick={() => onSelect(selected)}
+              disabled={destinationProject ? !destination : !selected.length}
+              onClick={() => onSelect(destinationProject ? [destination] : selected)}
             >
-              {multiple
+              {destinationProject
+                ? selected.length && selected[0] !== path ? '使用所选目录' : '使用当前目录'
+                : multiple
                 ? '添加'
                 : selectionMode === 'file'
                   ? '选择文件'
@@ -11991,7 +12012,7 @@ function ControlCard({
       >
         {action.icon}
         <span data-quick-action-label>{action.label}</span>
-        {badgeId && <ExperimentalBadge id={badgeId} className={dropdown ? 'top-0.5 right-1' : 'top-0 right-0'} />}
+        {badgeId && <ExperimentalBadge id={badgeId} className={dropdown ? 'ml-auto' : 'absolute top-0 left-1/2 -translate-x-1/2'} />}
       </button>
     )
   })
@@ -12058,7 +12079,7 @@ function ControlCard({
         </header>
         {navigation}
         {project && (
-          <footer className="control-quick-actions grid-cols-4" title={project.path}>
+          <footer className="control-quick-actions grid-cols-2" title={project.path}>
             {quickActionButtons}
           </footer>
         )}

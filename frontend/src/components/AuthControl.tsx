@@ -1,5 +1,5 @@
 import { RefreshButton } from './RefreshButton'
-import { authRequest, readAuthStatus, type AuthStatus } from '../lib/workbenchAuth'
+import { authRequest, readAuthStatus, watchSession, type AuthStatus } from '../lib/workbenchAuth'
 import { useStoreState } from '../store/guideStore'
 import {
   Fragment,
@@ -88,6 +88,15 @@ export function AuthGate({
       window.removeEventListener('alx:auth-changed', refresh)
     }
   }, [initialStatus, loadStatus, refresh, setStatus])
+  useEffect(() => {
+    if (!status?.enabled || !status.authenticated) return
+    const id = requestID.current
+    return watchSession(() => {
+      if (id !== requestID.current) return
+      setError('登录已过期，请重新登录。')
+      setStatus({ enabled: true, authenticated: false })
+    })
+  }, [status, setError, setStatus])
   const loginVisible = status?.enabled === true && !status.authenticated
   useEffect(() => {
     if (!loginVisible) return

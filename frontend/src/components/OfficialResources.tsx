@@ -1,8 +1,10 @@
+import { Check, ChevronRight } from 'lucide-react'
 import { RefreshButton } from './RefreshButton'
 import { resourceTarget, findResource, factFor } from '../lib/officialResources'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { DeferredMarkdown } from './DeferredMarkdown'
 import {
+  useCatalogQuery,
   useResourceOptionsQuery,
   useMarketResourceQuery,
   useRobotRuntimeQuery,
@@ -22,39 +24,108 @@ export function OfficialExtensionChoices({
   const { data, isFetching, error, refetch } = useResourceOptionsQuery(
     'connector,js-plugin'
   )
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const resources = data?.data ?? []
+  const [expandedType, setExpandedType] = useState<string | null>(null)
+  const { currentData: categories, isFetching: loadingTypes } = useCatalogQuery(
+    expanded === 'connections' ? 'environment' : 'modules',
+    { skip: !expanded }
+  )
+  const connectors = resources.filter(item => item.type === 'connector')
+  const plugins = resources.filter(item => item.type !== 'connector')
+  const types = (categories ?? []).filter(category => category.id && category.title !== '全部')
+
+  const choices = (items: MarketResource[]) => (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-1 border-t border-(--theme-border-default) p-2">
+      {items.map(resource => {
+        const active = selected.includes(resource.id)
+        const name = resource.name === resource.packageName
+          ? resource.description || resource.name
+          : resource.name
+        return (
+          <button
+            type="button"
+            key={resource.id}
+            className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-(--theme-surface-hover) disabled:opacity-50 aria-pressed:bg-(--theme-accent-soft) aria-pressed:text-(--theme-accent-text)"
+            aria-pressed={active}
+            disabled={!resourceTarget(resource)}
+            onClick={() => onSelect(resource)}
+          >
+            <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center rounded border border-current">
+              {active && <Check className="size-3.5" />}
+            </span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const group = (id: string, title: string, items: MarketResource[], nested = false): ReactNode => {
+    if (!items.length) return null
+    const open = (nested ? expandedType : expanded) === id
+    const toggle = () => {
+      if (nested) return setExpandedType(open ? null : id)
+      setExpandedType(null)
+      setExpanded(open ? null : id)
+    }
+    const count = items.filter(item => selected.includes(item.id)).length
+    return (
+      <div key={id} className={nested
+        ? 'min-w-0 border-t border-(--theme-border-subtle)'
+        : 'min-w-0 overflow-hidden rounded-xl border border-(--theme-border-default) bg-(--theme-surface-panel)'}>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-3 text-sm hover:bg-(--theme-surface-hover) focus-visible:outline-offset-[-2px]"
+          aria-expanded={open}
+          onClick={toggle}
+        >
+          <ChevronRight aria-hidden="true" className={open ? 'size-4 rotate-90' : 'size-4'} />
+          <span className={nested ? 'min-w-0 text-left font-medium [overflow-wrap:anywhere]' : 'font-bold'}>{title}</span>
+          <span className="shrink-0 text-xs text-(--theme-text-muted)">{items.length} 个</span>
+          <span className={count ? 'ml-auto shrink-0 text-xs text-(--theme-accent-text)' : 'ml-auto shrink-0 text-xs text-(--theme-text-muted)'}>
+            {count ? `已选 ${count} 个` : '未选择'}
+          </span>
+        </button>
+        {open && (!nested ? (
+          <div className="pl-4">
+            {loadingTypes && !categories ? (
+              <p role="status" className="py-2 text-xs">正在读取分类…</p>
+            ) : (
+              <>
+                {types.map(({ id, title }) =>
+                  group(id, title, items.filter(item => item.subtype === id), true)
+                )}
+                {group(
+                  'other',
+                  id === 'connections' ? '其他连接' : '其他插件',
+                  items.filter(item => !types.some(category => category.id === item.subtype)),
+                  true
+                )}
+              </>
+            )}
+          </div>
+        ) : choices(items))}
+      </div>
+    )
+  }
+
   return (
-    <div className="grid gap-2.5" aria-label={label}>
+    <div className="grid min-w-0 gap-2.5 text-left" role="group" aria-label={label}>
       {error ? (
         <p role="alert" className="text-xs">
           扩展选项暂时无法读取。
           <RefreshButton label="重试" onClick={() => void refetch()} />
         </p>
       ) : isFetching ? (
-        <p role="status" className="text-xs">
-          正在读取扩展选项…
-        </p>
+        <p role="status" className="text-xs">正在读取扩展选项…</p>
+      ) : !resources.length ? (
+        <p className="text-sm">暂无可选扩展包</p>
       ) : (
-        (data?.data ?? []).map(resource => (
-          <button
-            type="button"
-            key={resource.id}
-            className={
-              selected.includes(resource.id) ? 'choice selected' : 'choice'
-            }
-            aria-pressed={selected.includes(resource.id)}
-            disabled={!resourceTarget(resource)}
-            onClick={() => onSelect(resource)}
-          >
-            <strong>
-              {resource.name === resource.packageName
-                ? resource.description || resource.name
-                : resource.name}
-            </strong>
-            <small>
-              {selected.includes(resource.id) ? '已选择' : '点击添加'}
-            </small>
-          </button>
-        ))
+        <>
+          {group('connections', '平台连接', connectors)}
+          {group('plugins', '功能插件', plugins)}
+        </>
       )}
     </div>
   )

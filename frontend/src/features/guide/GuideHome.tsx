@@ -1,11 +1,7 @@
-import { useStoreState } from '../../store/guideStore'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useDispatch } from 'react-redux'
 import { ArrowLeft, ArrowRight, Check, Code2 } from 'lucide-react'
 import cn from 'classnames'
-import { setProject } from '../../store/guideStore'
-import { DirectoryPicker } from '../../components/Dashboard'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Button } from '../../components/Button'
 import { guideIcons } from './icons'
@@ -33,14 +29,6 @@ export function GuideHome({
   onClearError,
   children
 }: Props) {
-  const dispatch = useDispatch()
-  const [directoryPickerOpen, setDirectoryPickerOpen] = useStoreState(false)
-  useEffect(() => {
-    const open = () => setDirectoryPickerOpen(true)
-    window.addEventListener('alemon:choose-directory', open)
-    return () => window.removeEventListener('alemon:choose-directory', open)
-  }, [setDirectoryPickerOpen])
-
   return (
     <section className="workbench-guide flex min-h-0 min-w-0 flex-1 flex-col" aria-label="引导">
       {error && <ErrorNotice message={error} onClose={onClearError} />}
@@ -63,17 +51,6 @@ export function GuideHome({
       ) : (
         children
       )}
-      <DirectoryPicker
-        open={directoryPickerOpen}
-        multiple={false}
-        onClose={() => setDirectoryPickerOpen(false)}
-        onSelect={paths => {
-          dispatch(
-            setProject({ destinationMode: 'custom', destination: paths[0] })
-          )
-          setDirectoryPickerOpen(false)
-        }}
-      />
     </section>
   )
 }

@@ -539,7 +539,7 @@ test('empty robot workspace opens the new robot wizard', async ({ page }) => {
             id: 'install',
             title: '安装机器人',
             description: '用推荐默认配置创建机器人',
-            steps: ['环境检查', '机器人名称与位置', '确认安装']
+            steps: ['环境检查', '机器人名称与位置', '选择扩展包（可选）', '确认安装']
           }
         ]
       })
@@ -565,8 +565,8 @@ test('empty robot workspace opens the new robot wizard', async ({ page }) => {
   const steps = workbar.getByRole('navigation', { name: '引导流程' })
   await expect(steps.getByText('引导', { exact: true })).toHaveCount(0)
   await expect(steps.getByRole('button', { name: '返回', exact: true })).toBeVisible()
-  await expect(header.getByText('第 2 / 4 步 · 环境检查', { exact: true })).toBeVisible()
-  await expect(guide.getByText('第 2 / 4 步 · 环境检查', { exact: true })).toHaveCount(0)
+  await expect(header.getByText('第 2 / 5 步 · 环境检查', { exact: true })).toBeVisible()
+  await expect(guide.getByText('第 2 / 5 步 · 环境检查', { exact: true })).toHaveCount(0)
   await expect(steps.getByRole('button', { name: '环境检查' })).toHaveAttribute('aria-current', 'step')
   await expect(steps.getByRole('button', { name: '机器人名称与位置' })).toBeDisabled()
   await page.setViewportSize({ width: 390, height: 760 })
