@@ -50,6 +50,8 @@ type Server struct {
 // Policy limits which local filesystem roots this MCP process may manage.
 // An empty list preserves the legacy local-client behaviour.
 type Policy struct {
+	Profile               string
+	Monitor               func(string, MonitorRequest) (any, error)
 	CheckAccount          func() error
 	OnToolCall            func(name string, success bool)
 	WorkbenchTask         func(context.Context, string) (root, payload string, ok bool)
@@ -248,7 +250,7 @@ func (s *Server) handle(ctx context.Context, request rpcRequest) rpcResponse {
 	case "ping":
 		return resultResponse(request.ID, map[string]any{})
 	case "tools/list":
-		return resultResponse(request.ID, map[string]any{"tools": tools()})
+		return resultResponse(request.ID, map[string]any{"tools": s.availableTools()})
 	case "tools/call":
 		return s.callTool(ctx, request.ID, request.Params)
 	case "resources/list":
@@ -294,7 +296,7 @@ func tools() []map[string]any {
 		tool("alemonjs_list_project_tasks", "列出项目操作", "列出项目操作任务。工作台 MCP 返回持久化任务历史。", objectSchema(map[string]any{"root": stringSchema("可选。仅返回该机器人项目的操作任务。")}), true, false),
 		tool("alemonjs_list_setup_plugins", "列出 Setup 插件", "列出当前电脑可用的 Setup 插件及其 Web 界面入口（是否已安装、可运行）。不执行插件代码。", objectSchema(map[string]any{}), true, false),
 		tool("alemonjs_create_project", "创建项目", "使用内置模板创建 AlemonJS 项目，并安装依赖。会写入磁盘、联网下载依赖，必须在用户明确确认后调用。", objectSchema(map[string]any{"config": map[string]any{"type": "object", "description": "与 ALemonX 创建向导相同的项目配置。"}, "confirm": boolSchema("用户已经确认创建项目时为 true。")}, "config", "confirm"), false, true),
-	}, append(robotTools(), backpackTools()...)...)
+	}, append(append(robotTools(), backpackTools()...), recoveryTools()...)...)
 }
 
 func tool(name, title, description string, schema map[string]any, readOnly, destructive bool) map[string]any {
@@ -338,7 +340,7 @@ func manifestSchema() map[string]any {
 // Audit only registered tool names. The client controls the raw name field.
 var auditableTools = sync.OnceValue(func() map[string]bool {
 	names := make(map[string]bool)
-	for _, tool := range tools() {
+	for _, tool := range append(tools(), monitoringTools()...) {
 		names[tool["name"].(string)] = true
 	}
 	return names
@@ -369,7 +371,14 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 			return "", err
 		}
 	}
+	if !s.permitsTool(name) {
+		return "", errors.New("当前连接密钥未授权此工具")
+	}
 	switch name {
+	case "alemonjs_create_project_snapshot", "alemonjs_list_project_snapshots", "alemonjs_restore_project_snapshot", "alemonjs_verify_robot_runtime":
+		return s.recoveryTool(ctx, name, arguments)
+	case "alemonjs_get_robot_monitoring", "alemonjs_set_robot_monitoring", "alemonjs_list_robot_incidents", "alemonjs_get_robot_incident", "alemonjs_list_robot_alerts", "alemonjs_ack_robot_alert", "alemonjs_silence_robot_alert":
+		return s.monitorTool(ctx, name, arguments)
 	case "alemonjs_list_robots", "alemonjs_list_robot_backpack", "alemonjs_get_robot_run_options",
 		"alemonjs_manage_robot_plugin", "alemonjs_set_robot_plugin_enabled", "alemonjs_control_robot_runtime", "alemonjs_get_robot_logs",
 		"alemonjs_get_robot_diagnostics", "alemonjs_list_robot_operations", "alemonjs_restart_robot_process":
@@ -533,10 +542,7 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 		if err := s.authorizeRoot(input.Root); err != nil {
 			return "", err
 		}
-		base := filepath.Base(filepath.FromSlash(strings.ReplaceAll(input.Path, "\\", "/")))
-		base, _, _ = strings.Cut(base, ":")
-		base = strings.TrimRight(base, ". ")
-		if strings.EqualFold(base, "alemon.config.yaml") || strings.EqualFold(base, "alemon.config.yml") {
+		if protectedRuntimeConfig(input.Path) {
 			return "", fmt.Errorf("运行配置可能包含凭据，请使用脱敏配置或机器人诊断接口")
 		}
 		result, err := s.robots.ReadProjectFile(input.Root, input.Path)
@@ -582,6 +588,11 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 		if !input.Confirm {
 			return "", fmt.Errorf("此操作会写入本机项目；请在用户明确确认后传 confirm=true")
 		}
+		if protectedRuntimeConfig(input.Path) {
+			return "", fmt.Errorf("请使用专用运行配置接口")
+		}
+		snapshotLock.Lock()
+		defer snapshotLock.Unlock()
 		result, err := s.robots.WriteProjectFile(input.Root, input.Path, input.Content)
 		return result.Output, err
 	case "alemonjs_package_inventory":
@@ -1225,7 +1236,11 @@ func (s *Server) readResource(id json.RawMessage, params json.RawMessage) rpcRes
 		layout := workspace.Layout{Root: root}
 		workspaceInfo = map[string]any{"root": layout.Root, "templates": layout.Templates(), "bots": layout.Bots()}
 	}
-	text, err := encodeResult(map[string]any{"version": s.version, "transport": "stdio or protected local Streamable HTTP", "workspace": workspaceInfo, "scopes": []string{"account-robots", "robot-backpack", "robot-runtime", "robot-logs", "robot-diagnostics", "robot-operations", "project-status", "project-files", "local-packages", "confirmed-project-actions"}, "allowedRoots": s.policy.AllowedRoots, "blocked": []string{"arbitrary shell", "secret files", "git metadata", "dependency directories", "symbolic links"}, "confirmation": "任何写入、项目命令或对外发布都需要 confirm=true；NPM 发布和 GIT 发布还应先执行预检。"})
+	names := []string{}
+	for _, tool := range s.availableTools() {
+		names = append(names, tool["name"].(string))
+	}
+	text, err := encodeResult(map[string]any{"version": s.version, "tools": names, "profile": s.policy.Profile, "transport": "stdio or protected local Streamable HTTP", "workspace": workspaceInfo, "scopes": []string{"account-robots", "robot-backpack", "robot-runtime", "robot-logs", "robot-diagnostics", "robot-operations", "project-status", "project-files", "local-packages", "confirmed-project-actions"}, "allowedRoots": s.policy.AllowedRoots, "blocked": []string{"arbitrary shell", "secret files", "git metadata", "dependency directories", "symbolic links"}, "confirmation": "任何写入、项目命令或对外发布都需要 confirm=true；NPM 发布和 GIT 发布还应先执行预检。"})
 	if err != nil {
 		return errorResponse(id, -32603, "资源编码失败")
 	}

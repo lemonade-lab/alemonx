@@ -34,7 +34,7 @@ ALemonX 同时支持 MCP 的两种标准传输：**stdio** 和 **Streamable HTTP
 
 密钥绑定签发账户及其机器人列表。退出工作台或重启服务后，客户端仍可使用同一把密钥。撤销或重新生成后，旧密钥立即失效。工作台只持久保存密钥摘要，明文在创建或重新生成时展示。升级前签发的临时密钥需要重新创建。工作台服务日志中的 `mcp.tool.called` 记录账户、工具和调用结果。
 
-每个账户只有一把密钥，可调用其账户范围内的全部 MCP 工具。原操作密钥继续有效，旧诊断密钥失效。
+每个账户有一把工作台 HTTP 密钥。界面新建密钥默认只读诊断，已有完整权限密钥继续有效。创建或轮换时可选只读诊断、运行管理、插件管理、项目开发、运行配置、快照恢复或完整权限。前六类均含诊断，可勾选指定机器人，未勾选表示包含该账户以后添加的机器人。完整权限覆盖整个账户。修改后需重新生成并更新客户端。STDIO 仍使用本机账户策略。
 
 | 字段 | 值 |
 | --- | --- |
@@ -168,3 +168,27 @@ Git 版本查询读取已拉取的远程引用。需要最新引用时，在确�
 这些约束位于 Go 服务层，而不是依赖客户端提示。设置 `MCP_ALLOWED_ROOTS` 时，服务端会先解析真实路径再比较边界，避免符号链接绕过。未来如需接入远程 MCP，应将 HTTP adapter 放在带 OAuth、项目范围策略、审计日志和速率限制的网关之后；不能直接把当前本机控制器暴露到公网。
 
 协议实现遵循 [MCP 2025-06-18 工具规范](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)：声明工具能力、工具元数据和结构化结果，并保持用户对修改性操作的确认权。
+
+## 常驻监控与历史兼容
+
+监控按项目启用，工作台服务运行期间可持续采集 PM2 异常。本地 Agent 离线时仍可记录。已有启用状态和历史数据保留。关闭监控不会删除历史。配置 `ALX_OPS_WEBHOOK_URL` 后可启用外部投递，可选 `ALX_OPS_WEBHOOK_SECRET`。启用前请确认通知目标和发送范围。
+
+工作台 HTTP 连接的 `tools/list` 会按密钥过滤。以下工具都需要当前账户登记的 `root`。有写入的操作还需要用户确认和 `confirm: true`。
+
+| 工具 | 用法 |
+| --- | --- |
+| `alemonjs_get_robot_diagnostics` | 增加 monitoring 字段，返回近期五条异常及采集、通知状态 |
+| `alemonjs_get_robot_monitoring` / `alemonjs_set_robot_monitoring` | 查询或用 enabled 切换本项目监控 |
+| `alemonjs_list_robot_incidents` / `alemonjs_get_robot_incident` | 按最近时间查询，limit 默认 10、最多 40。用 incidentId 获取脱敏堆栈 |
+| `alemonjs_list_robot_alerts` | 查询近期告警和处理状态 |
+| `alemonjs_ack_robot_alert` / `alemonjs_silence_robot_alert` | 用 alertId 确认或静默，minutes 为 1 至 1440。静默不取消已入队通知 |
+
+旧自动维护接口返回 410。保留 `/api/v1/ops/events` 和 `/api/v1/ops/metrics/prometheus`。工作台账户可用 `GET /api/v1/robot/diagnostics?view=monitor-archive&root=...` 只读查询项目历史待办和关联维护摘要。旧策略不再触发模型、修复、审批或回滚。
+
+## 验证和快照
+
+STDIO 和工作台 HTTP 在具备相应权限时均可使用下列工具。常驻监控工具仅由工作台 HTTP 提供。
+
+1. 调用 `alemonjs_create_project_snapshot`，传入 root、paths 和 confirm。可指定 1 至 20 个已存在的普通文本文件，每个最多 1 MiB。沿用文件访问限制。快照包含源码，保存在工作区的 `mcp-snapshots`，请按源码保护。
+2. 修改后用 `alemonjs_verify_robot_runtime` 对比两次进程、端口和平台观测。seconds 为 1 至 30，默认 5。PM2 在线进程稳定不能证明平台登录成功，两次采样也不能证明期间始终在线。
+3. 用 `alemonjs_list_project_snapshots` 查询最近 40 个快照。向 `alemonjs_restore_project_snapshot` 传入 root 和 snapshotId 预览，核对 changes 后传回 preview 和 confirm。版本变化会拒绝恢复。执行前保存恢复点，逐文件检查并写入，中途失败可能部分恢复，请按返回的快照 ID 核查。不会创建或删除项目文件，也不会重启进程。

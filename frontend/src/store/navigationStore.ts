@@ -13,7 +13,6 @@ export type NavigationArea =
   | 'market.page'
   | 'settings.section'
   | 'workbench.splitter'
-  | 'ops.section'
   | 'git.tab'
   | 'environment.section'
   | 'system-plugins.section'
@@ -31,7 +30,6 @@ const areas: NavigationArea[] = [
   'market.page',
   'settings.section',
   'workbench.splitter',
-  'ops.section',
   'git.tab',
   'environment.section',
   'system-plugins.section',

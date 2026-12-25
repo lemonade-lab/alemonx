@@ -1,5 +1,7 @@
 # ALemonX Agent Release Acceptance Report
 
+> Historical report. Automated maintenance and the Ops windows have been retired. See [MCP](mcp.md) for the current controls.
+
 > 中文版：[../agent-release-report.md](../agent-release-report.md)。
 
 ## Current capabilities

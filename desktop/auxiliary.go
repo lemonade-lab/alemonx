@@ -86,7 +86,7 @@ func (a *auxiliaryWindows) openFromMessage(message string) {
 			revealWindow(a.mainWindow)
 		})
 		return
-	case "terminal", "foreground-logs", "pm2-logs", "robot-app", "pm2-processes", "test", "live", "ops", "ops-overview", "tasks", "environment", "plugins", "plugin":
+	case "terminal", "foreground-logs", "pm2-logs", "robot-app", "pm2-processes", "test", "live", "tasks", "environment", "plugins", "plugin":
 		params, err := url.ParseQuery(section)
 		if err != nil {
 			return
@@ -104,10 +104,6 @@ func (a *auxiliaryWindows) openFromMessage(message string) {
 			title, width = "机器人测试", 1180
 		case "live":
 			title, width = "在线聊天", 1180
-		case "ops":
-			title, width = "运维工具", 1080
-		case "ops-overview":
-			title, width = "运维总览", 1080
 		case "tasks":
 			title, width = "任务记录", 1080
 		case "environment":

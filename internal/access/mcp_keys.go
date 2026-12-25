@@ -17,9 +17,29 @@ var (
 	ErrMCPAccountChanged = errors.New("工作台账户已变更，请重新登录")
 )
 
+type MCPGrant struct {
+	Profile string   `json:"profile"`
+	Roots   []string `json:"roots,omitempty"`
+}
+
 // UpdateMCPKey updates only the account from the authenticated workbench request.
 // The plaintext is returned on creation or rotation and is never written to disk.
 func (m *Manager) UpdateMCPKey(session string, identity Status, action string) (string, error) {
+	return m.UpdateMCPKeyGrant(session, identity, action, nil)
+}
+
+func (m *Manager) UpdateMCPKeyGrant(session string, identity Status, action string, grant *MCPGrant) (string, error) {
+	if grant != nil {
+		switch grant.Profile {
+		case "full":
+			if len(grant.Roots) > 0 {
+				return "", errors.New("完整权限不能限定项目")
+			}
+		case "diagnostics", "runtime", "plugins", "development", "config", "recovery":
+		default:
+			return "", errors.New("未知 MCP 权限")
+		}
+	}
 	unlock, err := m.lockWrite()
 	if err != nil {
 		return "", err
@@ -42,6 +62,7 @@ func (m *Manager) UpdateMCPKey(session string, identity Status, action string) (
 			return "", nil
 		}
 		delete(*keys, scope)
+		delete(m.data.MCPGrants, scope)
 		return "", m.persist()
 	case "token":
 		if exists {
@@ -61,6 +82,12 @@ func (m *Manager) UpdateMCPKey(session string, identity Status, action string) (
 		*keys = make(map[string]string)
 	}
 	(*keys)[scope] = mcpKeyDigest(token)
+	if grant != nil {
+		if m.data.MCPGrants == nil {
+			m.data.MCPGrants = map[string]*MCPGrant{}
+		}
+		m.data.MCPGrants[scope] = grant
+	}
 	if err := m.persist(); err != nil {
 		return "", err
 	}
@@ -85,7 +112,7 @@ func (m *Manager) MCPKeyStatus(token string) (Status, bool, error) {
 		return hmac.Equal([]byte(data.MCPKeys[scope]), []byte(digest))
 	}
 	if !data.Enabled {
-		return Status{}, match(""), nil
+		return Status{MCPGrant: data.MCPGrants[""]}, match(""), nil
 	}
 	for _, account := range data.Accounts {
 		if account.Enabled && match(robotScope(account)) {

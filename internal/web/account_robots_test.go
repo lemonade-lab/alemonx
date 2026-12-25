@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"alemonx/internal/access"
+	"alemonx/internal/agent"
 	"alemonx/internal/mcp"
 	"alemonx/internal/workspace"
 )
@@ -48,7 +49,7 @@ func TestAccountRobotsAndMCPUseIsolatedLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	newServer := func(identity *access.Manager) *server {
-		s := &server{auth: identity, workspaceRequested: root, mcpEvents: newMCPEventHub(), mcpMonitorStop: make(chan struct{}), mcpHTTP: managedMCP{port: port}}
+		s := &server{opsStore: agent.NewOpsStoreAt(filepath.Join(root, "incidents")), opsProjects: agent.NewOpsProjectStore(filepath.Join(root, "ops-projects.json")), auth: identity, workspaceRequested: root, mcpEvents: newMCPEventHub(), mcpMonitorStop: make(chan struct{}), mcpHTTP: managedMCP{port: port}}
 		s.mcpHTTP.accountHandler = func(token string, identity access.Status) http.Handler {
 			policy := s.accountMCPPolicy(mcp.Policy{}, root, identity, token)
 			return mcp.NewServerWithPolicyAndWorkspace("test", nil, policy, root).HTTPHandler(token)
@@ -176,9 +177,26 @@ func TestAccountRobotsAndMCPUseIsolatedLists(t *testing.T) {
 		return rpc(token, "tools/call", map[string]any{"name": name, "arguments": args}, status)
 	}
 	listed := rpc(aliceMCP, "tools/list", nil, http.StatusOK)
-	for _, tool := range []string{"alemonjs_get_robot_diagnostics", "alemonjs_start_project_action", "alemonjs_list_robot_operations"} {
+	for _, tool := range []string{"alemonjs_list_robot_incidents", "alemonjs_get_robot_incident", "alemonjs_set_robot_monitoring", "alemonjs_get_robot_diagnostics", "alemonjs_start_project_action", "alemonjs_list_robot_operations"} {
 		if !strings.Contains(listed, tool) {
 			t.Fatalf("missing MCP tool %s: %s", tool, listed)
+		}
+	}
+	if output := call(bobMCP, "alemonjs_list_robot_incidents", map[string]any{"root": robotPath}, 200); !strings.Contains(output, `"isError":true`) {
+		t.Fatal("monitor escaped account scope")
+	}
+	if output := call(aliceMCP, "alemonjs_set_robot_monitoring", map[string]any{"root": robotPath, "enabled": true}, 200); !strings.Contains(output, `"isError":true`) {
+		t.Fatal("monitor changed without confirmation")
+	}
+	if output := call(aliceMCP, "alemonjs_list_robot_incidents", map[string]any{"root": robotPath}, 200); !strings.Contains(output, `"incidents":[]`) {
+		t.Fatalf("missing incident list: %.280s", output)
+	}
+	for _, enabled := range []bool{true, false} {
+		if output := call(aliceMCP, "alemonjs_set_robot_monitoring", map[string]any{"root": robotPath, "enabled": enabled, "confirm": true}, 200); strings.Contains(output, `"isError":true`) {
+			t.Fatal("scoped update failed")
+		}
+		if report := s.monitoringReport(robotPath, 5); report.Enabled != enabled {
+			t.Fatal("monitor setting not persisted")
 		}
 	}
 	if output := call(bobMCP, "alemonjs_list_robots", nil, 200); strings.Contains(output, "alice-robot") {

@@ -13,6 +13,7 @@ import (
 )
 
 type RobotDiagnostics struct {
+	Monitoring         *Monitoring           `json:"monitoring,omitempty"`
 	ObservedAt         time.Time             `json:"observedAt"`
 	Project            *RuntimeOverview      `json:"project,omitempty"`
 	Preflight          *RuntimePreflight     `json:"preflight,omitempty"`

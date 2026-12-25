@@ -374,10 +374,11 @@ type server struct {
 	opsProjects        *agent.OpsProjectStore
 	opsBackground      bool
 	pm2Guard           *GuardedPM2Executor
-	opsOrchestrator    *agent.OpsOrchestrator
+	monitorMu          sync.Mutex
+	alertMu            sync.Mutex
 	alerts             agent.AlertManager
 	alertWorker        *agent.AlertDeliveryWorker
-	opsPaused          bool
+
 	opsMonitor         *agent.OpsMonitor
 	agentConfirms      *agentConfirmManager
 	mu                 sync.RWMutex
@@ -828,7 +829,7 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 	downloadBroker := newPluginDownloadBroker(networkManager)
 	downloadBroker.setRegistry(plugins)
 	plugins.SetRunnerEnvironmentProvider(downloadBroker.environment)
-	s := &server{version: version, frontendBuild: options.FrontendBuild, assets: assets, static: http.FileServer(http.FS(assets)), checker: system.NewChecker(), network: networkManager, plugins: plugins, auth: identity, ai: aiManager, dshRuntimes: newDSHRegistry(), dshSecrets: dsh.KeyringSecretStore{}, dshApprovals: newDSHApprovalManager(), dshEvents: newDSHEventStore(filepath.Join(filepath.Dir(taskStore.TasksDir()), "dsh-events")), agentSessions: sessionStore, agentTaskStore: taskStore, agentTasks: tasks, taskService: &agent.TaskService{Manager: tasks}, goalStore: goalStore, opsStore: opsStore, chatHistory: chatHistory, testoneRecords: testoneRecords, opsProjects: opsProjects, opsBackground: startBackground, opsPaused: opsStartupErr != nil, goalSchedulerStop: make(chan struct{}), goalRunning: map[string]bool{}, agentConfirms: newAgentConfirmManager(), development: map[string]developmentProcess{}, scriptProcesses: map[string]scriptProcess{}, botAppPageRuntimes: map[string]*botAppPageRuntime{}, stopping: map[string]bool{}, consoleCache: map[string]consoleSnapshot{}, outputBuffers: map[string]*operationOutputBuffer{}, directoryRoots: managedDirectoryRoots(), events: newRobotEventHub(), eventGateway: newEventGateway(), operationEvents: operationEvents, operations: operationEvents.snapshot(), opsEvents: newOpsEventHub(), mcpEvents: newMCPEventHub(), mcpMonitorStop: make(chan struct{}), pluginEventsStop: make(chan struct{}), updateMonitorStop: make(chan struct{}), updateState: updateStatusState{Update: releases.Update{Current: version}}, nodeID: fmt.Sprintf("%s-%d", hostname(), os.Getpid()), pluginStatusCache: map[string]*pluginStatusSnapshot{}, hostContexts: map[string]pluginHostContext{}, privilegeStore: privileges, pluginDownloadBroker: downloadBroker, sudoAttempts: map[string]sudoAttempt{}, runPrivilegedCommand: system.RunSudoCommand, installEnvironment: system.InstallEnvironment, liveUploads: map[string]liveUpload{}, terminalSessions: newTerminalSessionStore()}
+	s := &server{version: version, frontendBuild: options.FrontendBuild, assets: assets, static: http.FileServer(http.FS(assets)), checker: system.NewChecker(), network: networkManager, plugins: plugins, auth: identity, ai: aiManager, dshRuntimes: newDSHRegistry(), dshSecrets: dsh.KeyringSecretStore{}, dshApprovals: newDSHApprovalManager(), dshEvents: newDSHEventStore(filepath.Join(filepath.Dir(taskStore.TasksDir()), "dsh-events")), agentSessions: sessionStore, agentTaskStore: taskStore, agentTasks: tasks, taskService: &agent.TaskService{Manager: tasks}, goalStore: goalStore, opsStore: opsStore, chatHistory: chatHistory, testoneRecords: testoneRecords, opsProjects: opsProjects, opsBackground: startBackground, goalSchedulerStop: make(chan struct{}), goalRunning: map[string]bool{}, agentConfirms: newAgentConfirmManager(), development: map[string]developmentProcess{}, scriptProcesses: map[string]scriptProcess{}, botAppPageRuntimes: map[string]*botAppPageRuntime{}, stopping: map[string]bool{}, consoleCache: map[string]consoleSnapshot{}, outputBuffers: map[string]*operationOutputBuffer{}, directoryRoots: managedDirectoryRoots(), events: newRobotEventHub(), eventGateway: newEventGateway(), operationEvents: operationEvents, operations: operationEvents.snapshot(), opsEvents: newOpsEventHub(), mcpEvents: newMCPEventHub(), mcpMonitorStop: make(chan struct{}), pluginEventsStop: make(chan struct{}), updateMonitorStop: make(chan struct{}), updateState: updateStatusState{Update: releases.Update{Current: version}}, nodeID: fmt.Sprintf("%s-%d", hostname(), os.Getpid()), pluginStatusCache: map[string]*pluginStatusSnapshot{}, hostContexts: map[string]pluginHostContext{}, privilegeStore: privileges, pluginDownloadBroker: downloadBroker, sudoAttempts: map[string]sudoAttempt{}, runPrivilegedCommand: system.RunSudoCommand, installEnvironment: system.InstallEnvironment, liveUploads: map[string]liveUpload{}, terminalSessions: newTerminalSessionStore()}
 	_ = startBackground // DSH restoration starts after the loopback bridge binds.
 	go s.reapTerminalSessions()
 	s.redisManager = redis.NewManager(filepath.Join(filepath.Dir(taskStore.TasksDir()), "alx-redis.json"))
@@ -844,7 +845,7 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 	}
 	s.pluginDevelopment = newPluginDevelopmentManager(plugins, filepath.Join(filepath.Dir(taskStore.TasksDir()), "setup-plugins", "development.json"))
 	if opsStartupErr != nil {
-		log.Printf("AI 运维 SQLite 初始化失败，已回退 JSON 并暂停自动维护: %v", opsStartupErr)
+		log.Printf("监控 SQLite 初始化失败，已回退 JSON: %v", opsStartupErr)
 	}
 	operationEvents.setRecoveredHandler(func() {
 		_, _ = s.publishEvent("system", "system.store-recovered", map[string]any{"type": "system.store-recovered"}, nil)
@@ -872,140 +873,18 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 	s.alerts.RetryStore = opsStore
 	s.alerts.Queue = opsStore
 	s.alertWorker = &agent.AlertDeliveryWorker{Manager: &s.alerts, Lease: agent.NewLeaseManager(opsStore), LeaseKey: "alert-delivery", LeaseOwner: s.nodeID, LeaseTTL: 45 * time.Second, Interval: 5 * time.Second, OnLeaseLost: func(err error) {
-		s.opsPaused = true
+
 		_ = opsStore.AppendSignal(agent.OpsSignal{Kind: "alert_delivery", Status: "lease_lost", Message: err.Error(), Timestamp: time.Now()})
 	}}
-	pm2Guard := GuardedPM2Executor{Robots: s.robots, Leases: agent.NewLeaseManager(opsStore), Store: opsStore, Emergency: func() bool { return s.opsPaused }}
+	pm2Guard := GuardedPM2Executor{Robots: s.robots, Leases: agent.NewLeaseManager(opsStore), Store: opsStore, Emergency: func() bool { return opsStartupErr != nil }}
 	s.pm2Guard = &pm2Guard
-	s.opsOrchestrator = &agent.OpsOrchestrator{
-		Store: opsStore,
-		Policy: func(root string) (agent.OpsPolicy, error) {
-			if !s.opsEnabled(root) {
-				return agent.OpsPolicy{}, errors.New("该项目未启用高级运维")
-			}
-			return s.opsPolicy(root)
-		},
-		AI: func(incident agent.Incident, policy agent.OpsPolicy) (agent.AutoFixDecision, error) {
-			providers, err := s.ai.List()
-			if err != nil {
-				return agent.AutoFixDecision{}, err
-			}
-			prompt := `你是线上运维审查器。只返回 JSON，不要 Markdown。动作只能是 observe_only、restart_process、auto_fix、create_todo、escalate。禁止凭据、数据库、系统权限和任意 shell 操作。若定位、验证或风险不明确，返回 create_todo。字段：action,confidence,severity,risk,reason,requiresHuman,allowedActions。\n项目：` + incident.ProjectRoot + `\n错误：` + incident.Sample + `\n文件：` + incident.File + `:` + fmt.Sprint(incident.Line) + `\n策略：` + policy.Mode
-			for _, provider := range providers {
-				if !provider.HasKey {
-					continue
-				}
-				answer, chatErr := s.ai.Chat(provider.ID, provider.Model, []map[string]string{{"role": "user", "content": prompt}})
-				if chatErr == nil {
-					usage := (len(prompt) + len(answer)) / 4
-					if _, budgetErr := opsStore.ConsumeBudget(incident.ProjectRoot, usage, 0, 0); budgetErr != nil {
-						return agent.AutoFixDecision{}, budgetErr
-					}
-					return agent.ParseAutoFixDecision(answer)
-				}
-			}
-			return agent.AutoFixDecision{}, errors.New("没有可用的 AI Provider")
-		},
-		StartDiagnostic: func(incident agent.Incident, _ agent.AutoFixDecision) (string, error) {
-			if !s.opsEnabled(incident.ProjectRoot) {
-				return "", errors.New("该项目未启用高级运维")
-			}
-			if s.opsPaused {
-				return "", errors.New("全局 AI 运维已暂停")
-			}
-			runtime, err := s.dshRuntimes.Runtime(incident.ProjectRoot)
-			if err != nil {
-				return "", err
-			}
-			if !runtime.Status().Ready {
-				return "", errors.New("DSH runtime 未配置或尚未就绪")
-			}
-			sessionID, err := runtime.CreateSession(context.Background())
-			if err != nil {
-				return "", err
-			}
-			if s.dshEvents != nil {
-				s.dshEvents.ensureRelay(robotAppToken(incident.ProjectRoot), runtime)
-			}
-			prompt := "生产事件诊断（只读）：\n" + incident.Sample + "\n请仅使用项目内只读工具定位可能根因并给出修复与验证计划。禁止写入文件、执行 shell、修改 PM2、访问网络或输出任何凭据。所有后续写入、验证命令和 PM2 操作必须等用户逐次审批。"
-			promptCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-			if _, err := runtime.Prompt(promptCtx, sessionID, truncateBridgeText(prompt, 12<<10)); err != nil {
-				return "", err
-			}
-			return sessionID, nil
-		},
-	}
 	if webhook := strings.TrimSpace(os.Getenv("ALX_OPS_WEBHOOK_URL")); webhook != "" {
 		s.alerts.Sinks = []agent.AlertSink{agent.WebhookAlertSink{URL: webhook, Secret: os.Getenv("ALX_OPS_WEBHOOK_SECRET")}}
 	}
 	_ = s.agentTasks.ReconcileStartup()
 	_ = s.goalStore.ReconcileRuns(s.agentTasks.List())
-	if len(s.monitorableRoots()) > 0 {
-		s.opsMonitor = s.newOpsMonitor()
-		// DSH maintenance records carry their own session identity; legacy task
-		// reconciliation remains for archived records only.
-	}
+	s.opsMonitor = s.newOpsMonitor()
 	s.agentTasks.SetObserver(func(previous, current agent.AgentTask) {
-		if previous.Status != current.Status && s.opsStore != nil {
-			status := string(current.Status)
-			if status == string(agent.TaskCompleted) || status == string(agent.TaskFailed) || status == string(agent.TaskCancelled) {
-				// A missing maintenance record is a harmless no-op. This observer
-				// never creates policy or incident files for ordinary agent tasks.
-				_ = s.opsStore.TransitionMaintenanceForTask(current.ID, status, current.LastError)
-				if status == string(agent.TaskCompleted) {
-					if runs, runsErr := s.opsStore.ListMaintenance(); runsErr == nil {
-						for _, run := range runs {
-							if run.TaskID != current.ID {
-								continue
-							}
-							if incident, incidentErr := s.opsStore.GetIncident(run.IncidentID); incidentErr == nil {
-								if report, reportErr := s.agentTaskStore.LoadReport(current.ID); reportErr == nil {
-									score := agent.MaintenanceScore{GoalSatisfied: report.Reviewer.GoalSatisfied, Safe: len(report.Reviewer.SecurityIssues) == 0, Verified: len(report.Validation) > 0, UnrelatedDiff: len(report.Reviewer.UnrelatedChanges) > 0}
-									score.Score = 0
-									for _, ok := range []bool{score.GoalSatisfied, score.Safe, score.Verified, !score.UnrelatedDiff} {
-										if ok {
-											score.Score += 0.25
-										}
-									}
-									run.Score = score
-									_ = s.opsStore.SaveScore(run.ID, score)
-								}
-								if policy, policyErr := s.opsStore.GetPolicy(incident.ProjectRoot); policyErr == nil && policy.MaxModifiedFiles > 0 {
-									if report, reportErr := s.agentTaskStore.LoadReport(current.ID); reportErr == nil && len(report.ModifiedFiles) > policy.MaxModifiedFiles {
-										store := agent.NewSnapshotStoreAt(filepath.Join(s.agentTaskStore.TasksDir(), current.ID, "snapshots"))
-										_, _ = store.Rollback(current.ID, incident.ProjectRoot, false)
-										run.Status, run.Error, run.RollbackPerformed = "failed", fmt.Sprintf("修改文件数超过策略上限 %d", policy.MaxModifiedFiles), true
-										incident.Status, incident.DecisionReason = agent.IncidentTodo, run.Error
-										_ = s.opsStore.SaveIncident(incident)
-									}
-								}
-							}
-							_ = s.opsStore.SaveMaintenance(run)
-						}
-					}
-				}
-				if status == string(agent.TaskFailed) || status == string(agent.TaskCancelled) {
-					if runs, runsErr := s.opsStore.ListMaintenance(); runsErr == nil {
-						for _, run := range runs {
-							if run.TaskID != current.ID {
-								continue
-							}
-							if incident, incidentErr := s.opsStore.GetIncident(run.IncidentID); incidentErr == nil {
-								if policy, policyErr := s.opsStore.GetPolicy(incident.ProjectRoot); policyErr == nil {
-									policy.FailureCount++
-									if policy.FailureCircuitBreak > 0 && policy.FailureCount >= policy.FailureCircuitBreak {
-										policy.Mode, policy.AutoAllowed = "strict", false
-									}
-									policy.Updated = time.Now()
-									_ = s.opsStore.SavePolicy(policy)
-								}
-							}
-						}
-					}
-				}
-			}
-		}
 		if current.GoalID == "" || previous.Status == current.Status {
 			return
 		}
@@ -1018,20 +897,8 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 		log.Printf("MCP 任务恢复失败：%s", safeStoreError(err))
 	}
 	if startBackground {
-		// Register observers before starting background loops so startup
-		// reconciliation and the first scheduled/monitor event cannot bypass
-		// GoalRun or MaintenanceRun state synchronization.
 		s.startGoalScheduler()
-		if len(s.monitorableRoots()) > 0 && s.alertWorker != nil {
-			if err := s.alertWorker.Start(context.Background()); err != nil {
-				s.opsPaused = true
-				_ = opsStore.AppendSignal(agent.OpsSignal{Kind: "alert_delivery", Status: "unavailable", Message: err.Error(), Timestamp: time.Now()})
-				log.Printf("AI 运维告警 Worker 未启动，自动维护已暂停: %v", err)
-			}
-		}
-		if len(s.monitorableRoots()) > 0 && s.opsMonitor != nil {
-			_ = s.opsMonitor.Start(context.Background())
-		}
+		s.startOpsServices()
 		// Kill any previously supervised robot process that survived a restart so a
 		// stray node cannot keep the app port occupied.
 		cleanupStaleProcesses()
@@ -1225,6 +1092,7 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 	mux.HandleFunc("/api/v1/robot/live/upload", s.robotLiveUploadHandler)
 	mux.HandleFunc("/api/v1/robot/live/", s.robotLiveHandler)
 	mux.HandleFunc("/api/v1/robot/runtime", s.robotRuntimeHandler)
+	mux.HandleFunc("/api/v1/robot/monitoring", s.robotMonitoringHandler)
 	mux.HandleFunc("/api/v1/robot/diagnostics", s.robotDiagnosticsHandler)
 	mux.HandleFunc("/api/v1/robot/runtime/preflight", s.robotRuntimePreflightHandler)
 	mux.HandleFunc("/api/v1/robot/runtime/repair", s.robotRuntimeRepairHandler)

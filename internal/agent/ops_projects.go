@@ -86,3 +86,20 @@ func (s *OpsProjectStore) MigratePolicies(policies []OpsPolicy) error {
 	}
 	return atomicJSONFile(s.path, items)
 }
+
+// EnabledRoots includes registered robots outside the workspace browsing roots.
+func (s *OpsProjectStore) EnabledRoots() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var file opsProjectsFile
+	if readJSONFile(s.path, &file) != nil {
+		return nil
+	}
+	var roots []string
+	for root, state := range file.Projects {
+		if state.Enabled && filepath.IsAbs(root) {
+			roots = append(roots, root)
+		}
+	}
+	return roots
+}

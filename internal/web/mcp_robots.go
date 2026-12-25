@@ -21,6 +21,9 @@ func (s *server) accountMCPPolicy(policy mcp.Policy, root string, identity acces
 		}
 		return identity.RobotScope, nil
 	})
+	if grant := identity.MCPGrant; grant != nil {
+		policy = mcp.LimitRobotScope(policy, grant.Profile, grant.Roots)
+	}
 	account := identity.Account
 	if account == "" {
 		account = "local"
@@ -36,6 +39,7 @@ func (s *server) accountMCPPolicy(policy mcp.Policy, root string, identity acces
 	}
 	policy.LocalRobotLogs = s.localMCPRobotLogs
 	policy.WorkbenchTask = s.mcpRobotTask
+	policy.Monitor = func(action string, in mcp.MonitorRequest) (any, error) { return s.monitorAction(account, action, in) }
 	policy.Diagnostics = s.robotDiagnosticSnapshot
 	policy.WorkbenchOperations = s.robotDiagnosticOperations
 	policy.WorkbenchProjectTasks = s.mcpProjectTasks

@@ -201,7 +201,23 @@ export type RobotDiagnosticLogs = {
   hasOlder: boolean
 }
 type RobotDiagnosticSignal = { state: string; evidence: string }
+export type RobotMonitoring = {
+  enabled: boolean
+  running: boolean
+  webhook: boolean
+  unavailable?: boolean
+  total: number
+  incidents: {
+    id: string
+    process: string
+    occurrences: number
+    sample: string
+    firstSeen: string
+    lastSeen: string
+  }[]
+}
 export type RobotDiagnosticReport = {
+  monitoring?: RobotMonitoring
   observedAt: string
   project?: RuntimeOverview
   preflight?: { login: string; missing: string[] }
@@ -652,7 +668,10 @@ export type PythonRuntimeStatus = {
   activeVersion?: string
 }
 
+export type McpGrant = { profile: string; roots?: string[] }
 type SystemMcpStatus = {
+  grant?: McpGrant
+  robots?: { path: string; name: string }[]
   canControl: boolean
   canIssueToken: boolean
   hasToken: boolean
@@ -668,6 +687,7 @@ export const workspaceApi = createApi({
   baseQuery: fetchBaseQuery({ baseUrl: '/api/v1/' }),
   keepUnusedDataFor: 60 * 60,
   tagTypes: [
+    'RobotDiagnostics',
     'RobotFile',
     'WorkspaceProjectDirectory',
     'Catalog',
@@ -1284,7 +1304,12 @@ export const workspaceApi = createApi({
       keepUnusedDataFor: 20,
       providesTags: (_result, _error, root) => [{ type: 'Runtime', id: root }]
     }),
+    setRobotMonitoring: build.mutation<RobotMonitoring, { root: string; enabled: boolean }>({
+      query: body => ({ url: 'robot/monitoring', method: 'POST', body }),
+      invalidatesTags: (_result, _error, { root }) => [{ type: 'RobotDiagnostics', id: root }]
+    }),
     robotDiagnostics: build.query<RobotDiagnosticReport, string>({
+      providesTags: (_result, _error, root) => [{ type: 'RobotDiagnostics', id: root }],
       query: root => `robot/diagnostics?${new URLSearchParams({ root })}`
     }),
     robotDiagnosticTask: build.query<RobotDiagnosticTask, { root: string; taskId: string }>({
@@ -1724,6 +1749,7 @@ export const {
   useLazyRobotConsoleQuery,
   useRobotRuntimeQuery,
   useRobotDiagnosticsQuery,
+  useSetRobotMonitoringMutation,
   useRobotDiagnosticTaskQuery,
   useRobotDiagnosticLogsQuery,
   useRobotPM2StatusQuery,

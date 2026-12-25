@@ -650,7 +650,7 @@ System plugins are not isolated scripts; they integrate with the workbench's who
 
 The workbench hosts system features in desktop windows ([DesktopWindow.tsx](../../frontend/src/components/DesktopWindow.tsx) and [SidebarWindow.tsx](../../frontend/src/components/SidebarWindow.tsx)). System features fall into two categories:
 
-- **Built-in features**: `plugins` (Plugin Center), `ops-overview` (Ops), `tasks` (Tasks), `environment` (Environment Check), `accounts` (Accounts). Plugins/ops/tasks/environment use the sidebar `SidebarWindow`; the rest use a plain `DesktopWindow`.
+- **Built-in features**: `plugins` (Plugin Center), `tasks` (Tasks), `environment` (Environment Check), `accounts` (Accounts). Plugins/tasks/environment use the sidebar `SidebarWindow`; the rest use a plain `DesktopWindow`.
 - **Plugin windows**: every installed plugin gets a `setup:<pluginId>` window whose title comes from the plugin `name`, icon from `navigation.icon`, and content is the console page (same-origin iframe).
 
 ### Plugin Center (SystemPluginCenter)

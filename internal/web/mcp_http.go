@@ -14,6 +14,7 @@ import (
 	"alemonx/internal/access"
 	"alemonx/internal/logging"
 	"alemonx/internal/systemnetwork"
+	"alemonx/internal/workspace"
 )
 
 type managedMCP struct {
@@ -34,14 +35,16 @@ type mcpAccountHandler struct {
 }
 
 type mcpHTTPStatus struct {
-	CanControl    bool   `json:"canControl"`
-	CanIssueToken bool   `json:"canIssueToken"`
-	HasToken      bool   `json:"hasToken"`
-	Account       string `json:"account,omitempty"`
-	Running       bool   `json:"running"`
-	AutoStart     bool   `json:"autoStart"`
-	Managed       bool   `json:"managed"`
-	URL           string `json:"url"`
+	Robots        []workspace.RobotEntry `json:"robots,omitempty"`
+	Grant         *access.MCPGrant       `json:"grant,omitempty"`
+	CanControl    bool                   `json:"canControl"`
+	CanIssueToken bool                   `json:"canIssueToken"`
+	HasToken      bool                   `json:"hasToken"`
+	Account       string                 `json:"account,omitempty"`
+	Running       bool                   `json:"running"`
+	AutoStart     bool                   `json:"autoStart"`
+	Managed       bool                   `json:"managed"`
+	URL           string                 `json:"url"`
 }
 
 func (m *managedMCP) address() string {
@@ -79,6 +82,11 @@ func (s *server) systemMCPHandler(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
 		status := m.accountStatus(identity, canControl, canIssueToken)
 		m.mu.Unlock()
+		if canIssueToken {
+			if list, err := workspace.LoadRobots(s.robotListWorkspace(), identity.RobotScope); err == nil {
+				status.Robots = list.Projects
+			}
+		}
 		writeJSON(w, http.StatusOK, status)
 		return
 	}
@@ -91,7 +99,8 @@ func (s *server) systemMCPHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		Action string `json:"action"`
+		Action string           `json:"action"`
+		Grant  *access.MCPGrant `json:"grant,omitempty"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
@@ -143,7 +152,27 @@ func (s *server) systemMCPHandler(w http.ResponseWriter, r *http.Request) {
 			m.stop()
 		}
 	case "token", "rotate", "revoke":
-		token, err := s.auth.UpdateMCPKey(authToken, identity, input.Action)
+		if input.Grant != nil && len(input.Grant.Roots) > 0 {
+			list, err := workspace.LoadRobots(s.robotListWorkspace(), identity.RobotScope)
+			if err != nil {
+				writeError(w, 500, "无法读取账户的机器人列表。")
+				return
+			}
+			for _, root := range input.Grant.Roots {
+				found := false
+				for _, project := range list.Projects {
+					if workspace.SameRobotPath(project.Path, root) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					writeError(w, 400, "请从本账户选择机器人。")
+					return
+				}
+			}
+		}
+		token, err := s.auth.UpdateMCPKeyGrant(authToken, identity, input.Action, input.Grant)
 		if err != nil {
 			switch {
 			case errors.Is(err, access.ErrMCPKeyExists):
@@ -177,6 +206,9 @@ func (m *managedMCP) accountStatus(identity access.Status, canControl, canIssueT
 	status.CanIssueToken = canIssueToken
 	status.HasToken = canIssueToken && identity.HasMCPKey
 	status.Account = identity.Account
+	if canIssueToken {
+		status.Grant = identity.MCPGrant
+	}
 	return status
 }
 

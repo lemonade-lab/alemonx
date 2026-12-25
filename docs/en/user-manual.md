@@ -24,14 +24,14 @@ In one sentence: **ALemonX manages "robot projects", AlemonJS is the "robot fram
 - **Manage multiple robots**: add, pin, and switch robot directories; view run state and logs in one place.
 - **Test and debug**: built-in Test Center, LiveChat, and bot app pages; PM2 logs support paging, streaming, and export.
 - **Publish**: package and publish to npm, or create Git Release tags.
-- **AI collaboration**: let the AI Agent read and modify your robot code in the workbench, with confirmation required for every write; there is also AI ops (observe/canary/auto-fix) and an MCP control plane for local AI clients such as Codex.
+- **Agent collaboration** — Open Run → Production diagnostics to review PM2 incidents, enable monitoring or copy a summary. A connected local Agent can investigate through [MCP](mcp.md). Monitoring never starts an AI session or changes a running process.
 - **Extend capabilities**: system plugins (network, Docker, QQ management, etc.) add local machine management capabilities to the workbench itself.
 
 ### Core concepts
 
 #### Workbench and windows
 
-The frontend is a "desktop-style" UI: windows can be dragged, resized, and minimized; system features (environment, tasks, ops, accounts, plugins) appear in sidebar windows, and every installed system plugin gets its own window. The UI supports light/dark themes and adapts to small windows and narrow screens.
+The frontend is a "desktop-style" UI: windows can be dragged, resized, and minimized; system features (environment, tasks, accounts, plugins) appear in sidebar windows, and every installed system plugin gets its own window. The UI supports light/dark themes and adapts to small windows and narrow screens.
 
 #### Robot project / robot directory
 

@@ -132,7 +132,6 @@ test('desktop tool rail opens independent native windows', async ({ page }) => {
     ['插件', 'plugins:'],
     ['浏览', 'browser:'],
     ['数据', 'data:'],
-    ['运维', 'ops-overview:'],
     ['任务', 'tasks:root='],
     ['全局环境', 'environment:root='],
     ['打开设置', 'settings:']
@@ -364,7 +363,9 @@ test('settings navigation opens SSH and manages HTTP MCP with developer mode off
       case '/api/v1/system/mcp':
         if (request.method() === 'POST') {
           const { action } = request.postDataJSON() as { action: string }
-          expect(request.postDataJSON()).toEqual({ action })
+          if (action === 'token') expect(request.postDataJSON().grant).toEqual({ profile: 'diagnostics' })
+          else if (action === 'rotate') expect(request.postDataJSON().grant).toEqual({ profile: 'runtime', roots: ['/test/bot'] })
+          else expect(request.postDataJSON()).toEqual({ action })
           if (action === 'token') {
             hasToken = true
             return route.fulfill({ json: { token: 'test-token' } })
@@ -378,7 +379,7 @@ test('settings navigation opens SSH and manages HTTP MCP with developer mode off
           managed = action === 'start'
         }
         return route.fulfill({
-          json: { canControl: true, canIssueToken: true, hasToken, autoStart: managed, running: managed, managed, url: 'http://127.0.0.1:17391/mcp' }
+          json: { robots: [{path: '/test/bot', name: 'bot'}], canControl: true, canIssueToken: true, hasToken, autoStart: managed, running: managed, managed, url: 'http://127.0.0.1:17391/mcp' }
         })
       case '/api/v1/github/auth/device':
         return route.fulfill({ json: {
@@ -504,6 +505,9 @@ test('settings navigation opens SSH and manages HTTP MCP with developer mode off
   await expect(
     page.getByText('MCP HTTP 服务已停止', { exact: true })
   ).toBeVisible()
+  await page.getByLabel('重新生成时的权限').selectOption('runtime')
+  await page.getByText(/允许账户下全部机器人/).click()
+  await page.getByRole('checkbox', {name: '/test/bot'}).check()
   await page.getByRole('button', { name: '重新生成密钥', exact: true }).click()
   await page.getByRole('button', { name: '确认重新生成', exact: true }).click()
   await expect(
@@ -599,6 +603,7 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   page
 }) => {
   const saved = '/test/robots/saved-robot'
+  let monitored = false
   const stale = '/test/robots/previous-account'
   const writes: string[] = []
   await page.route('**/api/v1/**', route => {
@@ -628,6 +633,19 @@ test('saved robots reopen from the account and stale URLs cannot register robots
         }
       })
     }
+    if (path === '/api/v1/robot/monitoring') {
+      const body = request.postDataJSON()
+      expect(body.root).toBe(saved)
+      monitored = body.enabled
+      return route.fulfill({ json: {enabled: monitored} })
+    }
+    if (path === '/api/v1/robot/diagnostics')
+      return route.fulfill({json:{
+        observedAt:'2026-01-01T00:00:00Z', pm2:{state:'registered',processes:[]},
+        platformConnection:{state:'unknown'}, findings:[], ports:[], recentOperations:[],
+        monitoring:{enabled:monitored,running:monitored,webhook:false,total:1,
+          incidents:[{id:'inc-one',process:'pm2',occurrences:3,sample:'测试异常摘要',firstSeen:'2026-01-01T00:00:00Z',lastSeen:'2026-01-01T00:01:00Z'}]}
+      }})
     if (path === '/api/v1/robot/validate')
       return route.fulfill({ json: { valid: true } })
     if (path === '/api/v1/terminal/sessions')
@@ -651,8 +669,9 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(savedRobot).toBeVisible()
   const menu = page.getByRole('complementary', { name: '目录操作' })
   await expect(menu).toBeVisible()
-  await expect(menu.locator('footer').getByRole('button')).toHaveCount(4)
-  for (const name of ['运行', '打开测试', '打开在线聊天', '打开运维']) {
+  await expect(menu.locator('footer').getByRole('button')).toHaveCount(3)
+  await expect(menu.getByRole('button', { name: '打开运维' })).toHaveCount(0)
+  for (const name of ['运行', '打开测试', '打开在线聊天']) {
     const entry = menu.getByRole('button', { name, exact: true })
     await expect(entry).toHaveAccessibleDescription('实验版')
     await expect(entry.getByText('实验版', { exact: true })).toBeVisible()
@@ -691,13 +710,13 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(dropdown.getByRole('heading')).toHaveCount(0)
   await expect(dropdown.locator('.workbench-action-item')).toHaveText([
     '运行实验版', '配置', '背包', '插件', '连接', 'Git 管理', '应用',
-    '测试实验版', '聊天实验版', '运维实验版'
+    '测试实验版', '聊天实验版'
   ])
-  for (const name of ['运行', '打开测试', '打开在线聊天', '打开运维']) {
+  for (const name of ['运行', '打开测试', '打开在线聊天']) {
     await expect(dropdown.getByRole('button', { name, exact: true }))
       .toHaveAccessibleDescription('实验版')
   }
-  await expectMenuRowsAligned(dropdown, 10)
+  await expectMenuRowsAligned(dropdown, 9)
   const plugins = dropdown.getByRole('button', { name: '插件', exact: true })
   await plugins.click()
   await expect(dropdown).toBeHidden()
@@ -732,6 +751,16 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(terminal).toBeHidden()
   await auxiliaryToggle.click()
   await expect(menu).toBeVisible()
+
+  await page.getByRole('button', {name:'生产诊断'}).click()
+  const diagnosis = page.getByRole('dialog',{name:'生产诊断'})
+  await diagnosis.getByText(/pm2 · 3 次/).click()
+  await expect(diagnosis.getByText('测试异常摘要')).toBeVisible()
+  await diagnosis.getByRole('button',{name:'启用监控'}).click()
+  await expect(diagnosis.getByText(/正在采集 PM2 异常/)).toBeVisible()
+  await diagnosis.getByRole('button',{name:'关闭监控'}).click()
+  await expect(diagnosis.getByRole('button',{name:'启用监控'})).toBeVisible()
+  await diagnosis.getByRole('button',{name:'关闭',exact:true}).click()
 
   const list = page.getByRole('navigation', { name: '机器人列表' })
   await expect(list.getByRole('region', { name: '已置顶机器人' })).toContainText('saved-robot')

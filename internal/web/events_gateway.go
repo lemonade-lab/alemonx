@@ -137,8 +137,8 @@ func (s *server) allowedEventTopics(r *http.Request, requested map[string]bool) 
 		return nil, false
 	}
 	allowed := map[string]bool{"robot": true, "system": true, "plugins": true}
-	_, role := s.opsActor(r)
-	if opsRoleLevel(role) >= opsRoleLevel("viewer") {
+	_, role := s.eventActor(r)
+	if eventRoleLevel(role) >= eventRoleLevel("viewer") {
 		allowed["ops"] = true
 	}
 	if len(requested) == 0 {
@@ -159,7 +159,7 @@ func (s *server) eventsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/v1/events/diagnostics" {
-		if !s.requireOpsRole(w, r, "viewer", "events.diagnostics", "events") {
+		if !s.requireEventRole(w, r, "viewer", "events.diagnostics", "events") {
 			return
 		}
 		result := map[string]any{"gateway": s.eventGateway.diagnostics(), "database": s.operationEvents.diagnostics()}

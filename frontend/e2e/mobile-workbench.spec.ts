@@ -219,7 +219,7 @@ for (const viewport of [
       await expect(plugins).toHaveCount(0)
     }
     const systemTools = tools.getByRole('group', { name: '系统功能' })
-    await expect(systemTools.getByRole('button')).toHaveCount(6)
+    await expect(systemTools.getByRole('button')).toHaveCount(5)
     const environment = systemTools.getByRole('button', { name: '全局环境', exact: true })
     await environment.scrollIntoViewIfNeeded()
     await expect(environment).toBeInViewport()

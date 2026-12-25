@@ -1434,14 +1434,6 @@ button {
   padding: 0;
 }
 
-/* Ops cards previously carried a second 10px inset left over from their
- * workbench rendering. Inside a side-rail window they align to the shared
- * content edge just like settings, plugins, logs and environment. */
-[data-sidebar-window-body] > .ops-panel > .mx-2\.5 {
-  margin-left: 0;
-  margin-right: 0;
-}
-
 .settings-panel-content {
   color: var(--theme-text-primary);
   margin: 0 auto;
@@ -7968,33 +7960,6 @@ button > svg,
   }
 }
 
-/* Operations appears both in a desktop window and as a system page. Give the
- * component its own query boundary so its layout never depends on the browser
- * viewport or on which host surface rendered it. */
-.ops-panel {
-  container-name: ops-panel;
-  container-type: inline-size;
-}
-
-.ops-metrics {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.ops-lease-grid,
-.ops-policy-fields {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.ops-event-grid,
-.ops-policy-grid,
-.ops-audit-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.ops-readiness-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .account-create-fields {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -8038,29 +8003,6 @@ button > svg,
   }
 }
 
-@container ops-panel (max-width: 1179px) {
-  .ops-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .ops-event-grid,
-  .ops-policy-grid,
-  .ops-audit-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@container ops-panel (max-width: 759px) {
-  .ops-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .ops-lease-grid,
-  .ops-policy-fields,
-  .ops-readiness-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 @container desktop-window (max-width: 759px) {
   .git-commit-heading {

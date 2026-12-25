@@ -1,5 +1,7 @@
 # ALemonX Agent 发布验收报告
 
+> 本文为历史版本验收记录。自动维护和独立运维窗口已下线，请以当前 [MCP 文档](mcp.md) 为准。
+
 > 本页还有 [English version](en/agent-release-report.md)。
 
 ## 当前能力

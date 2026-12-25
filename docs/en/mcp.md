@@ -32,7 +32,7 @@ ALemonX supports both standard MCP transports: **stdio** and **Streamable HTTP**
 
 In **Settings → MCP**, a super administrator starts the HTTP service when workbench authentication is enabled. The workbench restores the HTTP listener on restart if it was last started manually. A manual stop persists across restarts. Each signed-in user can choose **Create Connection Key** and enter the displayed address and their own key in the client’s Streamable HTTP form.
 
-Each account has one key for all tools within its account scope. Existing operator keys remain valid. Legacy diagnostic keys expire. Use the address shown in Settings. For remote access, the HTTPS proxy must preserve the `/mcp` path and `Authorization` header. The workbench endpoint requires account authentication.
+Each account has one workbench HTTP key. The UI defaults new keys to diagnostics. Existing unrestricted keys keep their access. Choose a profile when issuing or rotating a key. Restricted profiles can be scoped to selected robots. An empty selection includes future robots. The full profile always covers the whole account. STDIO uses the local account policy.
 
 | Field | Value |
 | --- | --- |
@@ -143,3 +143,9 @@ Development mode, NPM publishing, Git publishing, and Setup plugin operations ar
 These constraints live in the Go service layer, not in client hints. With `MCP_ALLOWED_ROOTS` set, the server resolves real paths before comparing boundaries to avoid symlink bypasses. If remote MCP access is ever needed in the future, the HTTP adapter must sit behind a gateway with OAuth, project-scope policy, audit logging, and rate limiting; the current local controller must not be exposed directly to the public internet.
 
 The protocol implementation follows the [MCP 2025-06-18 tool specification](https://modelcontextprotocol.io/specification/2025-06-18/server/tools): it declares tool capabilities, tool metadata, and structured results, and keeps user confirmation authority over modifying operations.
+
+## Monitoring and recovery
+
+Use the workbench HTTP connection for persistent monitoring. `tools/list` reflects the key profile. Use `alemonjs_get_robot_diagnostics` for the latest five incidents and monitoring state. `alemonjs_get_robot_monitoring`, `alemonjs_set_robot_monitoring`, `alemonjs_list_robot_incidents`, `alemonjs_get_robot_incident`, `alemonjs_list_robot_alerts`, `alemonjs_ack_robot_alert` and `alemonjs_silence_robot_alert` operate on one registered root. Mutations require `confirm: true`. Silence applies to future alerts for 1–1440 minutes. Configure outbound notifications with `ALX_OPS_WEBHOOK_URL` and optionally `ALX_OPS_WEBHOOK_SECRET`.
+
+Both transports support `alemonjs_verify_robot_runtime` (two samples, 1–30 seconds apart) and `alemonjs_create_project_snapshot`, `alemonjs_list_project_snapshots`, `alemonjs_restore_project_snapshot` for registered robots. Specify 1–20 existing managed text files in `paths`. Preview a restore with `snapshotId`, then supply the returned `preview` with confirmation. Concurrent changes require a new preview. A backup is saved before writing. Multi-file restoration is not atomic. Protect the workspace's `mcp-snapshots` directory like source code.

@@ -134,8 +134,8 @@ func (s *server) dshBridgeNetwork(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) dshBridgePM2(w http.ResponseWriter, r *http.Request, runtime *dsh.Runtime, root, sessionID, action string) {
-	if s.pm2Guard == nil || !s.opsEnabled(root) {
-		writeError(w, http.StatusForbidden, "当前机器人目录未启用受管 PM2 运维。")
+	if s.pm2Guard == nil {
+		writeError(w, http.StatusForbidden, "受管 PM2 服务不可用。")
 		return
 	}
 	action = strings.ToLower(strings.TrimSpace(action))

@@ -1,8 +1,9 @@
 import { RefreshButton } from './RefreshButton'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   useRobotDiagnosticLogsQuery,
   useRobotDiagnosticTaskQuery,
+  useSetRobotMonitoringMutation,
   useRobotDiagnosticsQuery
 } from '../store/workspaceApi'
 import { Button } from './Button'
@@ -75,7 +76,35 @@ export function RobotDiagnostics({ root }: { root: string }) {
     { skip: !open || !logSource, refetchOnMountOrArgChange: true }
   )
 
+  const [setMonitoring, monitoringChange] = useSetRobotMonitoringMutation()
+  const monitoring = report?.monitoring
+  const [copyResult, setCopyResult] = useState('')
+  useEffect(() => {
+    if (!open) return
+    const refresh = () => void refetch()
+    window.addEventListener('alx:ops-changed', refresh)
+    return () => window.removeEventListener('alx:ops-changed', refresh)
+  }, [open, refetch])
+
+  const copySummary = async () => {
+    if (!report) return
+    const summary = {
+      root, observedAt: report.observedAt,
+      pm2: report.pm2, platform: report.platformConnection.state,
+      ports: report.ports.map(port => ({ port: port.port, tcp: port.tcp.state })),
+      findings: report.findings.map(item => item.code),
+      incidents: monitoring?.incidents.map(({ id, occurrences, lastSeen }) => ({ id, occurrences, lastSeen }))
+    }
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(summary, null, 2))
+      setCopyResult('已复制诊断摘要，未包含日志正文或登录配置。')
+    } catch {
+      setCopyResult('无法访问剪贴板，请允许浏览器复制后重试。')
+    }
+  }
   const close = () => {
+    monitoringChange.reset()
+    setCopyResult('')
     setTaskId('')
     setLogSource('')
     setOpen(false)
@@ -154,6 +183,50 @@ export function RobotDiagnostics({ root }: { root: string }) {
                   </div>
                 ))}
               </div>
+              <section className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700" aria-label="运行监控">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="m-0 text-sm font-semibold">运行监控</h3>
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={() => void copySummary()}>复制诊断摘要</Button>
+                    {monitoring && !monitoring.unavailable && (
+                      <Button
+                        disabled={monitoringChange.isLoading || isFetching || isError}
+                        onClick={() => void setMonitoring({ root, enabled: !monitoring.enabled })}
+                      >
+                        {monitoringChange.isLoading ? '保存中…' : monitoring.enabled ? '关闭监控' : '启用监控'}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {copyResult && <p role="status">{copyResult}</p>}
+                {monitoringChange.isError && <p role="alert">保存监控设置失败，请重试。</p>}
+                {!monitoring || monitoring.unavailable ? (
+                  <p role="alert">监控记录暂不可用，请刷新重试。</p>
+                ) : (
+                  <>
+                    <p className="text-(--theme-text-muted)">
+                      {monitoring.running ? '正在采集 PM2 异常' : monitoring.enabled ? '已启用，采集器尚未运行' : '已关闭，保留历史记录'}
+                      {monitoring.webhook ? ' · 已配置 Webhook 通知' : ' · 仅在工作台记录'}
+                    </p>
+                    <p className="text-xs">仅记录和通知，不会调用 AI、修改文件或重启进程。</p>
+                    {monitoring.total > 0 ? (
+                      <>
+                        <h4 className="m-0 text-sm">近期异常（共 {monitoring.total} 条）</h4>
+                        {monitoring.incidents.map(item => (
+                          <details key={item.id} className="min-w-0 break-all">
+                            <summary className="cursor-pointer">
+                              {item.process} · {item.occurrences} 次 · {timestamp(item.lastSeen)}
+                            </summary>
+                            <p className="whitespace-pre-wrap">{item.sample}</p>
+                            <p className="text-xs">首次记录 {timestamp(item.firstSeen)} · {item.id}</p>
+                          </details>
+                        ))}
+                        <p className="text-xs">可通过工作台 MCP 的 alemonjs_get_robot_incident 查询异常详情。</p>
+                      </>
+                    ) : <p>暂无异常记录。</p>}
+                  </>
+                )}
+              </section>
               {report.findings.length > 0 && (
                 <ul className="list-disc pl-5 text-sm">
                   {report.findings.map((finding, index) => (

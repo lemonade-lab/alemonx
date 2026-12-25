@@ -837,68 +837,6 @@ func (a *IncidentAggregator) Ingest(event ErrorEvent) (Incident, bool, error) {
 	return item, true, nil
 }
 
-var opsHighRisk = regexp.MustCompile(`(?i)\b(password|passwd|api[_ -]?key|secret|token|credential|ssh|firewall|sudo|root|database|db|migration|drop|delete|rm\s+-rf|chmod|system account)\b`)
-
-// DecideAutoFix is deterministic by design. A model may later enrich the
-// explanation, but the safety decision remains testable when AI is offline.
-func DecideAutoFix(incident Incident, policy OpsPolicy) AutoFixDecision {
-	if policy.Mode == "" {
-		policy.Mode = "observe"
-	}
-	if policy.MaxModifiedFiles <= 0 {
-		policy.MaxModifiedFiles = 10
-	}
-	if policy.MaxPM2Actions <= 0 {
-		policy.MaxPM2Actions = 3
-	}
-	if policy.ObservationMinutes <= 0 {
-		policy.ObservationMinutes = 5
-	}
-	if policy.FailureCircuitBreak <= 0 {
-		policy.FailureCircuitBreak = 3
-	}
-	text := strings.Join([]string{incident.Sample, incident.Stack, incident.File}, " ")
-	decision := AutoFixDecision{Action: "create_todo", Severity: incident.Severity, Risk: "medium", Confidence: 0.45, RequiresHuman: true, AllowedActions: []string{"agent_repo_map", "agent_find_symbol", "agent_find_references", "agent_verify", "create_todo"}}
-	if opsHighRisk.MatchString(text) {
-		decision.Risk, decision.Reason = "high", "错误涉及凭据、数据库或系统权限，禁止自动修改"
-		return decision
-	}
-	if policy.Mode == "off" {
-		decision.Action, decision.Reason = "observe_only", "项目已关闭 运维"
-		return decision
-	}
-	if policy.Mode == "observe" {
-		decision.Action, decision.Reason = "observe_only", "项目处于观察模式"
-		return decision
-	}
-	if policy.Mode == "strict" {
-		decision.Reason = "严格确认模式要求人工批准"
-		return decision
-	}
-	if (policy.Mode == "auto" || policy.Mode == "canary") && !policy.AutoAllowed {
-		decision.Reason = "项目尚未加入自动维护白名单"
-		return decision
-	}
-	if policy.Mode == "canary" && incident.Occurrences > 1 {
-		decision.Reason = "canary 模式仅允许单次 Incident，重复事件转人工"
-		return decision
-	}
-	if policy.AllowCodeChanges && incident.File != "" && incident.Line > 0 && policy.VerificationCommand != "" {
-		decision.Action, decision.Risk, decision.Confidence, decision.RequiresHuman = "auto_fix", "low", 0.86, false
-		decision.AllowedActions = append(decision.AllowedActions, "agent_edit_file", "agent_run_command", "rollback")
-		decision.Reason = "错误有明确文件定位、验证命令和快照回滚能力"
-		return decision
-	}
-	if policy.AllowPM2Control && (strings.Contains(strings.ToLower(text), "crash") || strings.Contains(strings.ToLower(text), "fatal") || strings.Contains(strings.ToLower(text), "unhandled")) {
-		decision.Action, decision.Risk, decision.Confidence, decision.RequiresHuman = "restart_process", "low", 0.78, false
-		decision.AllowedActions = append(decision.AllowedActions, "pm2_status", "pm2_logs", "pm2_restart", "pm2_reload")
-		decision.Reason = "进程级异常适合先执行一次受控 PM2 恢复"
-		return decision
-	}
-	decision.Reason = "缺少明确定位或验证条件，转为人工待办"
-	return decision
-}
-
 func ParsePM2LogOutput(root, process, output string, now time.Time) []ErrorEvent {
 	if now.IsZero() {
 		now = time.Now()

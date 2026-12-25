@@ -663,7 +663,7 @@ Web UI ── POST /setup/plugins/<id>/actions
 
 工作台以桌面窗口承载系统功能（[DesktopWindow.tsx](../frontend/src/components/DesktopWindow.tsx) 与 [SidebarWindow.tsx](../frontend/src/components/SidebarWindow.tsx)）。系统功能分两类：
 
-- **内置功能**：`plugins`（插件中心）、`ops-overview`（运维）、`tasks`（任务）、`environment`（环境检查）、`accounts`（账户）。其中插件/运维/任务/环境使用带侧栏的 `SidebarWindow`，其余用普通 `DesktopWindow`。
+- **内置功能**：`plugins`（插件中心）、`tasks`（任务）、`environment`（环境检查）、`accounts`（账户）。其中插件/任务/环境使用带侧栏的 `SidebarWindow`，其余用普通 `DesktopWindow`。
 - **插件窗口**：每个已安装插件生成 `setup:<pluginId>` 窗口，标题取自插件 `name`，图标取自 `navigation.icon`，内容为系统面板页（同源 iframe）。
 
 ### 插件中心（SystemPluginCenter）

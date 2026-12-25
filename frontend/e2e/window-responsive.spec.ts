@@ -38,11 +38,6 @@ test('narrow workbench, Git, and operations windows respond to their own width',
           <input /><input /><button>创建标签</button>
         </div>
       </section>
-      <section class="ops-panel" style="width: 700px">
-        <div class="ops-metrics grid"></div>
-        <div class="ops-event-grid grid"></div>
-        <div class="ops-policy-fields grid"></div>
-      </section>
       <section class="floating-window" style="width: 700px">
         <div class="testone-root testone-window">
           <aside class="testone-channel-rail"></aside>
@@ -69,11 +64,6 @@ test('narrow workbench, Git, and operations windows respond to their own width',
       const rail = node.querySelector<HTMLElement>('.project-rail')!
       const consolePage = node.querySelector<HTMLElement>('.console-page')!
       const gitTagForm = node.querySelector<HTMLElement>('.git-tag-form')!
-      const opsPanel = node.querySelector<HTMLElement>('.ops-panel')!
-      const opsMetrics = node.querySelector<HTMLElement>('.ops-metrics')!
-      const opsEventGrid = node.querySelector<HTMLElement>('.ops-event-grid')!
-      const opsPolicyFields =
-        node.querySelector<HTMLElement>('.ops-policy-fields')!
       const testone = node.querySelector<HTMLElement>('.testone-window')!
       const testoneChannelRail = testone.querySelector<HTMLElement>(
         '.testone-channel-rail'
@@ -102,10 +92,6 @@ test('narrow workbench, Git, and operations windows respond to their own width',
         railBorderBottom: getComputedStyle(rail).borderBottomWidth,
         consoleColumns: getComputedStyle(consolePage).gridTemplateColumns,
         gitTagColumns: getComputedStyle(gitTagForm).gridTemplateColumns,
-        opsContainer: getComputedStyle(opsPanel).containerName,
-        opsMetricColumns: getComputedStyle(opsMetrics).gridTemplateColumns,
-        opsEventColumns: getComputedStyle(opsEventGrid).gridTemplateColumns,
-        opsPolicyColumns: getComputedStyle(opsPolicyFields).gridTemplateColumns,
         testoneContainer: getComputedStyle(testone).containerName,
         testoneChannelDisplay: getComputedStyle(testoneChannelRail).display,
         testoneTaskDisplay: getComputedStyle(testoneTaskRail).display,
@@ -125,10 +111,6 @@ test('narrow workbench, Git, and operations windows respond to their own width',
   expect(result.railBorderBottom).toBe('1px')
   expect(result.consoleColumns.trim().split(/\s+/)).toHaveLength(1)
   expect(result.gitTagColumns.trim().split(/\s+/)).toHaveLength(1)
-  expect(result.opsContainer).toBe('ops-panel')
-  expect(result.opsMetricColumns.trim().split(/\s+/)).toHaveLength(2)
-  expect(result.opsEventColumns.trim().split(/\s+/)).toHaveLength(1)
-  expect(result.opsPolicyColumns.trim().split(/\s+/)).toHaveLength(1)
   expect(result.testoneContainer).toBe('testone-window')
   expect(result.testoneChannelDisplay).toBe('none')
   expect(result.testoneTaskDisplay).toBe('none')
@@ -269,8 +251,8 @@ test('robot workbench resizes the left rail and keeps the right card fixed', asy
             React.createElement('header', {style:{display:'block'}}, '机器人面板'),
             React.createElement('nav', {'data-project-navigation': '', 'aria-label':'机器人功能'},
               Array.from({length: 40}, (_, index) => React.createElement('button', {key:index, style:{display:'block', height:36}}, '菜单 ' + index))),
-            React.createElement('footer', {className:'control-quick-actions grid-cols-4', 'aria-label':'快捷操作'},
-              ['应用', '测试', '聊天', '运维'].map(label => React.createElement('button', {key:label}, label)))))}, React.createElement(RobotPanel, {title:'运行概览'}, React.createElement('div', null, '工作区')))));
+            React.createElement('footer', {className:'control-quick-actions grid-cols-3', 'aria-label':'快捷操作'},
+              ['应用', '测试', '聊天'].map(label => React.createElement('button', {key:label}, label)))))}, React.createElement(RobotPanel, {title:'运行概览'}, React.createElement('div', null, '工作区')))));
     </script>`
     })
   )
@@ -313,7 +295,7 @@ test('robot workbench resizes the left rail and keeps the right card fixed', asy
       return { width, top }
     })
   )
-  expect(shortcutSizes).toHaveLength(4)
+  expect(shortcutSizes).toHaveLength(3)
   for (const shortcut of shortcutSizes) {
     expect(shortcut.width).toBeCloseTo(shortcutSizes[0].width, 0)
     expect(shortcut.top).toBe(shortcutSizes[0].top)
@@ -400,7 +382,7 @@ test('browser workbench fills the viewport and integrates the tool rail', async 
   expect(settingsPosition.y).toBeGreaterThan(850)
 
   const systemTools = tools.getByRole('group', { name: '系统功能' })
-  await expect(systemTools.getByRole('button')).toHaveCount(6)
+  await expect(systemTools.getByRole('button')).toHaveCount(5)
   await expect(page.getByRole('region', { name: '系统功能目录' })).toHaveCount(0)
   const browserTool = systemTools.getByRole('button', { name: '浏览', exact: true })
   const tooltip = page.getByRole('tooltip')

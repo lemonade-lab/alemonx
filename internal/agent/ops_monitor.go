@@ -38,13 +38,16 @@ type LogBatchSource interface {
 // OpsMonitor is a process-local polling loop. PM2 integration supplies a log
 // source, while aggregation and persistence remain independent and testable.
 type OpsMonitor struct {
-	Source      OpsLogSource
-	Stream      OpsStreamSource
-	Signals     OpsSignalSource
-	Aggregator  *IncidentAggregator
-	CursorStore LogCursorStore
-	BatchSource LogBatchSource
-	BatchRoots  []string
+	// A healthy poll ends an outage. Persisted log deduplication must not
+	// suppress a later outage with the same PM2 status and message.
+	activeSignals map[[32]byte]bool
+	Source        OpsLogSource
+	Stream        OpsStreamSource
+	Signals       OpsSignalSource
+	Aggregator    *IncidentAggregator
+	CursorStore   LogCursorStore
+	BatchSource   LogBatchSource
+	BatchRoots    []string
 	// BatchRootsFn is evaluated for every poll so enabling or disabling a
 	// project takes effect without restarting the workbench.
 	BatchRootsFn    func() []string
@@ -184,18 +187,15 @@ func (m *OpsMonitor) poll(ctx context.Context) {
 	}
 	if m.Signals != nil {
 		if signals, signalErr := m.Signals(ctx); signalErr == nil {
+			active := make(map[[32]byte]bool, len(signals))
 			for _, signal := range signals {
-				keyBytes := sha256.Sum256([]byte("signal\x00" + signal.ProjectRoot + "\x00" + signal.ProcessName + "\x00" + signal.Kind + "\x00" + signal.Status + "\x00" + signal.Message))
-				duplicate := false
-				if m.Aggregator.store != nil {
-					if persisted, markErr := m.Aggregator.store.MarkEventSeen(hex.EncodeToString(keyBytes[:])); markErr == nil {
-						duplicate = persisted
-					}
-				}
-				if !duplicate && m.OnSignal != nil {
+				key := sha256.Sum256([]byte(strings.Join([]string{signal.ProjectRoot, signal.ProcessName, signal.Kind, signal.Status, signal.Message}, "\x00")))
+				if !m.activeSignals[key] && !active[key] && m.OnSignal != nil {
 					m.OnSignal(signal)
 				}
+				active[key] = true
 			}
+			m.activeSignals = active
 		}
 	}
 }
@@ -341,8 +341,8 @@ func (m *OpsMonitor) ingestEvents(events []ErrorEvent) {
 			continue
 		}
 		incident, fresh, ingestErr := m.Aggregator.Ingest(event)
-		if ingestErr == nil && m.OnIncident != nil && (fresh || incident.Status == IncidentObserving) {
-			m.OnIncident(incident, true)
+		if ingestErr == nil && m.OnIncident != nil {
+			m.OnIncident(incident, fresh)
 		}
 	}
 	if m.CursorStore != nil {
@@ -418,4 +418,21 @@ func loopContextOrBackground(ctx context.Context) context.Context {
 		return context.Background()
 	}
 	return ctx
+}
+
+func (m *OpsMonitor) Running() bool {
+	if m == nil {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cancel == nil {
+		return false
+	}
+	select {
+	case <-m.done:
+		return false
+	default:
+		return true
+	}
 }

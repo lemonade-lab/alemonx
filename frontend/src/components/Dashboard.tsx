@@ -110,7 +110,6 @@ import {
   Send,
   Settings,
   Shield,
-  ShieldCheck,
   Terminal,
   Trash2,
   Upload,
@@ -134,7 +133,6 @@ import { RobotPanel } from './RobotPanel'
 import { isWorkbenchBrowserPageURL } from '../lib/workbenchBrowserAddress'
 import { EnvironmentFixDialog } from './EnvironmentFixDialog'
 import type { Report } from '../features/guide/types'
-import { OpsOverview } from './OpsOverview'
 import { NpmPublishPanel } from './NpmPublishPanel'
 import { DSHWhaleIcon } from './DSHWhaleIcon'
 import { ErrorNotice } from './ErrorNotice'
@@ -289,7 +287,6 @@ type FloatingWindowID =
   | 'live'
   | 'pm2Logs'
   | 'pm2Status'
-  | 'ops'
   | `system:${string}`
 type Props = {
   initialRobots?: Promise<RobotList>
@@ -327,9 +324,6 @@ const EcosystemMarket = lazy(() =>
 const LiveChat = lazy(() =>
   import('./LiveChat').then(module => ({ default: module.LiveChat }))
 )
-const OpsCenter = lazy(() =>
-  import('./OpsCenter').then(module => ({ default: module.OpsCenter }))
-)
 const PM2LogsPanel = lazy(() =>
   import('./PM2LogsPanel').then(module => ({ default: module.PM2LogsPanel }))
 )
@@ -356,7 +350,6 @@ const coreFeatureCatalog: Array<{
   { id: 'plugins', label: '插件', icon: <Plug /> },
   { id: 'browser', label: '浏览', icon: <Globe2 /> },
   { id: 'data', label: '数据', icon: <Database />, experimental: true },
-  { id: 'ops-overview', label: '运维', icon: <ShieldCheck /> },
   { id: 'tasks', label: '任务', icon: <ClipboardList /> },
   { id: 'environment', label: '环境检查', icon: <CheckCircle2 /> }
 ]
@@ -370,7 +363,7 @@ function systemFeatureLabel(feature: SystemFeature, plugins: SetupPlugin[]) {
 }
 
 function usesSystemFeatureSidebar(feature: SystemFeature) {
-  return ['plugins', 'ops-overview', 'tasks', 'environment', 'data'].includes(
+  return ['plugins', 'tasks', 'environment', 'data'].includes(
     feature
   )
 }
@@ -1262,8 +1255,6 @@ export function Dashboard({
   const [pm2LogsMinimized, setPM2LogsMinimized] = useStoreState(false)
   const [pm2ProcessesOpen, setPM2ProcessesOpen] = useStoreState(false)
   const [pm2ProcessesMinimized, setPM2ProcessesMinimized] = useStoreState(false)
-  const [opsOpen, setOpsOpen] = useStoreState(false)
-  const [opsMinimized, setOpsMinimized] = useStoreState(false)
   const [windowLayers, setWindowLayers] = useStoreState<Record<string, number>>(
     {
       foregroundLogs: 109,
@@ -1272,8 +1263,7 @@ export function Dashboard({
       test: 104,
       live: 105,
       pm2Logs: 106,
-      pm2Status: 107,
-      ops: 108
+      pm2Status: 107
     }
   )
   const nextWindowLayer = useRef(108)
@@ -3090,7 +3080,7 @@ export function Dashboard({
     resetBrowserHome = nextFeature === 'browser'
   ) {
     if (nextFeature === 'data' || nextFeature === 'browser' ||
-        nextFeature === 'plugins' || nextFeature === 'ops-overview') {
+        nextFeature === 'plugins') {
       if (openNativeWindow(nextFeature)) return
     }
     if (nextFeature === 'environment' || nextFeature === 'tasks') {
@@ -3376,15 +3366,6 @@ export function Dashboard({
           <DataWorkspace />
         </Suspense>
       </ErrorBoundary>
-    ) : feature === 'ops-overview' ? (
-      <OpsOverview
-        projects={projects}
-        sidebarLayout={sidebarLayout}
-        onOpenProject={id => {
-          openProject(id)
-          closeSystemWindow(feature)
-        }}
-      />
     ) : feature === 'plugins' ? (
       <SystemPluginCenter
         plugins={setupPlugins}
@@ -3428,15 +3409,7 @@ export function Dashboard({
   )
   const robotNavigationProject = !systemFeature && !invalidProject ? activeProject : undefined
   const workspace =
-    systemFeature === 'ops-overview' ? (
-      <OpsOverview
-        projects={projects}
-        onOpenProject={id => {
-          openProject(id)
-          setSystemFeature(null)
-        }}
-      />
-    ) : systemFeature === 'plugins' ? (
+    systemFeature === 'plugins' ? (
       <SystemPluginCenter
         plugins={setupPlugins}
         pluginsLoading={isPluginsLoading || isPluginsFetching}
@@ -3542,7 +3515,6 @@ export function Dashboard({
   addOpenWindow('live', liveContentOpen, liveMinimized, '在线聊天', <MessageSquare />, setLiveMinimized)
   addOpenWindow('pm2Logs', pm2LogsOpen, pm2LogsMinimized, 'PM2 日志', <Terminal />, setPM2LogsMinimized)
   addOpenWindow('pm2Status', pm2ProcessesOpen, pm2ProcessesMinimized, 'PM2 进程', <Activity />, setPM2ProcessesMinimized)
-  addOpenWindow('ops', opsOpen, opsMinimized, '机器人运维', <ShieldCheck />, setOpsMinimized)
   for (const [feature, state] of Object.entries(systemWindows)) {
     addOpenWindow(
       `system:${feature}`,
@@ -3629,13 +3601,6 @@ export function Dashboard({
         catalogTitle={catalogTitle}
         catalogLoading={catalogLoading}
         developerMode={developerMode}
-        onOpenOps={() => {
-          closeMenu?.()
-          if (openNativeRobotTool('ops', root)) return
-          setOpsOpen(true)
-          setOpsMinimized(false)
-          activateFloatingWindow('ops')
-        }}
         appLaunching={appLaunching}
         onOpenApp={() => { closeMenu?.(); void openApp() }}
         appPages={botAppPages}
@@ -4407,18 +4372,6 @@ export function Dashboard({
         onClose={() => {
           setPM2ProcessesOpen(false)
           setPM2ProcessesMinimized(false)
-        }}
-      />
-      <OpsWindow
-        open={opsOpen}
-        minimized={opsMinimized}
-        root={root}
-        zIndex={windowLayers.ops}
-        onActivate={() => activateFloatingWindow('ops')}
-        onMinimize={() => setOpsMinimized(true)}
-        onClose={() => {
-          setOpsOpen(false)
-          setOpsMinimized(false)
         }}
       />
       {Object.entries(systemWindows).map(([feature, state], index) => {
@@ -11801,7 +11754,6 @@ function ControlCard({
   developerMode,
   appLaunching,
   testLaunching,
-  onOpenOps,
   onOpenApp,
   onOpenTest,
   onOpenLive,
@@ -11825,7 +11777,6 @@ function ControlCard({
   appPages: Array<{ id: string; name: string }>
   onOpenAppPage: (id: string) => void
   testLaunching: boolean
-  onOpenOps: () => void
   onOpenApp: () => void
   onOpenTest: () => void
   onOpenLive: () => void
@@ -11982,15 +11933,6 @@ function ControlCard({
       icon: <MessageSquare className="size-3.5" />,
       onClick: onOpenLive
     },
-    {
-      id: 'ops',
-      label: '运维',
-      experimental: true,
-      accessibleLabel: '打开运维',
-      title: '打开运维',
-      icon: <ShieldCheck className="size-3.5" />,
-      onClick: onOpenOps
-    }
   ]
   const quickActionButtons = quickActions.map(action => {
     const badgeId = action.experimental ? `${quickActionId}-experimental-${action.id}` : undefined
@@ -12079,7 +12021,7 @@ function ControlCard({
         </header>
         {navigation}
         {project && (
-          <footer className="control-quick-actions grid-cols-2" title={project.path}>
+          <footer className="control-quick-actions grid-cols-3" title={project.path}>
             {quickActionButtons}
           </footer>
         )}
@@ -12177,52 +12119,6 @@ export function FloatingWindow({
     >
       {children}
     </DesktopWindow>
-  )
-}
-
-function OpsWindow({
-  open,
-  minimized,
-  root,
-  onClose,
-  onMinimize,
-  zIndex,
-  onActivate,
-  native = false
-}: {
-  native?: boolean
-  open: boolean
-  minimized: boolean
-  root: string
-  onClose: () => void
-  onMinimize: () => void
-  zIndex: number
-  onActivate: () => void
-}) {
-  return (
-    <SidebarWindow
-      native={native}
-      id="ops"
-      open={open}
-      minimized={minimized}
-      title="运维"
-      subtitle={root || '当前机器人目录'}
-      icon={
-        <ShieldCheck className="size-4 shrink-0 text-brand-600 dark:text-brand-200" />
-      }
-      onClose={onClose}
-      onMinimize={onMinimize}
-      zIndex={zIndex}
-      onActivate={onActivate}
-      initialPosition={{ left: 120, top: 104 }}
-      width={1080}
-      height={720}
-      sidebarAriaLabel="运维操作"
-    >
-      <DeferredPanel label="运维">
-        <OpsCenter root={root} sidebarLayout />
-      </DeferredPanel>
-    </SidebarWindow>
   )
 }
 
@@ -13187,7 +13083,7 @@ function GitReleasePanelNext({
   )
 }
 
-type RobotWindowName = 'terminal' | 'foreground-logs' | 'pm2-logs' | 'robot-app' | 'pm2-processes' | 'test' | 'live' | 'ops'
+type RobotWindowName = 'terminal' | 'foreground-logs' | 'pm2-logs' | 'robot-app' | 'pm2-processes' | 'test' | 'live'
 type SystemWindowName = Exclude<AuxiliaryWindowName, RobotWindowName | 'settings' | 'data'>
 
 function openNativeRobotTool(
@@ -13274,7 +13170,6 @@ export function NativeRobotWindow({ name }: { name: RobotWindowName | SystemWind
   }
   if (name === 'test') return <TestCenterWindow {...nativeRobotWindowProps} root={root} />
   if (name === 'live') return <LiveChatWindow {...nativeRobotWindowProps} root={root} />
-  if (name === 'ops') return <OpsWindow {...nativeRobotWindowProps} root={root} />
   if (name === 'pm2-processes') return <NativePM2ProcessesWindow root={root} />
   if (name === 'browser') return <NativeBrowserWindow />
   if (name !== 'robot-app') return (
@@ -13375,18 +13270,6 @@ function NativePM2ProcessesWindow({ root }: { root: string }) {
   )
 }
 
-function NativeOpsOverview() {
-  useAccountRobots()
-  const projects = useSelector((state: RootState) => state.workspace.projects)
-  return (
-    <OpsOverview
-      projects={projects.map(project => ({ ...project, name: directoryName(project.path) }))}
-      sidebarLayout
-      onOpenProject={id => openNativeWindow('main-project', new URLSearchParams({ id }).toString())}
-    />
-  )
-}
-
 function NativeEnvironment() {
   const dispatch = useDispatch()
   const [loadReport, { data, isFetching, error }] = useLazyEnvironmentReportQuery()
@@ -13450,7 +13333,6 @@ function NativeSystemWindow({ name, root, pluginID, taskId }: {
   }
   return (
     <SidebarWindow {...props} sidebarAriaLabel="系统功能">
-      {name === 'ops-overview' && <NativeOpsOverview />}
       {name === 'tasks' && <OperationTasksPage root={root} initialTaskId={taskId} sidebarLayout />}
       {name === 'environment' && <NativeEnvironment />}
       {name === 'plugins' && (

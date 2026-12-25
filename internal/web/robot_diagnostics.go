@@ -41,6 +41,15 @@ func (s *server) robotDiagnosticsHandler(w http.ResponseWriter, r *http.Request)
 		if root == "" || !workspace.SameRobotPath(root, entry.Path) {
 			continue
 		}
+		if r.URL.Query().Get("view") == "monitor-archive" {
+			history, err := s.monitorArchive(entry.Path)
+			if err != nil {
+				writeError(w, 503, "暂时无法读取历史记录。")
+				return
+			}
+			writeJSON(w, 200, history)
+			return
+		}
 		if r.URL.Query().Get("view") == "pm2-logs" {
 			ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 			defer cancel()
@@ -99,6 +108,7 @@ func (s *server) robotDiagnosticSnapshot(ctx context.Context, root string) robot
 		s.mu.RUnlock()
 		report.PlatformConnection = observedBackgroundPlatform(observation, report.PM2.Processes)
 	}
+	report.Monitoring = s.monitoringReport(root, 5)
 	return report
 }
 

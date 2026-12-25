@@ -68,3 +68,40 @@ func TestSingleMCPKeyKeepsOperatorAndRevokesLegacyDiagnostic(t *testing.T) {
 		t.Fatal("legacy diagnostic keys were retained after saving configuration")
 	}
 }
+
+func TestScopedMCPKeyRotationAndRevocation(t *testing.T) {
+	m, err := NewAt(filepath.Join(t.TempDir(), "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := m.Status("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant := &MCPGrant{Profile: "diagnostics", Roots: []string{"bot"}}
+	key, err := m.UpdateMCPKeyGrant("", identity, "token", grant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, ok, err := m.MCPKeyStatus(key)
+	if err != nil || !ok || current.MCPGrant == nil || current.MCPGrant.Profile != "diagnostics" {
+		t.Fatal("grant missing")
+	}
+	rotated, err := m.UpdateMCPKey("", identity, "rotate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := m.MCPKeyStatus(key); ok {
+		t.Fatal("old key still works")
+	}
+	current, ok, err = m.MCPKeyStatus(rotated)
+	if err != nil || !ok || current.MCPGrant == nil || len(current.MCPGrant.Roots) != 1 {
+		t.Fatal("rotation widened grant")
+	}
+	if _, err := m.UpdateMCPKey("", identity, "revoke"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := m.MCPKeyStatus(rotated); ok {
+		t.Fatal("revoked key still works")
+	}
+}
