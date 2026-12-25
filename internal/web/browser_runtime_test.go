@@ -63,3 +63,40 @@ assert.equal(sent.pop(), mounted.replace('http:', 'ws:'));
 		t.Fatalf("browser runtime URL mapping failed: %v\n%s", err, strings.TrimSpace(string(output)))
 	}
 }
+
+func TestBrowserNavigationKeepsProxyLinksInternal(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node.js unavailable")
+	}
+	target, _ := url.Parse("http://127.0.0.1:17118")
+	script := `
+const assert = require('node:assert/strict');
+globalThis.window = globalThis;
+globalThis.location = new URL('https://workbench.example:443/');
+const messages = [], clicks = [];
+globalThis.parent = { postMessage(data) { messages.push(data.url) } };
+globalThis.document = { addEventListener(name, fn) { if(name==='click') clicks.push(fn) } };
+globalThis.open = () => assert.fail('unexpected native open');
+` + browserHTTPNavigationRuntime(target, "/") + `
+const path = '/apps/alemonjs-agent-link/?tab=1#settings';
+const logical = 'http://127.0.0.1:17118' + path;
+const href = 'https://workbench.example:443/api/v1/browser/http/aHR0cDovLzEyNy4wLjAuMToxNzExOA' + path;
+function click(href,target){
+  const anchor={href,target,hasAttribute:()=>false};
+  const event={target:{closest:()=>anchor},preventDefault(){this.defaultPrevented=true}};
+  clicks.forEach(fn=>fn(event));
+  return !!event.defaultPrevented;
+}
+assert.equal(click(href,''),false);
+assert.equal(click(href,'_blank'),true);
+open(href);
+open(new URL(href));
+open(new URL(href).pathname + new URL(href).search + new URL(href).hash);
+assert.equal(click('https://example.org/','_blank'),true);
+assert.deepEqual(messages,[logical,logical,logical,logical,'https://example.org/']);
+`
+	if output, err := exec.Command(node, "-e", script).CombinedOutput(); err != nil {
+		t.Fatalf("browser navigation failed: %v\n%s", err, output)
+	}
+}

@@ -5,7 +5,12 @@ import { DesktopWindow } from './DesktopWindow'
 import meLogo from '../assets/images/me.png'
 import { recordBrowserSite } from '../store/browserRecentStore'
 import type { RootState } from '../store/guideStore'
-import { isWorkbenchBrowserPageURL } from '../lib/workbenchBrowserAddress'
+import { desktopPlatform } from './nativeWindow'
+import {
+  browserProxyMount,
+  browserProxyTarget,
+  isWorkbenchBrowserPageURL
+} from '../lib/workbenchBrowserAddress'
 
 type BrowserTab = {
   id: string
@@ -161,7 +166,7 @@ export function MiniBrowserWindow({
     startsWithNavigation ? [] : [createBrowserHomeTab()]
   )
   const [activeTabID, setActiveTabID] = useState(() => tabs[0]?.id ?? '')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<React.ReactNode>('')
   const lastBrowserCommandID = useRef('')
   const frameRefs = useRef(new Map<string, HTMLIFrameElement>())
   const activeTab = tabs.find(tab => tab.id === activeTabID)
@@ -191,31 +196,58 @@ export function MiniBrowserWindow({
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=+$/g, '')
-    return `/api/v1/browser/http/${token}${target.pathname}${target.search}${target.hash}`
+    return `${browserProxyMount}${token}${target.pathname}${target.search}${target.hash}`
   }
-  const openInSystemBrowser = async (target: BrowserAddress) => {
+  const openExternalBrowser = async (target: BrowserAddress) => {
+    setError('')
+    if (!desktopPlatform) {
+      const popup = window.open('about:blank', '_blank')
+      if (!popup) {
+        setError(
+          <>
+            浏览器拦截了新标签页。{' '}
+            <a
+              className="underline"
+              href={target.url.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setError('')}
+            >
+              点击打开外部网站
+            </a>
+          </>
+        )
+        return false
+      }
+      popup.opener = null
+      popup.location.replace(target.url.href)
+      return true
+    }
     const response = await fetch('/api/v1/browser/external/open', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: target.displayURL })
     })
     if (!response.ok) throw new Error('无法交给系统浏览器打开。')
+    return true
   }
-  const removeBrowserTab = (id: string) => {
+  const removeBrowserTab = (id: string, opened: boolean) => {
     setTabs(current => {
       const remaining = current.filter(tab => tab.id !== id)
       if (remaining.length === 0) {
         // The only tab was a provisional HTTP tab that has been classified for
         // the system browser. Do not leave an empty embedded browser behind.
-        window.setTimeout(onClose, 0)
-        if (native) {
+        if (opened) window.setTimeout(onClose, 0)
+        if (native || !opened) {
           const home = createBrowserHomeTab()
           setActiveTabID(home.id)
           return [home]
         }
         return remaining
       }
-      if (activeTabID === id) setActiveTabID(remaining.at(-1)?.id ?? '')
+      setActiveTabID(active =>
+        active === id ? (remaining.at(-1)?.id ?? '') : active
+      )
       return remaining
     })
   }
@@ -266,9 +298,10 @@ export function MiniBrowserWindow({
     openInNewTab = false,
     tabID?: string
   ) => {
-    const input = value.trim()
-    if (!input) return
+    const raw = value.trim()
+    if (!raw) return
     try {
+      const input = browserProxyTarget(raw)?.href ?? raw
       const portOnly = /^(\d{1,5})(?:[/?#].*)?$/.exec(input)
       const port = portOnly ? Number(portOnly[1]) : 0
       if (portOnly && (port < 1 || port > 65535)) {
@@ -314,8 +347,8 @@ export function MiniBrowserWindow({
       // belongs to the system browser, so it must not wait for a backend host
       // classification request or briefly create an embedded tab.
       if (!sameSite && next.protocol === 'https:') {
-        await openInSystemBrowser(complete)
-        if (tabs.length === 0) window.setTimeout(onClose, 0)
+        const opened = await openExternalBrowser(complete)
+        if (opened && tabs.length === 0) window.setTimeout(onClose, 0)
         return
       }
       // HTTP targets get a visible tab before asynchronous classification. In
@@ -361,8 +394,8 @@ export function MiniBrowserWindow({
           scope = 'private'
         }
         if (scope !== 'private') {
-          await openInSystemBrowser(complete)
-          if (pendingTabID) removeBrowserTab(pendingTabID)
+          const opened = await openExternalBrowser(complete)
+          if (pendingTabID) removeBrowserTab(pendingTabID, opened)
           return
         }
       }
@@ -442,17 +475,8 @@ export function MiniBrowserWindow({
     syncTabTitle(tabID)
     try {
       const frameURL = new URL(frame.contentWindow?.location.href ?? '')
-      const match = frameURL.pathname.match(
-        /^\/api\/v1\/browser\/http\/([^/]+)\/(.*)$/
-      )
-      if (!match) return
-      const targetOrigin = window.atob(
-        match[1].replace(/-/g, '+').replace(/_/g, '/')
-      )
-      const logical = new URL(
-        `/${match[2]}${frameURL.search}${frameURL.hash}`,
-        targetOrigin
-      )
+      const logical = browserProxyTarget(frameURL.href)
+      if (!logical) return
       setTabs(current =>
         current.map(tab => {
           if (
@@ -509,7 +533,11 @@ export function MiniBrowserWindow({
         type?: string
         url?: string
       } | null
-      if (data?.source !== 'alx-browser' || !data.url) return
+      if (
+        data?.source !== 'alx-browser' ||
+        typeof data.url !== 'string' ||
+        !data.url
+      ) return
       const sourceTab = tabs.find(
         tab => frameRefs.current.get(tab.id)?.contentWindow === event.source
       )
@@ -526,7 +554,7 @@ export function MiniBrowserWindow({
       }
       if (data.type !== 'navigate') return
       try {
-        const logical = new URL(data.url)
+        const logical = browserProxyTarget(data.url) ?? new URL(data.url)
         setTabs(current =>
           current.map(tab => {
             if (
@@ -716,7 +744,7 @@ export function MiniBrowserWindow({
               <Search className="size-4" />
             </button>
           </form>
-          {error && (
+          {pageURL && error && (
             <p className="m-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-700 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-300">
               {error}
             </p>
@@ -737,7 +765,7 @@ export function MiniBrowserWindow({
                 src={tab.pageURL}
                 title={tab.query || '迷你浏览器页面'}
                 referrerPolicy={
-                  tab.pageURL.startsWith('/api/v1/browser/http/')
+                  tab.pageURL.startsWith(browserProxyMount)
                     ? 'strict-origin-when-cross-origin'
                     : 'no-referrer'
                 }
