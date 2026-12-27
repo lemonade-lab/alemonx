@@ -6939,6 +6939,8 @@ func botAppPageBridge(entry robot.BotAppPage) string {
 	return bridge + "/* 'events' */"
 }
 
+const robotAppMount = "/api/v1/robot/app/"
+
 // proxyBotAppPageAPI connects an 应用页's relative ./api/* requests to the
 // selected robot application. The destination is never supplied by the
 // browser: it is derived from the selected root's configured local app port.
@@ -6962,7 +6964,7 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "该操作暂不支持。")
 		return
 	}
-	const mount = "/api/v1/robot/app/"
+	const mount = robotAppMount
 	root, token := robotAppRootFromPath(r.URL.Path, mount)
 	if root == "" {
 		root = r.URL.Query().Get("root")
@@ -6988,6 +6990,11 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "应用地址无效。")
 		return
 	}
+	serveRobotAppProxy(w, r, target, token)
+}
+
+func serveRobotAppProxy(w http.ResponseWriter, r *http.Request, target *url.URL, token string) {
+	const mount = robotAppMount
 	// appPrefix is the mount plus the root token, e.g. /api/v1/robot/app/<token>/
 	// Every rewritten link, base href and redirect targets this prefix so the
 	// root travels inside the URL path.
@@ -7008,12 +7015,33 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 			request.URL.Path = path
 			request.URL.RawPath = ""
 			request.Host = target.Host
+			restoreBrowserAuthorization(request.Header, token)
+			request.Header.Del("Accept-Encoding")
+			request.Header.Del("Cookie")
+			for _, cookie := range r.Cookies() {
+				if cookie.Name != authCookieName {
+					request.AddCookie(cookie)
+				}
+			}
 		},
 		ModifyResponse: func(response *http.Response) error {
+			if r.Header.Get(browserAuthHeader) != "" && response.StatusCode >= 300 && response.StatusCode < 400 && response.Header.Get("Location") != "" {
+				location, ok := browserAuthRedirect(response, target, appPrefix)
+				if !ok {
+					return errBrowserAuthRedirect
+				}
+				// Avoid a second prefix rewrite in modifyRobotAppResponse.
+				response.Header.Del("Location")
+				defer response.Header.Set("Location", location)
+			}
 			modifyRobotAppResponse(response, target, appPrefix, r.URL.Path, r)
 			return nil
 		},
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if errors.Is(err, errBrowserAuthRedirect) {
+				writeError(w, http.StatusBadGateway, errBrowserAuthRedirect.Error())
+				return
+			}
 			writeError(w, http.StatusBadGateway, "机器人应用尚未启动或无法连接。请在“运行”中启动开发模式后重试。")
 		},
 	}
@@ -8231,6 +8259,12 @@ func rewriteRobotAppHTML(body []byte, target *url.URL, prefix, requestPath strin
 	// href> (itself a root-relative path) is added.
 	document = rewriteRootRelativeAttr(document, prefix)
 	document = rewriteTargetAbsoluteAttr(document, target, prefix)
+	if strings.HasPrefix(prefix, robotAppMount) {
+		token := strings.TrimSuffix(strings.TrimPrefix(prefix, robotAppMount), "/")
+		if token != "" && !strings.Contains(token, "/") {
+			return []byte(injectDocumentHead(document, requestPath, robotAppRequestsScript(token)))
+		}
+	}
 	return []byte(injectRobotAppDocumentChrome(document, requestPath))
 }
 
@@ -8238,7 +8272,11 @@ func rewriteRobotAppHTML(body []byte, target *url.URL, prefix, requestPath strin
 // additions shared by robot apps and the mini browser. URL rewriting must stay
 // outside this helper so each proxy owns exactly one rewrite pass.
 func injectRobotAppDocumentChrome(document, requestPath string) string {
-	injections := alemonjsThemeStyleTag + baseHrefFor(requestPath) + robotAppScrollbarStyle
+	return injectDocumentHead(document, requestPath, "")
+}
+
+func injectDocumentHead(document, requestPath, script string) string {
+	injections := alemonjsThemeStyleTag + baseHrefFor(requestPath) + robotAppScrollbarStyle + script
 	if head := regexp.MustCompile(`(?i)<head[^>]*>`).FindString(document); head != "" {
 		document = strings.Replace(document, head, head+injections, 1)
 	} else if htmlTag := regexp.MustCompile(`(?i)<html[^>]*>`).FindString(document); htmlTag != "" {

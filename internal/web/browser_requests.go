@@ -2,6 +2,7 @@ package web
 
 import (
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -48,4 +49,17 @@ func browserAuthRedirect(resp *http.Response, target *url.URL, prefix string) (s
 	}
 	next.Scheme, next.Host = "", ""
 	return prefix + strings.TrimPrefix(next.String(), "/"), true
+}
+
+// Robot applications already have a base URL. Resolve relative requests against
+// it without mapping them into the separate HTTP browser mount.
+func robotAppRequestsScript(token string) string {
+	encoded, _ := json.Marshal(token)
+	return `<script>(function(){
+const mount="` + robotAppMount + `", targetToken=` + string(encoded) + `;
+function map(input) {
+  return new URL(input instanceof Request ? input.url : input, document.baseURI).href
+}
+` + browserRequestsRuntime + `
+})()</script>`
 }

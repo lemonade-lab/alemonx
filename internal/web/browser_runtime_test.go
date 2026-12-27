@@ -252,3 +252,94 @@ assert.equal(saved,'alxbrowser_site_view=summary;Path='+mount+'team');
 		t.Fatalf("browser cookies: %v\n%.500s", err, out)
 	}
 }
+
+// Exercise the actual HTML delivered by "Open app", including the workbench
+// cookie and a distinct application bearer on the first request after login.
+func TestRobotAppProxyLoginThenState(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node.js unavailable")
+	}
+	token := robotAppToken("/bots/demo")
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := r.Cookie(authCookieName); err == nil || r.Header.Get(browserAuthHeader) != "" || r.Header.Get(browserTargetHeader) != "" {
+			t.Error("management cookie or transport headers reached upstream")
+		}
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte("<html><head><script src='app.js'></script></head></html>"))
+		case "/login":
+			if r.Header.Get("Authorization") != "" {
+				t.Error("unexpected authorization at login")
+			}
+			writeJSON(w, 200, map[string]string{"token": "fixture-app"})
+		case "/state":
+			if r.Header.Get("Authorization") != "Bearer fixture-app" {
+				w.WriteHeader(401)
+				return
+			}
+			w.WriteHeader(200)
+		case "/redirect":
+			w.Header().Set("Location", "/state")
+			w.WriteHeader(307)
+		case "/outside":
+			w.Header().Set("Location", "https://example.invalid/")
+			w.WriteHeader(302)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer upstream.Close()
+	target, _ := url.Parse(upstream.URL)
+	s := &server{}
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.authToken(r) != "fixture-workbench" {
+			w.WriteHeader(401)
+			return
+		}
+		serveRobotAppProxy(w, r, target, token)
+	}))
+	defer proxy.Close()
+	script := `
+const assert=require("node:assert/strict");
+global.window=global;
+global.location=new URL(process.argv[1]);
+global.document={baseURI:location.href};
+global.XMLHttpRequest=class {
+ open(method,url){this.url=url;this.headers=new Headers()}
+ setRequestHeader(k,v){this.headers.set(k,v)}
+};
+const raw=fetch;
+global.fetch=(url,init={})=>{
+ const headers=new Headers(init.headers || url.headers);
+ headers.set('Cookie','alx_session=fixture-workbench');
+ return raw(url,{...init,headers});
+};
+(async()=>{
+ const html=await (await fetch(location.href)).text();
+ const headers={Authorization:'Bearer fixture-app'};
+ assert.equal((await fetch(location.href+'state',{headers})).status,401);
+ const first=html.match(/<script>([\s\S]*?)<\/script>/);
+ assert.ok(first && first.index<html.indexOf('app.js'));
+ eval(first[1]);
+ const login=await fetch('./login',{method:'POST',headers:{Authorization:'Bearer '}});
+ const app={Authorization:'Bearer '+(await login.json()).token};
+ assert.equal((await fetch('./state',{headers:app})).status,200);
+ assert.equal((await fetch(new Request(location.href+'state',{headers:app}))).status,200);
+ assert.equal((await fetch('./redirect',{headers:app})).status,200);
+ assert.equal((await fetch('./outside',{headers:app,redirect:'manual'})).status,502);
+ const xhr=new XMLHttpRequest();
+ xhr.open('GET','./state');
+ xhr.setRequestHeader('Authorization',app.Authorization);
+ assert.equal(xhr.headers.has('Authorization'),false);
+ assert.equal((await raw(xhr.url,{headers:{...Object.fromEntries(xhr.headers),Cookie:'alx_session=fixture-workbench'}})).status,200);
+ xhr.open('GET','../other/state');
+ xhr.setRequestHeader('Authorization',app.Authorization);
+ assert.equal(xhr.headers.has('X-ALX-Upstream-Authorization'),false);
+})().catch(e=>{console.error(e);process.exitCode=1});
+`
+	if out, err := exec.Command(node, "-e", script, proxy.URL+robotAppMount+token+"/").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
