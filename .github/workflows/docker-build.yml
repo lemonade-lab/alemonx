@@ -22,13 +22,17 @@ on:
         description: 原生 Release 标签（如 v0.3.13），留空使用最新正式版，同时更新 latest
         required: false
         type: string
+      build_only:
+        description: 仅构建并验证两个架构，不推送镜像（公开基础镜像无需登录）
+        type: boolean
+        default: false
       registry_username:
         description: 腾讯云镜像仓库登录账号
-        required: true
+        required: false
         type: string
       docker_password:
         description: 腾讯云镜像仓库登录密码或访问令牌
-        required: true
+        required: false
         type: string
       runtime_base:
         description: 腾讯云运行时基础镜像，例如 ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest
@@ -40,17 +44,27 @@ permissions:
   contents: read
 
 jobs:
-  build-and-push:
-    name: 构建并发布应用镜像
+  prepare:
+    name: 验证并锁定原生版本
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     runs-on: ubuntu-latest
     steps:
       - name: 遮罩登录密码
         uses: actions/github-script@v7
         with:
-          script: core.setSecret(context.payload.inputs.docker_password)
+          script: |
+            const { registry_username, docker_password } = context.payload.inputs
+            if (docker_password) core.setSecret(docker_password)
+            if (context.payload.inputs.build_only !== 'true' && (!registry_username || !docker_password)) {
+              core.setFailed('推送镜像需要腾讯云账号和密码。如只需验证，请勾选 build_only。')
+            }
 
-      - name: 检出源码
+      - name: 检出构建脚本
         uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
 
       - name: 离线测试版本解析、校验失败与架构匹配
         run: ./scripts/test-docker-release.sh
@@ -63,6 +77,52 @@ jobs:
           version=$(./scripts/docker-release.sh resolve "$REQUESTED_VERSION")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  verify:
+    if: inputs.build_only
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            resources/packages/pm2
+      - uses: docker/setup-buildx-action@v3
+      - name: 构建并离线验证原生应用镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=cacheonly
+          build-args: |
+            ALX_RUNTIME_BASE=${{ inputs.runtime_base }}
+            VERSION=${{ needs.prepare.outputs.version }}
+          cache-from: type=gha,scope=alemonx-app-${{ matrix.arch }}
+          cache-to: type=gha,scope=alemonx-app-${{ matrix.arch }},mode=max
+
+  build-and-push:
+    if: ${{ !inputs.build_only }}
+    needs: prepare
+    name: 构建并发布应用镜像
+    runs-on: ubuntu-latest
+    steps:
+      - name: 遮罩登录密码
+        uses: actions/github-script@v7
+        with:
+          script: core.setSecret(context.payload.inputs.docker_password)
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            resources/packages/pm2
       - name: 配置 QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -86,9 +146,12 @@ jobs:
           push: true
           tags: |
             ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:latest
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:${{ steps.release.outputs.version }}
+            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:${{ needs.prepare.outputs.version }}
           build-args: |
             ALX_RUNTIME_BASE=${{ inputs.runtime_base }}
-            VERSION=${{ steps.release.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            VERSION=${{ needs.prepare.outputs.version }}
+          cache-from: |
+            type=gha,scope=alemonx-app
+            type=gha,scope=alemonx-app-amd64
+            type=gha,scope=alemonx-app-arm64
+          cache-to: type=gha,scope=alemonx-app,mode=max

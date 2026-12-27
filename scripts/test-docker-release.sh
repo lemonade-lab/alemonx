@@ -17,6 +17,7 @@ for arg do
       exit 0 ;;
     https://github.com/lemonade-lab/alemonx/releases/download/v1.2.3/*)
       file=${arg##*/}
+      echo "$file" >> "$FIXTURES/downloads"
       cp "$FIXTURES/$file" "$file"
       exit 0 ;;
   esac
@@ -54,6 +55,16 @@ for arch in amd64 arm64; do
   "$script" prepare v1.2.3 "$arch" "$tmp/cache"
   mv saved.zip "alx-linux-$arch.zip"
 done
+# Simulate the shared BuildKit stage, then both consumers. Each ZIP is
+# fetched once and neither target re-fetches the checksum manifest.
+: > downloads
+"$script" manifest latest "$tmp/manifest"
+test "$(cat manifest/version)" = v1.2.3
+for arch in amd64 arm64; do
+  "$script" install "$(cat manifest/version)" "$arch" "$tmp/$arch" "$tmp/manifest/SHA256SUMS"
+  unzip -p "alx-linux-$arch.zip" alx | cmp - "$arch/alx"
+done
+printf '%s\n' SHA256SUMS alx-linux-amd64.zip alx-linux-arm64.zip | cmp - downloads
 cp alx-linux-arm64.zip alx-linux-amd64.zip
 reject install v1.2.3 amd64 out
 sha256sum alx-linux-amd64.zip > SHA256SUMS

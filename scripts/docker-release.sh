@@ -10,10 +10,24 @@ if [ "$version" = latest ]; then
 fi
 printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z._-]+)?$' || fail "无效的原生 Release 版本：$version"
 case "$version" in *[!a-zA-Z0-9._-]*) fail '版本只能包含一个标签' ;; esac
-case "$1" in
+download() {
+  if [ "$mode" != prepare ] && [ -n "${ALX_SUMS_SHA256:-}" ]; then
+    cp "/downloads/$1" "$1"
+  else
+    curl -fsSL --proto '=https' --retry 3 --connect-timeout 20 --max-time 900 "$repo/download/$version/$1" -o "$1"
+  fi
+}
+mode=$1
+case "$mode" in
+  manifest)
+    mkdir -p "$3"
+    cd "$3"
+    download SHA256SUMS
+    printf '%s\n' "$version" > version
+    exit 0 ;;
   resolve) printf '%s\n' "$version"; exit 0 ;;
   install|prepare) ;;
-  *) fail '用法：docker-release.sh resolve [版本] | prepare/install 版本 架构 输出目录' ;;
+  *) fail '用法：docker-release.sh resolve [版本] | manifest 版本 输出目录 | prepare/install 版本 架构 输出目录' ;;
 esac
 arch=$3
 case "$arch" in
@@ -21,7 +35,6 @@ case "$arch" in
   arm64) machine=b700 ;;
   *) fail "不支持的 Linux 架构：$arch" ;;
 esac
-mode=$1
 out=$4
 if [ "$mode" = prepare ]; then
   out="$out/$version/$arch"
@@ -37,14 +50,11 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 asset="alx-linux-$arch.zip"
 echo "ALemonX $version ($asset)"
-download() {
-  if [ "$mode" = install ] && [ -n "${ALX_SUMS_SHA256:-}" ]; then
-    cp "/downloads/$1" "$1"
-  else
-    curl -fsSL --proto '=https' --retry 3 --connect-timeout 20 --max-time 900 "$repo/download/$version/$1" -o "$1"
-  fi
-}
-download SHA256SUMS
+if [ "$mode" = install ] && [ -n "${5:-}" ]; then
+  cp "$5" SHA256SUMS
+else
+  download SHA256SUMS
+fi
 if [ "$mode" = install ] && [ -n "${ALX_SUMS_SHA256:-}" ]; then
   printf '%s  SHA256SUMS\n' "$ALX_SUMS_SHA256" | sha256sum -c -
 fi

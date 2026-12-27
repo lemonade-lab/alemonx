@@ -3,6 +3,7 @@ ARG ALX_RUNTIME_BASE=ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest
 
 # BuildKit skips all source stages unless docker-local-dev explicitly opts in.
 ARG ALX_BINARY_SOURCE=release
+ARG ALX_TOOLS_PLATFORM=$BUILDPLATFORM
 
 FROM ${ALX_RUNTIME_BASE} AS pm2
 WORKDIR /out/pm2
@@ -12,13 +13,19 @@ RUN --mount=type=cache,id=alx-pm2,target=/root/.npm npm ci --prefer-offline --no
 # Optional local BuildKit context for already downloaded official ZIP files.
 FROM scratch AS release-cache
 
-FROM ${ALX_RUNTIME_BASE} AS release
-ARG TARGETARCH
+# Resolve the manifest once before Buildx fans out to the two Linux ZIPs.
+# Local single-platform builds may only have the target's base image available.
+FROM --platform=$ALX_TOOLS_PLATFORM ${ALX_RUNTIME_BASE} AS release-manifest
 ARG VERSION=latest
 ARG ALX_SUMS_SHA256
 COPY scripts/docker-release.sh /tmp/docker-release.sh
 RUN --mount=type=bind,from=release-cache,target=/downloads \
-    sh /tmp/docker-release.sh install "$VERSION" "$TARGETARCH" /out
+    sh /tmp/docker-release.sh manifest "$VERSION" /manifest
+
+FROM release-manifest AS release
+ARG TARGETARCH
+RUN --mount=type=bind,from=release-cache,target=/downloads \
+    sh /tmp/docker-release.sh install "$(cat /manifest/version)" "$TARGETARCH" /out /manifest/SHA256SUMS
 
 # Build-time Node matches the runtime-base contract (Node 24 LTS), checked in the final image.
 FROM node:24 AS node-runtime
@@ -111,7 +118,6 @@ RUN ln -sf /usr/local/bin/node /usr/bin/node && \
 RUN mkdir -p /app /app/plugins /app/workspace /data /root/.ssh
 
 WORKDIR /app
-COPY --from=binary /out/alx /app/alx
 COPY --from=pm2 /out/pm2/node_modules /opt/alx-pm2/node_modules
 RUN chmod 755 /opt/alx-pm2/node_modules/pm2/bin/pm2 && \
     ln -sf /opt/alx-pm2/node_modules/pm2/bin/pm2 /usr/local/bin/pm2 && \
@@ -123,6 +129,9 @@ RUN chmod 755 /opt/alx-pm2/node_modules/pm2/bin/pm2 && \
 # GitHub、Gitee 的主机指纹，避免 known_hosts 被挂载覆盖。
 COPY scripts/docker-entrypoint.sh /usr/local/bin/alx-entrypoint
 RUN chmod 755 /usr/local/bin/alx-entrypoint
+
+# Keep the version-specific binary after all reusable runtime layers.
+COPY --from=binary /out/alx /app/alx
 
 # 设置环境变量
 ENV HOME=/root \

@@ -106,7 +106,7 @@ ALX_IMAGE=alemonx:local docker compose up -d
 
 本地 `make docker-build` 由宿主机下载，默认缓存在 `~/.cache/alemonx/releases/<版本>/<架构>/`，可设置 `ALX_RELEASE_CACHE` 更改缓存根目录。每次构建都会重新获取官方校验清单，校验通过就复用本地压缩包。
 
-Buildx 和 GitHub Actions 按架构下载 `alx-linux-amd64.zip` 或 `alx-linux-arm64.zip`，核对同一 Release 的 `SHA256SUMS`、ELF 架构与程序版本。缺包或校验失败时构建终止。应用镜像复用已嵌入前端、Yarn、模板和 DSH 的程序，仅单独安装系统级 PM2。每个架构在断开外网的验证阶段启动工作台、初始化 DSH、创建会话并重启验证恢复。验证工具和临时数据不进入最终镜像。
+Buildx 和 GitHub Actions 在多架构构建中共用一份版本号和校验清单，再按架构下载 `alx-linux-amd64.zip` 或 `alx-linux-arm64.zip`，核对同一 Release 的 `SHA256SUMS`、ELF 架构与程序版本。缺包或校验失败时构建终止。应用镜像直接使用 ZIP 中的 `alx`，不重新编译 Go、前端或 DSH。现有基础镜像所需的 Node.js 兼容配置和系统级 PM2 位于应用程序之前的镜像层，仅更换原生版本时可复用这些层。每个架构在断开外网的验证阶段启动工作台、初始化 DSH、创建会话并重启验证恢复。验证工具和临时数据不进入最终镜像。
 
 需要验证尚未发布的源码时，使用 `make docker-local-dev`。该命令会构建本机基础镜像和当前工作树的应用，并重建本地开发容器。
 
@@ -143,6 +143,8 @@ ALX_YUNZAI_VERSION=v1.2.3 make docker-yunzai-buildx-push
 该模式会添加 `SYS_PTRACE` 与受控的 seccomp 放宽项，仅应在确认需要 SnowLuma 的主机上启用。
 
 ## 发布与构建边界
+
+仅验证应用镜像时，在 **Docker alemonx push** 勾选 `build_only`，使用公开的运行时基础镜像。两个原生运行器分别构建 AMD64 和 ARM64 镜像，执行离线启动检查，只保存构建缓存，不登录或推送镜像。
 
 应用镜像可通过 GitHub Actions 的 **Docker alemonx push** 工作流手动发布。进入仓库的 **Actions** 页面，选择该工作流并点击 **Run workflow**，然后填写腾讯云 TCR/CCR 仓库域名、命名空间、镜像仓库、登录账号及密码或访问令牌。运行时基础镜像默认使用 `alemonbase:latest`。表单默认使用当前的腾讯云镜像地址，也允许填写自定义的腾讯云仓库域名。工作流会在日志中遮罩密码；但 GitHub Actions 的手动表单不提供密码字段类型，密码可能保留在工作流运行元数据中，请只在受信任的仓库中使用。工作流构建 `linux/amd64` 与 `linux/arm64` 两个架构，并推送 `latest` 和指定的 `version` 标签。留空 `version` 时使用最新正式 Release 的标签。请先发布两个架构的原生包和校验清单，仅推送 Git 标签不会生成这些文件。
 
