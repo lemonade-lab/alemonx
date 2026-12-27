@@ -1,6 +1,9 @@
 package web
 
 import (
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os/exec"
 	"strings"
@@ -33,15 +36,19 @@ globalThis.addEventListener = () => {};
 Object.defineProperty(globalThis, 'navigator', { value: {} });
 const sent = [];
 window.fetch = (input,init) => { sent.push(String(input)); return init };
-window.XMLHttpRequest = function() {};
+window.XMLHttpRequest = class {
+  static DONE = 4;
+  open(method,url,...args){ this.url=url; this.args=args; this.headers=new Headers() }
+  setRequestHeader(name,value){ this.headers.append(name,value) }
+};
 window.WebSocket = function(input) { sent.push(input); };
 window.open = () => {};
 ` + browserHTTPNavigationRuntime(target, "/") + `
-` + browserHTTPRuntime("test", target, "/") + `
+` + browserHTTPRuntime("aHR0cDovLzEyNy4wLjAuMTo0MjQy", target, "/") + `
 new WebSocket('ws://workbench:8090/api/remote.mux');
 assert.equal(sent.pop(), 'ws://workbench:8090/api/v1/browser/http/aHR0cDovLzEyNy4wLjAuMTo0MjQy/api/remote.mux');
 const mounted = 'http://workbench:8090/api/v1/browser/http/aHR0cDovLzEyNy4wLjAuMTo0MjQy/api/settings';
-const statePath = mounted.replace('/api/settings','/api/console/state');
+const statePath = mounted.replace('/api/settings','/custom/v2/state');
 const original = {Authorization:'Bearer console-test','X-Console-Revision':'r1'};
 for (const protocol of ['http:', 'https:']) {
   location.protocol = protocol;
@@ -52,13 +59,36 @@ for (const protocol of ['http:', 'https:']) {
   assert.equal(options.headers.get('Authorization'),null);
   assert.equal(options.headers.get('X-ALX-Upstream-Authorization'),'Bearer console-test');
   assert.equal(options.headers.get('X-Console-Revision'),'r1');
-  assert.equal(options.redirect,'error');
+  assert.equal(options.headers.get('X-ALX-Upstream-Target'),'aHR0cDovLzEyNy4wLjAuMTo0MjQy');
+  assert.equal(options.redirect,undefined);
   assert.equal(original.Authorization,'Bearer console-test');
   const login = fetch(url.replace('/state','/auth-login'),{method:'POST',headers:{Authorization:'Bearer '}});
   assert.equal(login.headers.has('Authorization'),false);
   assert.equal(login.headers.has('X-ALX-Upstream-Authorization'),false);
   const viaRequest = fetch(new Request(url,{headers:original}));
   assert.equal(viaRequest.headers.get('X-ALX-Upstream-Authorization'),'Bearer console-test');
+  const cross = fetch('http://127.0.0.1:5050/state',{headers:original});
+  assert.equal(cross.headers.has('Authorization'),false);
+  assert.equal(cross.headers.has('X-ALX-Upstream-Authorization'),false);
+  const xhr = new XMLHttpRequest();
+  assert.equal(XMLHttpRequest.DONE,4);
+  xhr.open('POST','/custom/login',true);
+  xhr.setRequestHeader('aUtHoRiZaTiOn','Basic YTpi');
+  xhr.setRequestHeader('X-Trace','trace');
+  assert.deepEqual(xhr.args,[true]);
+  assert.equal(xhr.headers.get('X-ALX-Upstream-Target'),'aHR0cDovLzEyNy4wLjAuMTo0MjQy');
+  assert.equal(xhr.headers.get('X-ALX-Upstream-Authorization'),'Basic YTpi');
+  assert.equal(xhr.headers.get('Authorization'),null);
+  assert.equal(xhr.headers.get('X-Trace'),'trace');
+  xhr.setRequestHeader('Authorization','part-two');
+  assert.equal(xhr.headers.get('X-ALX-Upstream-Target'),'aHR0cDovLzEyNy4wLjAuMTo0MjQy');
+  assert.equal(xhr.headers.get('X-ALX-Upstream-Authorization'),'Basic YTpi, part-two');
+  xhr.open('GET','http://127.0.0.1:5050/info');
+  xhr.setRequestHeader('Authorization','Custom app-test');
+  assert.equal([...xhr.headers].length,0);
+  xhr.open('GET','https://example.org/direct');
+  xhr.setRequestHeader('Authorization','Custom direct-test');
+  assert.equal(xhr.headers.get('Authorization'),'Custom direct-test');
   const other = fetch('https://example.org/api/console/state',{headers:original});
   assert.equal(new Headers(other.headers).has('X-ALX-Upstream-Authorization'),false);
 }
@@ -144,5 +174,81 @@ assert.deepEqual(messages,[logical,logical,logical,logical,'https://example.org/
 `
 	if output, err := exec.Command(node, "-e", script).CombinedOutput(); err != nil {
 		t.Fatalf("browser navigation failed: %v\n%s", err, output)
+	}
+}
+
+func TestBrowserAuthenticatedRedirectsStayOnTarget(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", r.URL.Query().Get("to"))
+		w.WriteHeader(http.StatusTemporaryRedirect)
+	}))
+	defer upstream.Close()
+	target, _ := url.Parse(upstream.URL)
+	prefix := browserHTTPProxyPrefix(target)
+	for _, tc := range []struct{ location, want string }{
+		{"/home?x=1", prefix + "home?x=1"},
+		{"../profile", prefix + "profile"},
+		{"?page=1", prefix + "dir/login?page=1"},
+		{upstream.URL + "/ok", prefix + "ok"},
+		{"//other.example/next", ""},
+		{"https://other.example/next", ""},
+		{"/%2e%2e/escape", ""},
+		{"/api/v1/browser/http/other/next", ""},
+	} {
+		req := httptest.NewRequest(http.MethodGet, prefix+"dir/login?to="+url.QueryEscape(tc.location), nil)
+		req.Header.Set(browserAuthHeader, "Custom test")
+		req.Header.Set(browserTargetHeader, base64.RawURLEncoding.EncodeToString([]byte(upstream.URL)))
+		rec := httptest.NewRecorder()
+		(&server{}).browserHTTPProxyHandler(rec, req)
+		status := http.StatusTemporaryRedirect
+		if tc.want == "" {
+			status = http.StatusBadGateway
+		}
+		if rec.Code != status || rec.Header().Get("Location") != tc.want {
+			t.Errorf("redirect %q: status %d, location %q", tc.location, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
+func TestBrowserCookiePaths(t *testing.T) {
+	const mount = "/api/v1/browser/http/site/"
+	res := &http.Response{Header: make(http.Header), Request: httptest.NewRequest("GET", "http://app.test/team/login", nil)}
+	res.Header.Add("Set-Cookie", "session=global; Path=/; HttpOnly")
+	res.Header.Add("Set-Cookie", "session=private; Path=/team; Domain=app.test; HttpOnly")
+	res.Header.Add("Set-Cookie", "view=summary; SameSite=Lax")
+	isolateBrowserHTTPCookies(res, "site_", mount)
+	cookies := res.Cookies()
+	if len(cookies) != 3 || cookies[0].Path != mount || cookies[1].Path != mount+"team" || cookies[2].Path != mount+"team" || cookies[1].Domain != "" || !cookies[1].HttpOnly || cookies[2].SameSite != http.SameSiteLaxMode {
+		t.Fatal("cookie scopes or attributes changed")
+	}
+}
+
+func TestBrowserScriptCookiePaths(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node.js unavailable")
+	}
+	script := `
+const assert = require('node:assert/strict');
+const mount='/api/v1/browser/http/site/';
+globalThis.window=globalThis;
+globalThis.location=new URL('https://workbench.example'+mount+'team/login');
+let saved;
+globalThis.Document=class {
+  get cookie(){return 'workbench=local; alxbrowser_other_session=foreign; alxbrowser_site_session=app'}
+  set cookie(value){saved=value}
+};
+globalThis.document=new Document();
+` + browserStorageBootstrap("site") + `
+assert.equal(document.cookie,'session=app');
+document.cookie='session=app; Domain=app.test; Path=/; Secure';
+assert.equal(saved,'alxbrowser_site_session=app; Secure;Path='+mount);
+document.cookie='session=view; path=/team; SameSite=Lax';
+assert.equal(saved,'alxbrowser_site_session=view; SameSite=Lax;Path='+mount+'team');
+document.cookie='view=summary';
+assert.equal(saved,'alxbrowser_site_view=summary;Path='+mount+'team');
+`
+	if out, err := exec.Command(node, "-e", script).CombinedOutput(); err != nil {
+		t.Fatalf("browser cookies: %v\n%.500s", err, out)
 	}
 }

@@ -1949,34 +1949,62 @@ func TestModifyRobotAppResponseRemovesUpstreamFrameRestrictions(t *testing.T) {
 	}
 }
 
-func TestBrowserConsoleStateSeparatesWorkbenchAndConsoleAuth(t *testing.T) {
+func TestBrowserSeparatesWorkbenchAndUpstreamAuth(t *testing.T) {
+	identity, err := access.NewAt(filepath.Join(t.TempDir(), "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := identity.Enable("tester", "secret", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := NewServerWithAuth("test", fstest.MapFS{"dist/index.html": &fstest.MapFile{Data: []byte("<!doctype html>")}}, identity)
+	workbench := httptest.NewServer(handler)
+	defer workbench.Close()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Cookie") != "" || r.Header.Get("X-ALX-Upstream-Authorization") != "" {
+		if r.Header.Get("Cookie") != "" || r.Header.Get(browserAuthHeader) != "" || r.Header.Get(browserTargetHeader) != "" {
 			t.Error("workbench cookie or transport header leaked")
 		}
-		want := ""
-		if r.URL.Path == "/api/console/state" {
-			want = "Bearer console-test"
-		}
+		want := map[string]string{
+			"/api/console/state": "Bearer console-test",
+			"/status":            "Basic YTpi",
+			"/v2/profile":        "Custom app-test",
+		}[r.URL.Path]
 		if r.Header.Get("Authorization") != want {
 			w.WriteHeader(http.StatusUnauthorized)
 		}
 	}))
 	defer upstream.Close()
 	target, _ := url.Parse(upstream.URL)
-	for _, path := range []string{"api/console/state", "status"} {
-		req := httptest.NewRequest(http.MethodGet, browserHTTPProxyPrefix(target)+path, nil)
-		req.AddCookie(&http.Cookie{Name: authCookieName, Value: "workbench-test"})
-		req.Header.Set("X-ALX-Upstream-Authorization", "Bearer console-test")
-		s := &server{}
-		if s.authToken(req) != "workbench-test" {
-			t.Fatal("console session replaced workbench session")
+	token := base64.RawURLEncoding.EncodeToString([]byte(upstream.URL))
+	for _, tc := range []struct{ path, auth, site string }{
+		{"api/console/state", "Bearer console-test", token},
+		{"status", "Basic YTpi", token},
+		{"v2/profile", "Custom app-test", token},
+		{"wrong-site", "Bearer unrelated", "other"},
+		{"missing-site", "Bearer unrelated", ""},
+	} {
+		path := tc.path
+		req, err := http.NewRequest(http.MethodGet, workbench.URL+browserHTTPProxyPrefix(target)+path, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-		rec := httptest.NewRecorder()
-		s.browserHTTPProxyHandler(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Errorf("%s returned %d", path, rec.Code)
+		req.Header.Set(browserAuthHeader, tc.auth)
+		req.Header.Set(browserTargetHeader, tc.site)
+		checkStatus := func(want int) {
+			t.Helper()
+			res, err := workbench.Client().Do(req.Clone(req.Context()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			if res.StatusCode != want {
+				t.Fatalf("%s returned %d, want %d", path, res.StatusCode, want)
+			}
 		}
+		checkStatus(http.StatusUnauthorized)
+		req.AddCookie(&http.Cookie{Name: authCookieName, Value: session})
+		checkStatus(http.StatusOK)
 	}
 }
 
@@ -2048,7 +2076,7 @@ func TestBrowserHTTPResponseRewritesCrossOriginResourcesAndInstallsRuntime(t *te
 	body, _ := io.ReadAll(response.Body)
 	wantCross := browserHTTPProxyPrefix(&url.URL{Scheme: "http", Host: "10.0.6.3:8080"})
 	wantFrame := browserHTTPProxyPrefix(&url.URL{Scheme: "http", Host: "10.0.6.4:9090"})
-	for _, want := range []string{wantCross + "logo.svg", wantCross + "large.png", prefix + "small.png", wantFrame + "panel", "window.fetch=", "window.WebSocket=", "window.EventSource=", "Node.prototype[name]", "Location.prototype[name]", "form-blocked"} {
+	for _, want := range []string{wantCross + "logo.svg", wantCross + "large.png", prefix + "small.png", wantFrame + "panel", "window.fetch =", "window.WebSocket=", "window.EventSource=", "Node.prototype[name]", "Location.prototype[name]", "form-blocked"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("rewritten browser document missing %q:\n%s", want, body)
 		}
@@ -2182,6 +2210,15 @@ func TestBrowserHTTPProxyHandlerNormalizesNestedProxyPath(t *testing.T) {
 	(&server{}).browserHTTPProxyHandler(recorder, request)
 	if recorder.Code != http.StatusOK || requestedPath != "/guoba-plugin-mock-root/_app.config.js?v=1" {
 		t.Fatalf("nested request = status %d, upstream path %q", recorder.Code, requestedPath)
+	}
+	other, _ := url.Parse("http://other.test")
+	cross := httptest.NewRequest(http.MethodGet, browserHTTPProxyPrefix(target)+strings.TrimPrefix(browserHTTPProxyPrefix(other), "/"), nil)
+	cross.Header.Set(browserAuthHeader, "Custom test")
+	cross.Header.Set(browserTargetHeader, token)
+	blocked := httptest.NewRecorder()
+	(&server{}).browserHTTPProxyHandler(blocked, cross)
+	if blocked.Code != http.StatusBadGateway || blocked.Header().Get("Location") != "" {
+		t.Fatal("authenticated nested mount changed targets")
 	}
 }
 

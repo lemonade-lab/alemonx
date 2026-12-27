@@ -7052,6 +7052,10 @@ func (s *server) browserHTTPProxyHandler(w http.ResponseWriter, r *http.Request)
 	// forwarding an AlemonX API path to the upstream web service.
 	if nestedToken, nestedPath, ok := browserHTTPNestedMount(requestPath); ok {
 		if nestedToken != parts[0] {
+			if r.Header.Get(browserAuthHeader) != "" {
+				writeError(w, http.StatusBadGateway, errBrowserAuthRedirect.Error())
+				return
+			}
 			location := mount + nestedToken + "/" + nestedPath
 			if r.URL.RawQuery != "" {
 				location += "?" + r.URL.RawQuery
@@ -7074,15 +7078,7 @@ func (s *server) browserHTTPProxyHandler(w http.ResponseWriter, r *http.Request)
 			request.URL.RawPath = ""
 			request.URL.RawQuery = r.URL.RawQuery
 			request.Host = target.Host
-			// Workbench credentials must never reach the embedded application.
-			// The console sends its own session separately after verification.
-			request.Header.Del("Authorization")
-			const upstreamAuth = "X-ALX-Upstream-Authorization"
-			bearer := strings.Fields(request.Header.Get(upstreamAuth))
-			request.Header.Del(upstreamAuth)
-			if strings.HasPrefix(requestPath, "/api/console/") && len(bearer) == 2 && strings.EqualFold(bearer[0], "Bearer") {
-				request.Header.Set("Authorization", "Bearer "+bearer[1])
-			}
+			restoreBrowserAuthorization(request.Header, parts[0])
 			// Let net/http negotiate and transparently decode gzip so HTML/CSS/JS
 			// responses can be rewritten before they reach the embedded browser.
 			request.Header.Del("Accept-Encoding")
@@ -7102,7 +7098,18 @@ func (s *server) browserHTTPProxyHandler(w http.ResponseWriter, r *http.Request)
 			}
 		},
 		ModifyResponse: func(response *http.Response) error {
+			var redirect string
+			if response.StatusCode >= 300 && response.StatusCode < 400 && response.Header.Get("Location") != "" && r.Header.Get(browserAuthHeader) != "" {
+				var allowed bool
+				redirect, allowed = browserAuthRedirect(response, target, proxyPrefix)
+				if !allowed {
+					return errBrowserAuthRedirect
+				}
+			}
 			modifyBrowserHTTPResponse(response, target, proxyPrefix, r.URL.Path)
+			if redirect != "" {
+				response.Header.Set("Location", redirect)
+			}
 			isolateBrowserHTTPCookies(response, cookiePrefix, proxyPrefix)
 			rewriteBrowserHTTPResponse(response, target, proxyPrefix, r.URL.Path)
 			injectBrowserStorageBootstrap(response, proxyPrefix, parts[0], target, requestPath)
@@ -7114,7 +7121,11 @@ func (s *server) browserHTTPProxyHandler(w http.ResponseWriter, r *http.Request)
 			response.Header.Del("Content-Security-Policy-Report-Only")
 			return nil
 		},
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if err == errBrowserAuthRedirect {
+				writeError(w, http.StatusBadGateway, err.Error())
+				return
+			}
 			writeError(w, http.StatusBadGateway, "HTTP 服务无法连接。")
 		},
 	}
@@ -7389,7 +7400,19 @@ func isolateBrowserHTTPCookies(response *http.Response, prefix, mount string) {
 	response.Header.Del("Set-Cookie")
 	for _, cookie := range cookies {
 		cookie.Name = prefix + cookie.Name
-		cookie.Path = mount
+		// Preserve same-name cookies on different paths, including the RFC 6265
+		// default directory when the upstream does not specify a valid Path.
+		path := cookie.Path
+		if !strings.HasPrefix(path, "/") {
+			path = "/"
+			if req := response.Request; req != nil && req.URL != nil {
+				dir := req.URL.EscapedPath()
+				if i := strings.LastIndexByte(dir, '/'); i > 0 {
+					path = dir[:i]
+				}
+			}
+		}
+		cookie.Path = mount + strings.TrimPrefix(path, "/")
 		// The browser receives this cookie from the workbench host, never from
 		// the LAN target host. Retaining the target Domain would make browsers
 		// reject it instead of preserving the authenticated session.
@@ -7418,7 +7441,39 @@ func browserStorageBootstrap(targetToken string) string {
 	// window.name is assigned from the stable browser-tab id before navigation.
 	// It gives sessionStorage its browser-tab scope while localStorage remains
 	// shared by the logical HTTP origin, matching ordinary browser semantics.
-	bootstrap := `(function(){var prefix=` + strconv.Quote(prefix) + `,sessionPrefix=prefix+'session:'+encodeURIComponent(String(window.name||'default'))+':',cookiePrefix=` + strconv.Quote(cookiePrefix) + `;function scoped(storage,scope){scope=scope||prefix;return Object.freeze({get length(){var count=0;for(var i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(scope)===0)count++}return count},key:function(index){var count=0;for(var i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(scope)===0){if(count++===Number(index))return key.slice(scope.length)}}return null},getItem:function(key){return storage.getItem(scope+String(key))},setItem:function(key,value){storage.setItem(scope+String(key),String(value))},removeItem:function(key){storage.removeItem(scope+String(key))},clear:function(){for(var keys=[],i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(scope)===0)keys.push(key)}keys.forEach(function(key){storage.removeItem(key)})}})}function install(name,scope){try{var value=scoped(window[name],scope);Object.defineProperty(window,name,{value:value,configurable:false,enumerable:true})}catch(_){}}function installCookieScope(){try{var descriptor=Object.getOwnPropertyDescriptor(Document.prototype,'cookie');if(!descriptor||!descriptor.get||!descriptor.set)return;Object.defineProperty(document,'cookie',{configurable:false,get:function(){return descriptor.get.call(document).split(/;\s*/).filter(function(item){return item.indexOf(cookiePrefix)===0}).map(function(item){return item.slice(cookiePrefix.length)}).join('; ')},set:function(value){var first=String(value).indexOf('=');if(first<1)return;return descriptor.set.call(document,cookiePrefix+String(value))}})}catch(_){}}install('localStorage',prefix);install('sessionStorage',sessionPrefix);installCookieScope()})();`
+	bootstrap := `(function(){var prefix=` + strconv.Quote(prefix) + `,sessionPrefix=prefix+'session:'+encodeURIComponent(String(window.name||'default'))+':',cookiePrefix=` + strconv.Quote(cookiePrefix) + `;function scoped(storage,scope){scope=scope||prefix;return Object.freeze({get length(){var count=0;for(var i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(scope)===0)count++}return count},key:function(index){var count=0;for(var i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(scope)===0){if(count++===Number(index))return key.slice(scope.length)}}return null},getItem:function(key){return storage.getItem(scope+String(key))},setItem:function(key,value){storage.setItem(scope+String(key),String(value))},removeItem:function(key){storage.removeItem(scope+String(key))},clear:function(){for(var keys=[],i=0;i<storage.length;i++){var key=storage.key(i);if(key&&key.indexOf(scope)===0)keys.push(key)}keys.forEach(function(key){storage.removeItem(key)})}})}function install(name,scope){try{var value=scoped(window[name],scope);Object.defineProperty(window,name,{value:value,configurable:false,enumerable:true})}catch(_){}}
+function installCookieScope(){
+  try {
+    var descriptor=Object.getOwnPropertyDescriptor(Document.prototype,'cookie');
+    if(!descriptor||!descriptor.get||!descriptor.set)return;
+    var mount=` + strconv.Quote("/api/v1/browser/http/"+targetToken+"/") + `;
+    Object.defineProperty(document,'cookie',{
+      configurable:false,
+      get:function(){
+        return descriptor.get.call(document).split(/;\s*/).filter(function(item){
+          return item.startsWith(cookiePrefix)
+        }).map(function(item){return item.slice(cookiePrefix.length)}).join('; ')
+      },
+      set:function(value){
+        var parts=String(value).split(';'),pair=parts.shift().trim();
+        if(pair.indexOf('=')<1)return;
+        var path='',attrs=[];
+        parts.forEach(function(part){
+          var key=part.split('=',1)[0].trim().toLowerCase();
+          if(key==='path')path=part.slice(part.indexOf('=')+1).trim();
+          else if(key!=='domain')attrs.push(part)
+        });
+        if(!path.startsWith('/')){
+          var local=location.pathname.slice(mount.length-1);
+          path=local.slice(0,local.lastIndexOf('/'))||'/'
+        }
+        attrs.push('Path='+mount+path.slice(1));
+        return descriptor.set.call(document,cookiePrefix+pair+';'+attrs.join(';'))
+      }
+    })
+  }catch(_){}
+}
+install('localStorage',prefix);install('sessionStorage',sessionPrefix);installCookieScope()})();`
 	return bootstrap + `(function(){var prefix=` + strconv.Quote(prefix) + `;try{var nativeIDB=window.indexedDB;if(nativeIDB){var idb=Object.create(nativeIDB);idb.open=function(name,version){return arguments.length>1?nativeIDB.open(prefix+String(name),version):nativeIDB.open(prefix+String(name))};idb.deleteDatabase=function(name){return nativeIDB.deleteDatabase(prefix+String(name))};if(nativeIDB.databases)idb.databases=function(){return nativeIDB.databases().then(function(items){return items.filter(function(item){return item.name&&item.name.indexOf(prefix)===0}).map(function(item){return {name:item.name.slice(prefix.length),version:item.version}})})};Object.defineProperty(window,'indexedDB',{value:idb,configurable:false})}}catch(_){}try{var nativeCaches=window.caches;if(nativeCaches){var caches=Object.freeze({open:function(name){return nativeCaches.open(prefix+String(name))},has:function(name){return nativeCaches.has(prefix+String(name))},delete:function(name){return nativeCaches.delete(prefix+String(name))},keys:function(){return nativeCaches.keys().then(function(keys){return keys.filter(function(key){return key.indexOf(prefix)===0}).map(function(key){return key.slice(prefix.length)})})},match:function(request,options){return nativeCaches.keys().then(function(keys){keys=keys.filter(function(key){return key.indexOf(prefix)===0});var next=function(index){return index>=keys.length?undefined:nativeCaches.open(keys[index]).then(function(cache){return cache.match(request,options).then(function(result){return result||next(index+1)})})};return next(0)})}});Object.defineProperty(window,'caches',{value:caches,configurable:false})}}catch(_){}})();`
 }
 
@@ -7765,29 +7820,9 @@ if(window.Element){var nativeAttribute=Element.prototype.setAttribute;Element.pr
 `
 
 	return `(function(){var logicalBase=` + strconv.Quote(logicalBase) + `,logicalOrigin=` + strconv.Quote("http://"+target.Host) + `,mount=` + strconv.Quote(proxyPrefix) + `;function token(origin){try{return btoa(origin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(_){return''}}function toLogical(value){try{var u=new URL(value,logicalBase);if(u.host===location.host&&(u.protocol===location.protocol||u.protocol==='ws:'||u.protocol==='wss:')&&u.pathname.indexOf(mount)!==0)return new URL(u.pathname+u.search+u.hash,logicalOrigin);return u}catch(_){return null}}function proxied(value,websocket){try{if(typeof value==='string'&&value.indexOf(mount)===0)return websocket?(location.protocol==='https:'?'wss://':'ws://')+location.host+value:value;var u=toLogical(value);if(!u)return value;if(u.host===location.host&&u.pathname.indexOf(mount)===0)return websocket?(location.protocol==='https:'?'wss://':'ws://')+u.host+u.pathname+u.search+u.hash:u.href;if(websocket&&(u.protocol==='ws:'||u.protocol==='wss:')){if(u.protocol==='wss:')return u.href;u.protocol='http:'}if(u.protocol!=='http:')return u.href;var p=mount+token(u.origin)+u.pathname+u.search+u.hash;return websocket?(location.protocol==='https:'?'wss://':'ws://')+location.host+p:p}catch(_){return value}}function map(input,websocket){if(input instanceof Request)return proxied(input.url,websocket);if(input instanceof URL)return proxied(input.href,websocket);return proxied(String(input),websocket)}function report(){try{var path=location.pathname.indexOf(mount)===0?location.pathname.slice(location.pathname.indexOf('/',mount.length)+1):location.pathname;parent.postMessage({source:'alx-browser',type:'navigate',url:new URL(path+location.search+location.hash,logicalOrigin).href},location.origin)}catch(_){}}` + dynamicResources + `
-var nativeFetch=window.fetch,consolePath=` + strconv.Quote(browserHTTPProxyPrefix(target)+"api/console/") + `;
-window.fetch=function(input,init){
-  var url=map(input),request=input instanceof Request;
-  var source=init&&init.headers!==undefined?init.headers:request&&input.headers;
-  if(source&&(url.startsWith(consolePath)||url.startsWith(location.origin+consolePath))){
-    var dest=new URL(url,location.origin);
-    if(dest.origin===location.origin&&dest.pathname.startsWith(consolePath)){
-      var headers=new Headers(source),auth=headers.get('Authorization');
-      if(auth&&/^Bearer(?: +\S+)?$/i.test(auth)){
-        headers.delete('Authorization');
-        headers.delete('X-ALX-Upstream-Authorization');
-        if(auth.includes(' '))headers.set('X-ALX-Upstream-Authorization',auth);
-        // Custom headers survive cross-origin redirects. Never follow one with a session.
-        init=Object.assign({},init,{headers:headers,redirect:'error'});
-      }
-    }
-  }
-  if(request){
-    try{input=new Request(url,input)}catch(_){return nativeFetch.call(this,input,init)}
-  }
-  return nativeFetch.call(this,request?input:url,init);
-};
-var NativeXHR=window.XMLHttpRequest;function ProxyXHR(){var xhr=new NativeXHR(),open=xhr.open;xhr.open=function(method,url){arguments[1]=map(url);return open.apply(xhr,arguments)};return xhr}ProxyXHR.prototype=NativeXHR.prototype;window.XMLHttpRequest=ProxyXHR;var NativeEventSource=window.EventSource;if(NativeEventSource)window.EventSource=function(url,init){return new NativeEventSource(map(url),init)};var NativeSocket=window.WebSocket;if(NativeSocket){function ProxySocket(url,protocols){return protocols===undefined?new NativeSocket(map(url,true)):new NativeSocket(map(url,true),protocols)}ProxySocket.prototype=NativeSocket.prototype;['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(key){ProxySocket[key]=NativeSocket[key]});window.WebSocket=ProxySocket}function proxyWorker(Native){if(!Native)return null;function Wrapped(url,options){return options===undefined?new Native(map(url)):new Native(map(url),options)}Wrapped.prototype=Native.prototype;return Wrapped}window.Worker=proxyWorker(window.Worker)||window.Worker;window.SharedWorker=proxyWorker(window.SharedWorker)||window.SharedWorker;if(navigator.serviceWorker&&navigator.serviceWorker.register){var register=navigator.serviceWorker.register.bind(navigator.serviceWorker);navigator.serviceWorker.register=function(url,options){return register(map(url),options)}}var nativeBeacon=navigator.sendBeacon&&navigator.sendBeacon.bind(navigator);if(nativeBeacon)navigator.sendBeacon=function(url,data){return nativeBeacon(map(url),data)};function mapForm(form){try{if(form&&form.getAttribute('action'))form.action=map(form.action)}catch(_){}}document.addEventListener('submit',function(event){mapForm(event.target)},true);if(window.HTMLFormElement){['submit','requestSubmit'].forEach(function(name){var native=HTMLFormElement.prototype[name];if(native)HTMLFormElement.prototype[name]=function(){mapForm(this);return native.apply(this,arguments)}})}['pushState','replaceState'].forEach(function(name){var nativeHistory=history[name];history[name]=function(state,title,next){if(next!==undefined&&next!==null)arguments[2]=map(next);var result=nativeHistory.apply(this,arguments);report();return result}});addEventListener('popstate',report);addEventListener('hashchange',report);report()})();`
+var targetToken=` + strconv.Quote(targetToken) + `;
+` + browserRequestsRuntime + `;
+var NativeEventSource=window.EventSource;if(NativeEventSource)window.EventSource=function(url,init){return new NativeEventSource(map(url),init)};var NativeSocket=window.WebSocket;if(NativeSocket){function ProxySocket(url,protocols){return protocols===undefined?new NativeSocket(map(url,true)):new NativeSocket(map(url,true),protocols)}ProxySocket.prototype=NativeSocket.prototype;['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(key){ProxySocket[key]=NativeSocket[key]});window.WebSocket=ProxySocket}function proxyWorker(Native){if(!Native)return null;function Wrapped(url,options){return options===undefined?new Native(map(url)):new Native(map(url),options)}Wrapped.prototype=Native.prototype;return Wrapped}window.Worker=proxyWorker(window.Worker)||window.Worker;window.SharedWorker=proxyWorker(window.SharedWorker)||window.SharedWorker;if(navigator.serviceWorker&&navigator.serviceWorker.register){var register=navigator.serviceWorker.register.bind(navigator.serviceWorker);navigator.serviceWorker.register=function(url,options){return register(map(url),options)}}var nativeBeacon=navigator.sendBeacon&&navigator.sendBeacon.bind(navigator);if(nativeBeacon)navigator.sendBeacon=function(url,data){return nativeBeacon(map(url),data)};function mapForm(form){try{if(form&&form.getAttribute('action'))form.action=map(form.action)}catch(_){}}document.addEventListener('submit',function(event){mapForm(event.target)},true);if(window.HTMLFormElement){['submit','requestSubmit'].forEach(function(name){var native=HTMLFormElement.prototype[name];if(native)HTMLFormElement.prototype[name]=function(){mapForm(this);return native.apply(this,arguments)}})}['pushState','replaceState'].forEach(function(name){var nativeHistory=history[name];history[name]=function(state,title,next){if(next!==undefined&&next!==null)arguments[2]=map(next);var result=nativeHistory.apply(this,arguments);report();return result}});addEventListener('popstate',report);addEventListener('hashchange',report);report()})();`
 }
 
 // robotTestHandler reverse-proxies the robot's CBP/sandbox WebSocket service
