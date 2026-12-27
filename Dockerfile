@@ -1,17 +1,33 @@
 # Runtime system dependencies are maintained in a separately released image.
 ARG ALX_RUNTIME_BASE=ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest
 
+# BuildKit skips all source stages unless docker-local-dev explicitly opts in.
+ARG ALX_BINARY_SOURCE=release
+
+FROM ${ALX_RUNTIME_BASE} AS pm2
+WORKDIR /out/pm2
+COPY resources/packages/pm2/package.json resources/packages/pm2/package-lock.json ./
+RUN --mount=type=cache,id=alx-pm2,target=/root/.npm npm ci --prefer-offline --no-bin-links --ignore-scripts --no-audit --no-fund
+
+# Optional local BuildKit context for already downloaded official ZIP files.
+FROM scratch AS release-cache
+
+FROM ${ALX_RUNTIME_BASE} AS release
+ARG TARGETARCH
+ARG VERSION=latest
+ARG ALX_SUMS_SHA256
+COPY scripts/docker-release.sh /tmp/docker-release.sh
+RUN --mount=type=bind,from=release-cache,target=/downloads \
+    sh /tmp/docker-release.sh install "$VERSION" "$TARGETARCH" /out
+
 # Build-time Node matches the runtime-base contract (Node 24 LTS), checked in the final image.
 FROM node:24 AS node-runtime
 
-# 资源准备阶段 - 安装内置 Yarn 和 PM2
-FROM node-runtime AS resources
+# 资源准备阶段 - 安装内置 Yarn
+FROM node-runtime AS yarn-runtime
 WORKDIR /out
 COPY resources/packages/yarn/package.json resources/packages/yarn/package-lock.json ./yarn/
-COPY resources/packages/pm2/package.json resources/packages/pm2/package-lock.json ./pm2/
-RUN for package in yarn pm2; do \
-      (cd "$package" && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund) || exit 1; \
-    done
+RUN cd yarn && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund
 
 # DSH is an application-owned sidecar, never a user-global installation. The
 # lockfile is copied separately so changes to Go or the frontend do not bust
@@ -31,7 +47,7 @@ RUN if [ "$BUILDPLATFORM" != "$TARGETPLATFORM" ]; then \
     fi && npm run check
 
 # 后端构建阶段
-FROM golang:1.24 AS builder
+FROM golang:1.24 AS source
 WORKDIR /src
 
 # BuildKit automatic platform arguments are global before the first FROM, but
@@ -55,7 +71,7 @@ COPY . ./
 # runner) before this build starts. Keeping Vite out of BuildKit avoids the
 # virtualized/emulated CPU bottleneck, especially during multi-platform builds.
 COPY dist ./dist
-COPY --from=resources /out/yarn ./resources/packages/yarn
+COPY --from=yarn-runtime /out/yarn ./resources/packages/yarn
 COPY --from=dsh-runtime /out/dsh ./resources/packages/dsh
 RUN go run ./scripts/pack-dsh.go
 
@@ -73,8 +89,9 @@ RUN set -eu; \
   GOARM=${GOARM_VALUE} \
   go build -trimpath -ldflags "-s -w -X main.Version=${VERSION} -X main.BuildTime=$(date +%s)" -o /out/alx .
 
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -o /out/verify-docker-dsh ./scripts/verify-docker-dsh.go
+RUN printf '%s\n' "$VERSION" > /out/version
+
+FROM ${ALX_BINARY_SOURCE} AS binary
 
 # 最终运行阶段
 FROM ${ALX_RUNTIME_BASE} AS runtime
@@ -94,8 +111,8 @@ RUN ln -sf /usr/local/bin/node /usr/bin/node && \
 RUN mkdir -p /app /app/plugins /app/workspace /data /root/.ssh
 
 WORKDIR /app
-COPY --from=builder /out/alx /app/alx
-COPY --from=resources /out/pm2/node_modules /opt/alx-pm2/node_modules
+COPY --from=binary /out/alx /app/alx
+COPY --from=pm2 /out/pm2/node_modules /opt/alx-pm2/node_modules
 RUN chmod 755 /opt/alx-pm2/node_modules/pm2/bin/pm2 && \
     ln -sf /opt/alx-pm2/node_modules/pm2/bin/pm2 /usr/local/bin/pm2 && \
     test -x /usr/local/bin/pm2 && \
@@ -120,13 +137,11 @@ EXPOSE 17390
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/alx-entrypoint", "/app/alx"]
 CMD ["--host", "0.0.0.0", "--port", "17390"]
 
-# Verify the actual runtime base on each target architecture. This stage and
-# its temporary SDK state never ship in the final image.
+# Exercise the actual packaged executable in an isolated workspace, without a model call.
 FROM runtime AS runtime-verification
-COPY --from=builder /out/verify-docker-dsh /opt/alx-verification/check
-COPY --from=builder /src/resources/dsh/runtime.zip /opt/alx-verification/resources/dsh/runtime.zip
-RUN /opt/alx-verification/check
-RUN /opt/alx-verification/check restore && touch /opt/alx-verification/passed
+COPY --from=binary /out/version /tmp/expected-version
+COPY scripts/verify-docker-runtime.mjs /tmp/verify-docker-runtime.mjs
+RUN --network=none node /tmp/verify-docker-runtime.mjs && touch /tmp/passed
 
 FROM runtime AS final
-COPY --from=runtime-verification /opt/alx-verification/passed /app/.dsh-runtime-verified
+COPY --from=runtime-verification /tmp/passed /app/.dsh-runtime-verified

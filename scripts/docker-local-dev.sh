@@ -32,6 +32,7 @@ docker build -f Dockerfile.base -t "$base_image" .
 echo '==> Building the latest local ALemonX image'
 ./scripts/build-frontend.sh
 docker build \
+  --build-arg ALX_BINARY_SOURCE=source \
   --build-arg "ALX_RUNTIME_BASE=$base_image" \
   --build-arg "VERSION=$app_version" \
   -t "$app_image" \

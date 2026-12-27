@@ -64,7 +64,7 @@ The workbench starts without a DSH key. To enable DSH, obtain `docker-compose.ds
 
 Add `COMPOSE_FILE=docker-compose.yml:docker-compose.dsh.yml` to `.env` on Linux/macOS, then run `docker compose up -d`. Include any other overlays, such as Yunzai, in the same list. `ALX_DSH_SECRET_SOURCE` can override the host file path. The UI shows deployment-managed credentials and does not write the container's keyring. After rotating the file, recreate containers with `docker compose up -d --force-recreate`. Missing or empty credentials disable only DSH. All robots share this Secret by default.
 
-DSH is installed and embedded at image build time, not by npm during container startup. Its versioned programs, sessions and events live under `workspace/dsh/`. Preserve both `data/` and `workspace/`, and back up credentials separately. The image defaults to Node `22.22.3`; explicitly selected persistent NVM versions remain supported. Python is image-managed and ignores native Python selection records on startup.
+The native release already embeds DSH. Its versioned programs, sessions and events live under `workspace/dsh/`. Preserve both `data/` and `workspace/`, and back up credentials separately. The image defaults to Node 24 LTS; explicitly selected persistent NVM versions remain supported. Python is image-managed and ignores native Python selection records on startup.
 
 With the overlay enabled, a missing host Secret file prevents Compose from creating the container. Create the file first or disable the overlay. DSH-only errors apply to empty or unreadable credentials inside an already running container.
 
@@ -80,9 +80,9 @@ Update the image with `pull` followed by `restart`; do not run `alx update` insi
 
 For an MCP stdio connection, run `docker compose exec -T alx /app/alx mcp`; to restrict which projects it can manage, set `MCP_ALLOWED_ROOTS=/app/workspace`.
 
-## Building from source
+## Building from a native Linux release
 
-The final runtime base must supply Node `22.22.3`; the application build fails if an older base is used. Every target architecture runs an SDK initialization and persisted-session recovery check against the final runtime environment, without sending model prompts. Verification tools and temporary state are excluded from the final image.
+The final runtime base must supply Node 24 LTS; the application build fails if an older base is used. Every target architecture runs an SDK initialization and persisted-session recovery check against the final runtime environment, without sending model prompts. Verification tools and temporary state are excluded from the final image.
 
 For the first build, or whenever Debian security updates, Chromium, or the QQ/NapCat system dependencies should be refreshed, manually publish `alemonbase` from the local Builder first:
 
@@ -98,7 +98,13 @@ make docker-build
 ALX_IMAGE=alemonx:local docker compose up -d
 ```
 
-The frontend is compiled into the repository-root `dist/` directory on the machine that starts the Docker build, then copied into the Go build stage as static assets. Vite therefore does not run under Docker/Buildx virtualization or cross-architecture emulation. Both `make docker-build` and `make docker-buildx` perform that step automatically. The Go stage cross-compiles the static `alx`, and the final image inherits Tencent Cloud's `ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase`. The base image owns Node, Git, SSH, Chromium, and the system libraries; the application image does not reinstall system packages. To reproduce a verified base, pass its versioned tag, for example `ALX_RUNTIME_BASE=ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:20260822 make docker-build`.
+The Make and Buildx commands resolve the latest stable GitHub release once for all architectures. Pin a published tag with `ALX_VERSION=v0.3.13 make docker-build` or `make docker-build VERSION=v0.3.13`. For a direct Docker build, use `docker build --build-arg VERSION=v0.3.13 -t alemonx:local .` to avoid stale latest caches.
+
+Local `make docker-build` downloads on the host and caches archives under `~/.cache/alemonx/releases/<version>/<arch>/` by default. Override the cache root with `ALX_RELEASE_CACHE`. Each build checks the cached archive against a fresh official checksum list.
+
+Buildx and GitHub Actions download `alx-linux-amd64.zip` or `alx-linux-arm64.zip`, check the matching release's `SHA256SUMS`, ELF architecture and executable version, and fail on missing or invalid assets. The executable includes the frontend, templates, Yarn and DSH. System PM2 is installed separately. Verification runs without external networking.
+
+To test unpublished code, `make docker-local-dev` builds the local base and application from the checkout and recreates the development container.
 
 The image ships Noto CJK and Emoji fonts plus **Chromium**, so Chinese text and emoji render correctly in robot image messages (jsxp) and browser automation with Puppeteer/Playwright works out of the box (no manual download). The container runs as root, so browser and QQ/NapCat Electron launches need `--no-sandbox`; the QQ plugin adds it automatically. The image size grows noticeably (Chromium adds roughly 500 MB).
 
@@ -126,7 +132,7 @@ ALX_YUNZAI_VERSION=v1.2.3 make docker-yunzai-buildx-push
 
 ## Publishing and build boundary
 
-The application image can be released manually through the GitHub Actions **Docker alemonx push** workflow. On the repository's **Actions** page, choose the workflow and select **Run workflow**, then enter the Tencent Cloud TCR/CCR registry domain, namespace, image repository, login username, and password or access token. The form defaults to the current Tencent Cloud registry and also accepts a custom Tencent Cloud registry domain. The workflow masks the password in logs; however, GitHub Actions manual forms have no password field type, so it may be retained in workflow-run metadata. Use it only in trusted repositories. The workflow builds for `linux/amd64` and `linux/arm64` and publishes `latest` plus the supplied `version` tag. If `version` is empty, it uses the selected commit's SHA.
+The application image can be released manually through the GitHub Actions **Docker alemonx push** workflow. On the repository's **Actions** page, choose the workflow and select **Run workflow**, then enter the Tencent Cloud TCR/CCR registry domain, namespace, image repository, login username, and password or access token. The form defaults to the current Tencent Cloud registry and also accepts a custom Tencent Cloud registry domain. The workflow masks the password in logs; however, GitHub Actions manual forms have no password field type, so it may be retained in workflow-run metadata. Use it only in trusted repositories. The workflow builds for `linux/amd64` and `linux/arm64` and publishes `latest` plus the supplied `version` tag. An empty `version` selects the latest stable release. Publish the binaries and checksum list before building the image.
 
 The base image can be released manually through the **发布腾讯云 alemonbase 镜像** workflow. Provide a version tag (for example, `20260901`) and the workflow publishes both that version and `latest`; the application-image workflow should use that published version or `latest` as its runtime base image.
 
@@ -137,7 +143,7 @@ The base image is still built manually by the local Builder. Once `alemonbase` i
 make docker-buildx
 
 # Manually publish the application image
-ALX_VERSION=v1.2.3 make docker-buildx-push
+ALX_VERSION=v0.3.13 make docker-buildx-push
 ```
 
 For native single-platform development, use `make docker-base-build` to create `alemonbase:local`, then run `ALX_RUNTIME_BASE=alemonbase:local make docker-build`.

@@ -62,7 +62,7 @@ macOS（Docker Desktop）上唯一的宿主侧要求是让 Docker Desktop 能访
 
 ### 可选：启用 DSH
 
-默认不要求 DSH 密钥，工作台可独立启动。DSH 程序在镜像构建时安装、校验并嵌入，容器启动不会执行 npm。首次使用释放到 `workspace/dsh/packages/`；会话与事件位于 `workspace/dsh/runtimes/`、`workspace/dsh/events/`。备份和更新时保留 `data/` 与 `workspace/`；密钥文件单独安全备份，不放进镜像或 Git。
+默认不要求 DSH 密钥，工作台可独立启动。原生发行包已内嵌 DSH，容器启动时无需用 npm 安装它。首次使用释放到 `workspace/dsh/packages/`；会话与事件位于 `workspace/dsh/runtimes/`、`workspace/dsh/events/`。备份和更新时保留 `data/` 与 `workspace/`；密钥文件单独安全备份，不放进镜像或 Git。
 
 1. 新安装脚本会同时下载 `docker-compose.dsh.yml`。旧部署可从同一仓库版本补齐该文件。
 2. 创建权限受限的 `secrets/` 目录，用编辑器将 Key 写入 `secrets/deepseek_api_key`，建议目录权限 `700`、文件权限 `600`。不要把 Key 填入命令行或 `.env`。
@@ -72,7 +72,7 @@ macOS（Docker Desktop）上唯一的宿主侧要求是让 Docker Desktop 能访
 
 注意：启用覆盖文件后，若宿主机 Secret 文件不存在，Docker Compose 会拒绝创建容器。应先创建文件，或暂时移除该覆盖文件。上述“只禁用 DSH”指已启动容器中 Secret 为空或无法读取的情形。
 
-Node 的镜像默认版本是 `22.22.3`，仍允许用户显式使用持久化 NVM 版本；Python 则固定由镜像提供，容器启动不会恢复本机 Python 选择记录。
+镜像使用 Node 24 LTS，仍允许用户显式使用持久化 NVM 版本；Python 则固定由镜像提供，容器启动不会恢复本机 Python 选择记录。
 
 ```sh
 sh docker-install.sh status
@@ -86,9 +86,9 @@ sh docker-install.sh down
 
 MCP 的 stdio 连接可通过 `docker compose exec -T alx /app/alx mcp` 启动；如需限制它能访问的项目，设置 `MCP_ALLOWED_ROOTS=/app/workspace`。
 
-## 从源码构建
+## 从 Linux 原生发行包构建
 
-首次构建或需要刷新 Debian 安全更新、Chromium、QQ/NapCat 系统依赖时，先由本机 Builder 手动发布 `alemonbase`。`Dockerfile.base` 当前以 `node:22.22.3` 为基础；应用构建会校验最终基础镜像的 Node 版本。必须执行带 `push` 的命令，普通的 `make docker-base-buildx` 只验证，不会更新腾讯云镜像：
+首次构建或需要刷新 Debian 安全更新、Chromium、QQ/NapCat 系统依赖时，先由本机 Builder 手动发布 `alemonbase`。`Dockerfile.base` 基于 Debian 并安装 Node 24 LTS；应用构建会校验最终基础镜像的 Node 版本。必须执行带 `push` 的命令，普通的 `make docker-base-buildx` 只验证，不会更新腾讯云镜像：
 
 ```sh
 docker login ccr.ccs.tencentyun.com
@@ -102,7 +102,13 @@ make docker-build
 ALX_IMAGE=alemonx:local docker compose up -d
 ```
 
-前端先在构建设备上生成 `dist/`，再复制进 Go 构建阶段，不在跨架构模拟环境中运行 Vite。`make docker-build` 与 `make docker-buildx` 都会自动完成该步骤。最终镜像继承 `alemonbase:latest`，基础镜像负责 Node、Git、SSH、Chromium 和系统库；应用镜像不重复安装系统包。发布前会在每个目标架构的最终运行环境执行 DSH SDK 初始化及持久会话恢复检查，不发送模型请求。检查工具和临时数据不进入最终镜像。
+默认执行 `make docker-build` 时，脚本先解析 GitHub 最新正式 Release。指定版本可用 `ALX_VERSION=v0.3.13 make docker-build` 或 `make docker-build VERSION=v0.3.13`。多架构构建也只解析一次版本。直接运行 Docker 时，建议用 `docker build --build-arg VERSION=v0.3.13 -t alemonx:local .` 固定版本，避免复用旧的 latest 构建缓存。
+
+本地 `make docker-build` 由宿主机下载，默认缓存在 `~/.cache/alemonx/releases/<版本>/<架构>/`，可设置 `ALX_RELEASE_CACHE` 更改缓存根目录。每次构建都会重新获取官方校验清单，校验通过就复用本地压缩包。
+
+Buildx 和 GitHub Actions 按架构下载 `alx-linux-amd64.zip` 或 `alx-linux-arm64.zip`，核对同一 Release 的 `SHA256SUMS`、ELF 架构与程序版本。缺包或校验失败时构建终止。应用镜像复用已嵌入前端、Yarn、模板和 DSH 的程序，仅单独安装系统级 PM2。每个架构在断开外网的验证阶段启动工作台、初始化 DSH、创建会话并重启验证恢复。验证工具和临时数据不进入最终镜像。
+
+需要验证尚未发布的源码时，使用 `make docker-local-dev`。该命令会构建本机基础镜像和当前工作树的应用，并重建本地开发容器。
 
 镜像内置 Noto CJK 与 Emoji 字体以及 **Chromium 浏览器**：机器人图片消息（jsxp 渲染）中文与表情显示正常，Puppeteer/Playwright 等浏览器自动化开箱可用（无需自行下载）。容器以 root 运行，浏览器或 QQ/NapCat 的 Electron 运行时必须使用 `--no-sandbox`；QQ 插件会自动添加该参数。镜像体积会因此明显增大（Chromium 约 500MB）。
 
@@ -138,7 +144,7 @@ ALX_YUNZAI_VERSION=v1.2.3 make docker-yunzai-buildx-push
 
 ## 发布与构建边界
 
-应用镜像可通过 GitHub Actions 的 **Docker alemonx push** 工作流手动发布。进入仓库的 **Actions** 页面，选择该工作流并点击 **Run workflow**，然后填写腾讯云 TCR/CCR 仓库域名、命名空间、镜像仓库、登录账号及密码或访问令牌。运行时基础镜像默认使用 `alemonbase:latest`。表单默认使用当前的腾讯云镜像地址，也允许填写自定义的腾讯云仓库域名。工作流会在日志中遮罩密码；但 GitHub Actions 的手动表单不提供密码字段类型，密码可能保留在工作流运行元数据中，请只在受信任的仓库中使用。工作流构建 `linux/amd64` 与 `linux/arm64` 两个架构，并推送 `latest` 和指定的 `version` 标签。留空 `version` 时使用当前提交的 SHA。
+应用镜像可通过 GitHub Actions 的 **Docker alemonx push** 工作流手动发布。进入仓库的 **Actions** 页面，选择该工作流并点击 **Run workflow**，然后填写腾讯云 TCR/CCR 仓库域名、命名空间、镜像仓库、登录账号及密码或访问令牌。运行时基础镜像默认使用 `alemonbase:latest`。表单默认使用当前的腾讯云镜像地址，也允许填写自定义的腾讯云仓库域名。工作流会在日志中遮罩密码；但 GitHub Actions 的手动表单不提供密码字段类型，密码可能保留在工作流运行元数据中，请只在受信任的仓库中使用。工作流构建 `linux/amd64` 与 `linux/arm64` 两个架构，并推送 `latest` 和指定的 `version` 标签。留空 `version` 时使用最新正式 Release 的标签。请先发布两个架构的原生包和校验清单，仅推送 Git 标签不会生成这些文件。
 
 基础镜像可通过 **发布腾讯云 alemonbase 镜像** 工作流手动发布。填写版本标签（例如 `20260901`）后，工作流会同时发布该版本和 `latest` 标签；应用镜像工作流的运行时基础镜像应使用已发布的版本标签或 `latest`。
 
@@ -149,7 +155,7 @@ ALX_YUNZAI_VERSION=v1.2.3 make docker-yunzai-buildx-push
 make docker-buildx
 
 # 手动推送应用镜像
-ALX_VERSION=v1.2.3 make docker-buildx-push
+ALX_VERSION=v0.3.13 make docker-buildx-push
 ```
 
 仅需本机单架构开发时，可运行 `make docker-base-build`，它生成 `alemonbase:local`；再以 `ALX_RUNTIME_BASE=alemonbase:local make docker-build` 使用它。

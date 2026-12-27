@@ -1,10 +1,6 @@
 name: ALemonX Desktop
 
 on:
-  push:
-    branches:
-      - 'codex/wails3-desktop'
-  workflow_dispatch:
   workflow_call:
 
 permissions:
@@ -12,6 +8,7 @@ permissions:
 
 jobs:
   package:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
@@ -30,22 +27,23 @@ jobs:
             script: linux
     runs-on: ${{ matrix.runner }}
     env:
-      ALX_DESKTOP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.sha }}
+      ALX_DESKTOP_VERSION: ${{ github.ref_name }}
+      ALX_PREBUILT_FRONTEND: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: yarn
-          cache-dependency-path: frontend/yarn.lock
       - uses: actions/setup-go@v5
         with:
           go-version-file: desktop/go.mod
           cache-dependency-path: |
             go.sum
             desktop/go.sum
-      - run: corepack enable
-      - run: yarn --cwd frontend install --frozen-lockfile --non-interactive
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-frontend
+          path: dist
       - name: Install Linux build dependencies
         if: matrix.script == 'linux'
         run: |

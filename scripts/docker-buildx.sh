@@ -3,19 +3,11 @@ set -eu
 
 # ========== 配置 ==========
 image="${ALX_IMAGE:-ccr.ccs.tencentyun.com/ningmengchongshui/alemonx}"
-version="${ALX_VERSION:-$(git describe --tags --abbrev=0 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo dev)}"
+version=$(./scripts/docker-release.sh resolve "${ALX_VERSION:-${VERSION:-latest}}")
 platforms="${ALX_PLATFORMS:-linux/amd64,linux/arm64}"
 push="${ALX_PUSH:-0}"
 builder="${ALX_BUILDER:-alx-builder}"
 runtime_base="${ALX_RUNTIME_BASE:-ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest}"
-docker pull "$runtime_base" >/dev/null 2>&1 || { echo "❌ 无法拉取运行基础镜像: $runtime_base" >&2; exit 1; }
-
-# Compile once on the host. The static workbench assets are identical for every
-# target image architecture, so running Vite in each BuildKit platform is slow
-# and unnecessary.
-echo "🔨 在当前设备上构建前端..."
-./scripts/build-frontend.sh
-
 # ========== 检查环境 ==========
 command -v docker >/dev/null 2>&1 || { echo '❌ 未检测到 Docker。' >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo '❌ Docker 未运行，或当前账户没有访问权限。' >&2; exit 1; }

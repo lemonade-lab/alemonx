@@ -28,7 +28,11 @@ app="$stage/$name"
 mkdir -p "$app"
 
 cd "$repo_dir"
-yarn --cwd frontend build
+if [ "${ALX_PREBUILT_FRONTEND:-0}" = 1 ]; then
+  test -s dist/index.html || { echo "缺少发布前端产物 dist/index.html" >&2; exit 1; }
+else
+  yarn --cwd frontend build
+fi
 (cd resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu="$npm_arch")
 ALX_DSH_TARGET_OS=linux ALX_DSH_TARGET_ARCH="$arch" go run ./scripts/pack-dsh.go
 for dir in resources/packages/yarn resources/packages/pm2; do

@@ -12,7 +12,11 @@ mkdir -p "$stage/payload"
 version=${ALX_DESKTOP_VERSION:-dev}
 export VITE_ALX_BUILD_ID="$version"
 cd "$repo_dir"
-yarn --cwd frontend build
+if [ "${ALX_PREBUILT_FRONTEND:-0}" = 1 ]; then
+  test -s dist/index.html || { echo "缺少发布前端产物 dist/index.html" >&2; exit 1; }
+else
+  yarn --cwd frontend build
+fi
 (cd resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=win32 --cpu=x64)
 ALX_DSH_TARGET_OS=windows ALX_DSH_TARGET_ARCH=amd64 ALX_DSH_ARCHIVE="$stage/dsh.zip" go run ./scripts/pack-dsh.go
 for dir in resources/packages/yarn resources/packages/pm2; do

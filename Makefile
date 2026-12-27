@@ -118,8 +118,8 @@ docker-base-buildx: ## Validate the multi-architecture alemonbase image
 docker-base-buildx-push: ## Build and publish the multi-architecture alemonbase image
 	ALX_BASE_PUSH=1 ./scripts/docker-base-buildx.sh
 
-docker-build: build-fe ## Build the frontend locally, then build the local Docker image
-	docker build --build-arg ALX_RUNTIME_BASE=$(ALX_RUNTIME_BASE) --build-arg VERSION=$$(git describe --tags --always --dirty 2>/dev/null || echo dev) -t alemonx:local .
+docker-build: ## Build the local image from a verified Linux release
+	ALX_RUNTIME_BASE="$(ALX_RUNTIME_BASE)" ./scripts/docker-build-local.sh
 
 docker-buildx: ## Manually validate or publish the multi-architecture Docker image
 	./scripts/docker-buildx.sh

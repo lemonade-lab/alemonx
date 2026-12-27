@@ -19,7 +19,7 @@ on:
         default: alemonx
         type: string
       version:
-        description: 应用镜像版本标签，留空使用 Git 提交 SHA，同时更新 latest
+        description: 原生 Release 标签（如 v0.3.13），留空使用最新正式版，同时更新 latest
         required: false
         type: string
       registry_username:
@@ -52,15 +52,16 @@ jobs:
       - name: 检出源码
         uses: actions/checkout@v4
 
-      - name: 配置 Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22.22.3
-          cache: yarn
-          cache-dependency-path: frontend/yarn.lock
+      - name: 离线测试版本解析、校验失败与架构匹配
+        run: ./scripts/test-docker-release.sh
 
-      - name: 安装并构建前端
-        run: ./scripts/build-frontend.sh
+      - name: 锁定两个架构共用的原生 Release
+        id: release
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          version=$(./scripts/docker-release.sh resolve "$REQUESTED_VERSION")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: 配置 QEMU
         uses: docker/setup-qemu-action@v3
@@ -85,9 +86,9 @@ jobs:
           push: true
           tags: |
             ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:latest
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:${{ inputs.version || github.sha }}
+            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:${{ steps.release.outputs.version }}
           build-args: |
             ALX_RUNTIME_BASE=${{ inputs.runtime_base }}
-            VERSION=${{ inputs.version || github.sha }}
+            VERSION=${{ steps.release.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
