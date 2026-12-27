@@ -19,7 +19,7 @@ on:
         default: alemonx
         type: string
       version:
-        description: 原生 Release 标签（如 v0.3.13），留空使用最新正式版，同时更新 latest
+        description: 原生 Release 标签（如 v0.3.16），留空使用最新正式版，同时更新 latest
         required: false
         type: string
       build_only:
@@ -42,6 +42,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  IMAGE: ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}
 
 jobs:
   prepare:
@@ -77,8 +80,8 @@ jobs:
           version=$(./scripts/docker-release.sh resolve "$REQUESTED_VERSION")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  verify:
-    if: inputs.build_only
+  build:
+    name: 原生构建 linux/${{ matrix.arch }}
     needs: prepare
     strategy:
       fail-fast: false
@@ -96,62 +99,86 @@ jobs:
             scripts
             resources/packages/pm2
       - uses: docker/setup-buildx-action@v3
+      - name: 遮罩登录密码
+        if: ${{ !inputs.build_only }}
+        uses: actions/github-script@v7
+        with:
+          script: core.setSecret(context.payload.inputs.docker_password)
+      - name: 登录腾讯云镜像仓库
+        if: ${{ !inputs.build_only }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.tencent_registry }}
+          username: ${{ inputs.registry_username }}
+          password: ${{ inputs.docker_password }}
       - name: 构建并离线验证原生应用镜像
+        id: image
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
-          outputs: type=cacheonly
+          # Publish by digest only. Public tags move after both platforms pass.
+          outputs: ${{ inputs.build_only && 'type=cacheonly' || format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE) }}
           build-args: |
             ALX_RUNTIME_BASE=${{ inputs.runtime_base }}
             VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=alemonx-app-${{ matrix.arch }}
           cache-to: type=gha,scope=alemonx-app-${{ matrix.arch }},mode=max
 
-  build-and-push:
+      - name: 记录镜像摘要
+        if: ${{ !inputs.build_only }}
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "$DIGEST" > "$RUNNER_TEMP/$ARCH.digest"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.build_only }}
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/${{ matrix.arch }}.digest
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  publish:
+    name: 合并并验证腾讯云多架构镜像
     if: ${{ !inputs.build_only }}
-    needs: prepare
-    name: 构建并发布应用镜像
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+      - uses: docker/setup-buildx-action@v3
       - name: 遮罩登录密码
         uses: actions/github-script@v7
         with:
           script: core.setSecret(context.payload.inputs.docker_password)
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            scripts
-            resources/packages/pm2
-      - name: 配置 QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: 配置 Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
       - name: 登录腾讯云镜像仓库
         uses: docker/login-action@v3
         with:
           registry: ${{ inputs.tencent_registry }}
           username: ${{ inputs.registry_username }}
           password: ${{ inputs.docker_password }}
-
-      - name: 构建并发布多架构应用镜像
-        id: application
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:latest
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:${{ needs.prepare.outputs.version }}
-          build-args: |
-            ALX_RUNTIME_BASE=${{ inputs.runtime_base }}
-            VERSION=${{ needs.prepare.outputs.version }}
-          cache-from: |
-            type=gha,scope=alemonx-app
-            type=gha,scope=alemonx-app-amd64
-            type=gha,scope=alemonx-app-arm64
-          cache-to: type=gha,scope=alemonx-app,mode=max
+      - name: 合并镜像并核对版本和 latest
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          sources=()
+          for arch in amd64 arm64; do
+            digest=$(cat "digests/$arch.digest")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            sources+=("$IMAGE@$digest")
+          done
+          docker buildx imagetools create \
+            --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" "${sources[@]}"
+          for tag in "$VERSION" latest; do
+            docker buildx imagetools inspect --raw "$IMAGE:$tag" > "$RUNNER_TEMP/$tag.json"
+            jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]' "$RUNNER_TEMP/$tag.json"
+          done
+          cmp "$RUNNER_TEMP/$VERSION.json" "$RUNNER_TEMP/latest.json"
