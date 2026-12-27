@@ -1949,6 +1949,37 @@ func TestModifyRobotAppResponseRemovesUpstreamFrameRestrictions(t *testing.T) {
 	}
 }
 
+func TestBrowserConsoleStateSeparatesWorkbenchAndConsoleAuth(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Cookie") != "" || r.Header.Get("X-ALX-Upstream-Authorization") != "" {
+			t.Error("workbench cookie or transport header leaked")
+		}
+		want := ""
+		if r.URL.Path == "/api/console/state" {
+			want = "Bearer console-test"
+		}
+		if r.Header.Get("Authorization") != want {
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer upstream.Close()
+	target, _ := url.Parse(upstream.URL)
+	for _, path := range []string{"api/console/state", "status"} {
+		req := httptest.NewRequest(http.MethodGet, browserHTTPProxyPrefix(target)+path, nil)
+		req.AddCookie(&http.Cookie{Name: authCookieName, Value: "workbench-test"})
+		req.Header.Set("X-ALX-Upstream-Authorization", "Bearer console-test")
+		s := &server{}
+		if s.authToken(req) != "workbench-test" {
+			t.Fatal("console session replaced workbench session")
+		}
+		rec := httptest.NewRecorder()
+		s.browserHTTPProxyHandler(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s returned %d", path, rec.Code)
+		}
+	}
+}
+
 func TestBrowserHTTPProxyHandlerForwardsHTTPWithoutManagementCredentials(t *testing.T) {
 	var authorization, cookie, origin string
 	upstream := newIPv4TestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

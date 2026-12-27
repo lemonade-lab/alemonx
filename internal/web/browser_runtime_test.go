@@ -32,7 +32,7 @@ globalThis.history = { pushState() {}, replaceState() {} };
 globalThis.addEventListener = () => {};
 Object.defineProperty(globalThis, 'navigator', { value: {} });
 const sent = [];
-window.fetch = input => { sent.push(String(input)); };
+window.fetch = (input,init) => { sent.push(String(input)); return init };
 window.XMLHttpRequest = function() {};
 window.WebSocket = function(input) { sent.push(input); };
 window.open = () => {};
@@ -41,6 +41,29 @@ window.open = () => {};
 new WebSocket('ws://workbench:8090/api/remote.mux');
 assert.equal(sent.pop(), 'ws://workbench:8090/api/v1/browser/http/aHR0cDovLzEyNy4wLjAuMTo0MjQy/api/remote.mux');
 const mounted = 'http://workbench:8090/api/v1/browser/http/aHR0cDovLzEyNy4wLjAuMTo0MjQy/api/settings';
+const statePath = mounted.replace('/api/settings','/api/console/state');
+const original = {Authorization:'Bearer console-test','X-Console-Revision':'r1'};
+for (const protocol of ['http:', 'https:']) {
+  location.protocol = protocol;
+  location.origin = protocol + '//workbench:8090';
+  const url = statePath.replace('http:', protocol);
+  const options = fetch(url,{headers:original});
+  assert.equal(sent.pop(),url);
+  assert.equal(options.headers.get('Authorization'),null);
+  assert.equal(options.headers.get('X-ALX-Upstream-Authorization'),'Bearer console-test');
+  assert.equal(options.headers.get('X-Console-Revision'),'r1');
+  assert.equal(options.redirect,'error');
+  assert.equal(original.Authorization,'Bearer console-test');
+  const login = fetch(url.replace('/state','/auth-login'),{method:'POST',headers:{Authorization:'Bearer '}});
+  assert.equal(login.headers.has('Authorization'),false);
+  assert.equal(login.headers.has('X-ALX-Upstream-Authorization'),false);
+  const viaRequest = fetch(new Request(url,{headers:original}));
+  assert.equal(viaRequest.headers.get('X-ALX-Upstream-Authorization'),'Bearer console-test');
+  const other = fetch('https://example.org/api/console/state',{headers:original});
+  assert.equal(new Headers(other.headers).has('X-ALX-Upstream-Authorization'),false);
+}
+location.protocol='http:';
+location.origin='http://workbench:8090';
 // A form without an action exposes the document URL through its action property.
 // Include a proxy root without a trailing slash, as well as a normal console URL.
 for (const url of [mounted.split('/api/settings')[0], mounted]) {
