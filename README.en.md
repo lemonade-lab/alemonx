@@ -22,24 +22,6 @@ On Windows, run in PowerShell:
 irm https://raw.githubusercontent.com/lemonade-lab/alemonx/main/scripts/install.ps1 | iex
 ```
 
-### Users in mainland China
-
-`raw.githubusercontent.com` and GitHub Releases can be slow or unreliable there. Fetch the script through a mirror and ask the installer to prefer mirror download sources:
-
-macOS, Linux, or FreeBSD:
-
-```sh
-curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/lemonade-lab/alemonx/main/scripts/install.sh | ALX_PREFER_MIRROR=1 sh
-```
-
-Windows PowerShell:
-
-```powershell
-$env:ALX_PREFER_MIRROR='1'; irm https://ghfast.top/https://raw.githubusercontent.com/lemonade-lab/alemonx/main/scripts/install.ps1 | iex
-```
-
-If `ghfast.top` is unavailable, replace it with `ghproxy.net` or `gh-proxy.com`. The installer also honors the `ALX_DOWNLOAD_BASE` environment variable for self-hosted mirrors, and automatically falls back to the next source when the current one fails.
-
 ### Manual install
 
 To install manually, pick the archive for your system from [GitHub Releases](https://github.com/lemonade-lab/alemonx/releases):
@@ -50,8 +32,6 @@ Run `alx.exe` directly on Windows. On macOS / Linux / FreeBSD:
 chmod +x alx
 ./alx
 ```
-
-If downloads are slow in mainland China, prefix the GitHub URL with a mirror, e.g. `https://ghfast.top/https://github.com/lemonade-lab/alemonx/releases/latest`.
 
 ## Docker deployment
 
