@@ -1,5 +1,8 @@
 import { RefreshButton } from './RefreshButton'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useId } from 'react'
+import { Activity, X } from 'lucide-react'
+import { useStoreState } from '../store/guideStore'
+import { Tabs } from './Tabs'
 import {
   useRobotDiagnosticLogsQuery,
   useRobotDiagnosticTaskQuery,
@@ -48,9 +51,13 @@ const platformLabels: Record<string, string> = {
 const timestamp = (value: string) => new Date(value).toLocaleString()
 
 export function RobotDiagnostics({ root }: { root: string }) {
-  const [open, setOpen] = useState(false)
-  const [taskId, setTaskId] = useState('')
-  const [logSource, setLogSource] = useState<'' | 'all' | 'err'>('')
+  const prefix = useId()
+  const [tab, setTab] = useStoreState<
+    'overview' | 'monitor' | 'logs' | 'history'
+  >('overview')
+  const [open, setOpen] = useStoreState(false)
+  const [taskId, setTaskId] = useStoreState('')
+  const [logSource, setLogSource] = useStoreState<'all' | 'err'>('all')
   const {
     currentData: report,
     isFetching,
@@ -63,8 +70,12 @@ export function RobotDiagnostics({ root }: { root: string }) {
   const {
     currentData: task,
     isFetching: loadingTask,
-    isError: taskError
-  } = useRobotDiagnosticTaskQuery({ root, taskId }, { skip: !open || !taskId })
+    isError: taskError,
+    refetch: refreshTask
+  } = useRobotDiagnosticTaskQuery(
+    { root, taskId },
+    { skip: !open || tab !== 'history' || !taskId }
+  )
 
   const {
     currentData: logs,
@@ -72,13 +83,13 @@ export function RobotDiagnostics({ root }: { root: string }) {
     error: logError,
     refetch: refreshLogs
   } = useRobotDiagnosticLogsQuery(
-    { root, source: logSource || 'all' },
-    { skip: !open || !logSource, refetchOnMountOrArgChange: true }
+    { root, source: logSource },
+    { skip: !open || tab !== 'logs', refetchOnMountOrArgChange: true }
   )
 
   const [setMonitoring, monitoringChange] = useSetRobotMonitoringMutation()
   const monitoring = report?.monitoring
-  const [copyResult, setCopyResult] = useState('')
+  const [copyResult, setCopyResult] = useStoreState('')
   useEffect(() => {
     if (!open) return
     const refresh = () => void refetch()
@@ -89,11 +100,20 @@ export function RobotDiagnostics({ root }: { root: string }) {
   const copySummary = async () => {
     if (!report) return
     const summary = {
-      root, observedAt: report.observedAt,
-      pm2: report.pm2, platform: report.platformConnection.state,
-      ports: report.ports.map(port => ({ port: port.port, tcp: port.tcp.state })),
+      root,
+      observedAt: report.observedAt,
+      pm2: report.pm2,
+      platform: report.platformConnection.state,
+      ports: report.ports.map(port => ({
+        port: port.port,
+        tcp: port.tcp.state
+      })),
       findings: report.findings.map(item => item.code),
-      incidents: monitoring?.incidents.map(({ id, occurrences, lastSeen }) => ({ id, occurrences, lastSeen }))
+      incidents: monitoring?.incidents.map(({ id, occurrences, lastSeen }) => ({
+        id,
+        occurrences,
+        lastSeen
+      }))
     }
     try {
       await navigator.clipboard.writeText(JSON.stringify(summary, null, 2))
@@ -106,169 +126,281 @@ export function RobotDiagnostics({ root }: { root: string }) {
     monitoringChange.reset()
     setCopyResult('')
     setTaskId('')
-    setLogSource('')
+    setLogSource('all')
+    setTab('overview')
     setOpen(false)
   }
 
+  const issues = [
+    ...new Set([
+      ...(report?.findings.map(item => item.message) ?? []),
+      ...(report?.preflight?.missing ?? [])
+    ])
+  ]
+  const panels = [
+    { id: 'overview', label: '概览' },
+    {
+      id: 'monitor',
+      label: '监控',
+      meta: monitoring?.incidents.length || undefined
+    },
+    { id: 'logs', label: 'PM2 日志' },
+    { id: 'history', label: '操作记录' }
+  ] as const
   return (
     <>
       <Button disabled={!root} onClick={() => setOpen(true)}>
         生产诊断
       </Button>
-      <Modal open={open} onClose={close} ariaLabel="生产诊断">
-        <section className="modal-surface grid max-h-[calc(100dvh-48px)] w-full max-w-2xl gap-4 overflow-auto">
-          <header className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-base font-semibold">生产诊断</h2>
-            <div className="flex gap-2">
-              <RefreshButton
-                label="刷新"
-                onClick={() => void refetch()}
-                busy={isFetching}
-              />
-              <Button onClick={close}>关闭</Button>
+      <Modal
+        open={open}
+        onClose={close}
+        onBackdropClick={close}
+        ariaLabel="生产诊断"
+      >
+        <section className="modal-surface modal-surface-flush flex h-[min(540px,88dvh)] w-full max-w-3xl flex-col overflow-hidden">
+          <header className="flex items-center gap-2">
+            <Activity className="size-5 shrink-0 text-(--theme-text-muted)" />
+            <div className="min-w-0 flex-1">
+              <h2 className="m-0 text-base font-semibold">生产诊断</h2>
+              <p
+                className="truncate text-xs text-(--theme-text-muted)"
+                title={root}
+              >
+                {report?.project?.name || root} {report?.project?.version}
+              </p>
             </div>
+            <RefreshButton
+              label="刷新诊断"
+              busy={isFetching || loadingLogs || loadingTask}
+              onClick={() => {
+                void refetch()
+                if (tab === 'logs') void refreshLogs()
+                if (tab === 'history' && taskId) void refreshTask()
+              }}
+            />
+            <Button variant="icon" aria-label="关闭" onClick={close}>
+              <X className="size-4" />
+            </Button>
           </header>
-          {isFetching && <p role="status">正在检查运行状态…</p>}
-          {isError && <p role="alert">无法读取机器人诊断，请刷新重试。</p>}
-          {report && (
-            <>
-              <div className="grid gap-1.5 text-sm">
-                <p className="text-(--theme-text-muted)">
-                  采集时间 {timestamp(report.observedAt)}
-                </p>
-                {report.project && (
-                  <p>
-                    {report.project.name} {report.project.version}
-                  </p>
-                )}
-                <p>
-                  工作台本机运行{' '}
-                  {report.localRuntime
-                    ? taskStatus[report.localRuntime.status] ||
-                      report.localRuntime.status
-                    : '暂无本机运行记录'}
-                </p>
-                <p>PM2 {pm2Status[report.pm2.state]}</p>
-                {report.pm2.processes.map(process => (
-                  <p key={process.id}>
-                    {process.name} ·{' '}
-                    {taskStatus[process.status] || process.status}
-                    {process.pid > 0 && ` · PID ${process.pid}`}
-                    {' · '}重启 {process.restarts} 次
-                  </p>
-                ))}
-                <p>
-                  平台连接{' '}
-                  {platformLabels[report.platformConnection?.state] || '未知'}
-                </p>
-                {report.ports.map(port => (
-                  <div
-                    key={port.kind}
-                    className="grid gap-1 rounded-md border border-(--theme-border-default) p-2"
-                  >
-                    <p>
-                      {port.label}
-                      {port.configuredPort && ` · 配置 ${port.configuredPort}`}
-                      {port.actualPort
-                        ? ` · 实际 ${port.actualPort}`
-                        : ` · 检测 ${port.port}`}
-                    </p>
-                    <p>
-                      TCP {tcpLabels[port.tcp?.state] || '未知'} · 归属{' '}
-                      {ownerLabels[port.ownership?.state] || '未知'} · 应用就绪{' '}
-                      {readinessLabels[port.applicationReadiness?.state] ||
-                        '未知'}
-                      {port.httpStatus && ` · HTTP ${port.httpStatus}`}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <section className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700" aria-label="运行监控">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="m-0 text-sm font-semibold">运行监控</h3>
-                  <div className="flex flex-wrap gap-2">
-                    <Button onClick={() => void copySummary()}>复制诊断摘要</Button>
-                    {monitoring && !monitoring.unavailable && (
-                      <Button
-                        disabled={monitoringChange.isLoading || isFetching || isError}
-                        onClick={() => void setMonitoring({ root, enabled: !monitoring.enabled })}
-                      >
-                        {monitoringChange.isLoading ? '保存中…' : monitoring.enabled ? '关闭监控' : '启用监控'}
-                      </Button>
+          <Tabs
+            items={panels}
+            idPrefix={prefix}
+            value={tab}
+            onChange={value => setTab(value)}
+            ariaLabel="诊断内容"
+            className="mx-4 mt-2 shrink-0 overflow-x-auto whitespace-nowrap"
+          />
+          <div
+            key={tab}
+            role="tabpanel"
+            tabIndex={0}
+            aria-labelledby={prefix + '-tab-' + tab}
+            id={prefix + '-panel-' + tab}
+            className="min-h-0 flex-1 overflow-auto p-4 text-sm"
+          >
+            {isFetching && !report && <p role="status">正在检查运行状态…</p>}
+            {isError && (
+              <p role="alert">
+                无法刷新诊断。{report ? '以下为上次采集结果。' : '请重试。'}
+              </p>
+            )}
+            {report && (
+              <>
+                {tab === 'overview' && (
+                  <div className="grid gap-4">
+                    <section
+                      className={
+                        issues.length
+                          ? 'rounded-lg bg-amber-500/10 p-3 text-amber-800 dark:text-amber-300'
+                          : 'rounded-lg bg-emerald-500/10 p-3 text-emerald-800 dark:text-emerald-300'
+                      }
+                    >
+                      <strong>
+                        {issues.length
+                          ? '有 ' + issues.length + ' 项需要关注'
+                          : '本次检查未发现异常'}
+                      </strong>
+                      {issues.length > 0 && (
+                        <ul className="mt-1 list-disc pl-5">
+                          {issues.map(item => (
+                            <li key={item} className="break-words">
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                    <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {[
+                        [
+                          '工作台本机运行',
+                          report.localRuntime
+                            ? taskStatus[report.localRuntime.status] ||
+                              report.localRuntime.status
+                            : '暂无运行记录'
+                        ],
+                        ['PM2', pm2Status[report.pm2.state]],
+                        [
+                          '平台连接',
+                          platformLabels[report.platformConnection?.state] ||
+                            '未知'
+                        ]
+                      ].map(([label, value]) => (
+                        <div
+                          key={label}
+                          className="rounded-lg bg-(--theme-surface-raised) p-3"
+                        >
+                          <dt className="text-xs text-(--theme-text-muted)">
+                            {label}
+                          </dt>
+                          <dd className="m-0 mt-1 font-semibold">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {report.pm2.processes.length > 0 && (
+                      <strong>PM2 进程</strong>
                     )}
+                    {report.pm2.processes.map(process => (
+                      <p key={process.id}>
+                        {process.name} ·{' '}
+                        {taskStatus[process.status] || process.status}
+                        {process.pid > 0 && ` · PID ${process.pid}`}
+                        {' · '}重启 {process.restarts} 次
+                      </p>
+                    ))}
+                    <strong>端口与服务</strong>
+                    {!report.ports.length && (
+                      <p className="text-(--theme-text-muted)">
+                        暂无可检测的端口。
+                      </p>
+                    )}
+                    {report.ports.map(port => (
+                      <div
+                        key={port.kind}
+                        className="grid gap-1 rounded-md border border-(--theme-border-default) p-2"
+                      >
+                        <p>
+                          {port.label}
+                          {port.configuredPort &&
+                            ` · 配置 ${port.configuredPort}`}
+                          {port.actualPort
+                            ? ` · 实际 ${port.actualPort}`
+                            : ` · 检测 ${port.port}`}
+                        </p>
+                        <p>
+                          TCP {tcpLabels[port.tcp?.state] || '未知'} · 归属{' '}
+                          {ownerLabels[port.ownership?.state] || '未知'} ·
+                          应用就绪{' '}
+                          {readinessLabels[port.applicationReadiness?.state] ||
+                            '未知'}
+                          {port.httpStatus && ` · HTTP ${port.httpStatus}`}
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                </div>
-                {copyResult && <p role="status">{copyResult}</p>}
-                {monitoringChange.isError && <p role="alert">保存监控设置失败，请重试。</p>}
-                {!monitoring || monitoring.unavailable ? (
-                  <p role="alert">监控记录暂不可用，请刷新重试。</p>
-                ) : (
-                  <>
-                    <p className="text-(--theme-text-muted)">
-                      {monitoring.running ? '正在采集 PM2 异常' : monitoring.enabled ? '已启用，采集器尚未运行' : '已关闭，保留历史记录'}
-                      {monitoring.webhook ? ' · 已配置 Webhook 通知' : ' · 仅在工作台记录'}
-                    </p>
-                    <p className="text-xs">仅记录和通知，不会调用 AI、修改文件或重启进程。</p>
-                    {monitoring.total > 0 ? (
-                      <>
-                        <h4 className="m-0 text-sm">近期异常（共 {monitoring.total} 条）</h4>
-                        {monitoring.incidents.map(item => (
-                          <details key={item.id} className="min-w-0 break-all">
-                            <summary className="cursor-pointer">
-                              {item.process} · {item.occurrences} 次 · {timestamp(item.lastSeen)}
-                            </summary>
-                            <p className="whitespace-pre-wrap">{item.sample}</p>
-                            <p className="text-xs">首次记录 {timestamp(item.firstSeen)} · {item.id}</p>
-                          </details>
-                        ))}
-                        <p className="text-xs">可通过工作台 MCP 的 alemonjs_get_robot_incident 查询异常详情。</p>
-                      </>
-                    ) : <p>暂无异常记录。</p>}
-                  </>
                 )}
-              </section>
-              {report.findings.length > 0 && (
-                <ul className="list-disc pl-5 text-sm">
-                  {report.findings.map((finding, index) => (
-                    <li key={`${finding.code}-${index}`}>{finding.message}</li>
-                  ))}
-                  {report.preflight?.missing.map((item, index) => (
-                    <li key={`${item}-${index}`}>{item}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="grid gap-2 text-sm">
-                <div className="flex items-center justify-between">
-                  <h3 className="m-0 text-sm font-semibold">近期操作</h3>
-                  <Button
-                    aria-pressed={Boolean(logSource)}
-                    onClick={() =>
-                      setLogSource(current => (current ? '' : 'all'))
-                    }
-                  >
-                    {logSource ? '收起 PM2 日志' : '查看 PM2 日志'}
-                  </Button>
-                </div>
-                {logSource && (
+                {tab === 'monitor' && (
+                  <section className="grid gap-3" aria-label="运行监控">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="m-0 text-sm font-semibold">运行监控</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {monitoring && !monitoring.unavailable && (
+                          <Button
+                            disabled={
+                              monitoringChange.isLoading ||
+                              isFetching ||
+                              isError
+                            }
+                            onClick={() =>
+                              void setMonitoring({
+                                root,
+                                enabled: !monitoring.enabled
+                              })
+                            }
+                          >
+                            {monitoringChange.isLoading
+                              ? '保存中…'
+                              : monitoring.enabled
+                                ? '关闭监控'
+                                : '启用监控'}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {monitoringChange.isError && (
+                      <p role="alert">保存监控设置失败，请重试。</p>
+                    )}
+                    {!monitoring || monitoring.unavailable ? (
+                      <p role="alert">监控记录暂不可用，请刷新重试。</p>
+                    ) : (
+                      <>
+                        <p className="text-(--theme-text-muted)">
+                          {monitoring.running
+                            ? '正在采集 PM2 异常'
+                            : monitoring.enabled
+                              ? '已启用，采集器尚未运行'
+                              : '已关闭，保留历史记录'}
+                          {monitoring.webhook
+                            ? ' · 已配置 Webhook 通知'
+                            : ' · 仅在工作台记录'}
+                        </p>
+                        <p className="text-xs">
+                          仅记录和通知，不会调用 AI、修改文件或重启进程。
+                        </p>
+                        {monitoring.total > 0 ? (
+                          <>
+                            <h4 className="m-0 text-sm">
+                              近期异常（共 {monitoring.total} 条）
+                            </h4>
+                            {monitoring.incidents.map(item => (
+                              <details
+                                key={item.id}
+                                className="min-w-0 rounded-lg bg-(--theme-surface-raised) p-3 break-all"
+                              >
+                                <summary className="cursor-pointer">
+                                  {item.process} · {item.occurrences} 次 ·{' '}
+                                  {timestamp(item.lastSeen)}
+                                </summary>
+                                <p className="whitespace-pre-wrap">
+                                  {item.sample}
+                                </p>
+                                <p className="text-xs">
+                                  首次记录 {timestamp(item.firstSeen)} ·{' '}
+                                  {item.id}
+                                </p>
+                              </details>
+                            ))}
+                            <p className="text-xs">
+                              可通过工作台 MCP 的 alemonjs_get_robot_incident
+                              查询异常详情。
+                            </p>
+                          </>
+                        ) : (
+                          <p>暂无异常记录。</p>
+                        )}
+                      </>
+                    )}
+                  </section>
+                )}
+                {tab === 'logs' && (
                   <div className="grid gap-2 rounded-md border border-(--theme-border-default) p-3">
                     <div className="flex flex-wrap gap-2">
                       <Button
+                        variant={logSource === 'all' ? 'primary' : 'secondary'}
                         aria-pressed={logSource === 'all'}
                         onClick={() => setLogSource('all')}
                       >
                         全部
                       </Button>
                       <Button
+                        variant={logSource === 'err' ? 'primary' : 'secondary'}
                         aria-pressed={logSource === 'err'}
                         onClick={() => setLogSource('err')}
                       >
                         仅 stderr
                       </Button>
-                      <RefreshButton
-                        label="刷新日志"
-                        disabled={loadingLogs}
-                        onClick={() => void refreshLogs()}
-                      />
                     </div>
                     {loadingLogs && <p role="status">正在读取 PM2 日志…</p>}
                     {logError && (
@@ -285,7 +417,7 @@ export function RobotDiagnostics({ root }: { root: string }) {
                         {logs.lines.length === 0 ? (
                           <p>没有匹配的日志。</p>
                         ) : (
-                          <pre className="m-0 max-h-56 overflow-auto whitespace-pre-wrap break-words text-xs">
+                          <pre className="m-0 overflow-auto rounded-lg bg-slate-950 p-3 whitespace-pre-wrap break-words text-xs leading-5 text-slate-100">
                             {logs.lines
                               .map(line => `[${line.source}] ${line.text}`)
                               .join('\n')}
@@ -295,58 +427,96 @@ export function RobotDiagnostics({ root }: { root: string }) {
                     )}
                   </div>
                 )}
-                {report.recentOperations.length === 0 && <p>暂无操作记录。</p>}
-                {report.recentOperations.map(operation => (
-                  <button
-                    key={operation.id}
-                    type="button"
-                    aria-pressed={taskId === operation.id}
-                    className="secondary-button justify-start whitespace-normal text-left"
-                    onClick={() =>
-                      setTaskId(current =>
-                        current === operation.id ? '' : operation.id
-                      )
-                    }
-                  >
-                    {operation.action} ·{' '}
-                    {taskStatus[operation.status] || operation.status}
-                    {' · '}
-                    {timestamp(operation.createdAt)}
-                  </button>
-                ))}
-                {loadingTask && <p role="status">正在读取操作详情…</p>}
-                {taskError && <p role="alert">无法读取这条操作记录。</p>}
-                {task && (
-                  <div className="grid gap-2 rounded-md border border-(--theme-border-default) p-3">
-                    <p className="break-all font-mono text-xs">{task.id}</p>
-                    {task.account && <p>发起账户 {task.account}</p>}
-                    {task.root && <p className="break-all">目标机器人 {task.root}</p>}
-                    {task.finishedAt && (
-                      <p>
-                        {taskStatus[task.status] || task.status} ·{' '}
-                        {timestamp(task.finishedAt)}
-                      </p>
+                {tab === 'history' && (
+                  <div className="grid gap-2">
+                    {report.recentOperations.length === 0 && (
+                      <p>暂无操作记录。</p>
                     )}
-                    {task.error && (
-                      <p className="break-words text-(--theme-danger)">
-                        {task.error}
-                      </p>
-                    )}
-                    {task.steps?.map((step, index) => (
-                      <p key={`${step.at}-${index}`} className="break-words">
-                        {timestamp(step.at)} · {step.progress}% · {step.message}
-                      </p>
+                    {report.recentOperations.map(operation => (
+                      <Fragment key={operation.id}>
+                        <button
+                          type="button"
+                          aria-expanded={taskId === operation.id}
+                          className="secondary-button justify-start whitespace-normal text-left"
+                          onClick={() =>
+                            setTaskId(current =>
+                              current === operation.id ? '' : operation.id
+                            )
+                          }
+                        >
+                          {operation.action} ·{' '}
+                          {taskStatus[operation.status] || operation.status}
+                          {' · '}
+                          {timestamp(operation.createdAt)}
+                        </button>
+                        {taskId === operation.id && (
+                          <>
+                            {loadingTask && (
+                              <p role="status">正在读取操作详情…</p>
+                            )}
+                            {taskError && (
+                              <p role="alert">无法读取这条操作记录。</p>
+                            )}
+                            {task && (
+                              <div className="grid gap-2 rounded-md border border-(--theme-border-default) p-3">
+                                <p className="break-all font-mono text-xs">
+                                  {task.id}
+                                </p>
+                                {task.account && <p>发起账户 {task.account}</p>}
+                                {task.root && (
+                                  <p className="break-all">
+                                    目标机器人 {task.root}
+                                  </p>
+                                )}
+                                {task.finishedAt && (
+                                  <p>
+                                    {taskStatus[task.status] || task.status} ·{' '}
+                                    {timestamp(task.finishedAt)}
+                                  </p>
+                                )}
+                                {task.error && (
+                                  <p className="break-words text-(--theme-danger)">
+                                    {task.error}
+                                  </p>
+                                )}
+                                {task.steps?.map((step, index) => (
+                                  <p
+                                    key={`${step.at}-${index}`}
+                                    className="break-words"
+                                  >
+                                    {timestamp(step.at)} · {step.progress}% ·{' '}
+                                    {step.message}
+                                  </p>
+                                ))}
+                                {task.lines.length > 0 && (
+                                  <pre className="m-0 overflow-auto rounded-lg bg-slate-950 p-3 whitespace-pre-wrap break-words text-xs leading-5 text-slate-100">
+                                    {task.lines.join('\n')}
+                                  </pre>
+                                )}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </Fragment>
                     ))}
-                    {task.lines.length > 0 && (
-                      <pre className="m-0 max-h-56 overflow-auto whitespace-pre-wrap break-words text-xs">
-                        {task.lines.join('\n')}
-                      </pre>
-                    )}
                   </div>
                 )}
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
+          <footer className="flex items-center justify-between gap-2">
+            <span role="status" className="text-xs text-(--theme-text-muted)">
+              {copyResult ||
+                (report && '采集于 ' + timestamp(report.observedAt))}
+            </span>
+            <Button
+              size="sm"
+              disabled={!report}
+              onClick={() => void copySummary()}
+            >
+              复制诊断摘要
+            </Button>
+          </footer>
         </section>
       </Modal>
     </>

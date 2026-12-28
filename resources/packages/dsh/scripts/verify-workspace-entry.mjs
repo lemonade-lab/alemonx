@@ -202,7 +202,7 @@ standalone.dispose();
 let registered, injectIndex;
 const localeWrites = [];
 const settings = {
-  get: () => ({}),
+  describe: () => [{ ns: "locale", value: {} }],
   update: async (namespace, patch) => localeWrites.push({ namespace, patch }),
 };
 await hostApply({
@@ -232,13 +232,13 @@ assert.deepEqual(table, [
   {
     kind: "global",
     name: "__ALX_DSH_WORKSPACE__",
-    value: { workspaceId: "canonical-id", path: "/canonical/project" },
+    value: { workspaceId: "canonical-id", path: process.cwd() },
   },
 ]);
 
 await hostApply({
   settings: {
-    get: () => ({ preference: "en" }),
+    describe: () => [{ ns: "locale", value: { preference: "en" } }],
     update() { throw new Error("must preserve explicit language choice"); },
   },
   workspaceRegistry: {

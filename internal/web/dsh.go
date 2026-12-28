@@ -107,9 +107,16 @@ func (s *server) dshHandler(w http.ResponseWriter, r *http.Request) {
 		s.relocateDSH(w, r)
 		return
 	}
+	if path == "update" && r.Method == http.MethodGet {
+		checkDSHUpdate(w, r)
+		return
+	}
 	if path == "status" && r.Method == http.MethodGet {
 		err := dsh.CheckWebProgram()
-		result := map[string]any{"ready": err == nil, "version": dsh.Version}
+		result := map[string]any{"ready": err == nil, "version": dsh.Version, "external": os.Getenv("ALX_DSH_BIN") != "", "credential": dshCredentialSource()}
+		if node, e := system.CurrentNodeRuntime(); e == nil {
+			result["node"] = node.Version
+		}
 		if err != nil {
 			result["message"] = err.Error()
 		}

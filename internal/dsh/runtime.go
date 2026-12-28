@@ -32,7 +32,7 @@ import (
 	"alemonx/internal/system"
 )
 
-const Version = "0.1.5-rc.1"
+const Version = "0.4.0-rc.1"
 
 type Config struct {
 	Provider string `json:"provider"`

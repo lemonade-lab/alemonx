@@ -639,10 +639,15 @@ test('saved robots reopen from the account and stale URLs cannot register robots
       monitored = body.enabled
       return route.fulfill({ json: {enabled: monitored} })
     }
+    const params = new URL(request.url()).searchParams
+    if (path === '/api/v1/robot/diagnostics' && params.get('view')==='pm2-logs')
+      return route.fulfill({json:{lines:[{source:params.get('source'),text:'示例日志'}]}})
+    if (path === '/api/v1/robot/diagnostics' && params.get('taskId')==='task-one')
+      return route.fulfill({json:{id:'task-one',lines:['示例操作详情']}})
     if (path === '/api/v1/robot/diagnostics')
       return route.fulfill({json:{
         observedAt:'2026-01-01T00:00:00Z', pm2:{state:'registered',processes:[]},
-        platformConnection:{state:'unknown'}, findings:[], ports:[], recentOperations:[],
+        platformConnection:{state:'unknown'}, findings:[], ports:[], recentOperations:[{id:'task-one',action:'启动机器人',status:'completed',createdAt:'2026-01-01T00:00:00Z'}],
         monitoring:{enabled:monitored,running:monitored,webhook:false,total:1,
           incidents:[{id:'inc-one',process:'pm2',occurrences:3,sample:'测试异常摘要',firstSeen:'2026-01-01T00:00:00Z',lastSeen:'2026-01-01T00:01:00Z'}]}
       }})
@@ -754,12 +759,21 @@ test('saved robots reopen from the account and stale URLs cannot register robots
 
   await page.getByRole('button', {name:'生产诊断'}).click()
   const diagnosis = page.getByRole('dialog',{name:'生产诊断'})
+  await expect(diagnosis.getByText('本次检查未发现异常')).toBeVisible()
+  await diagnosis.getByRole('tab',{name:/监控/}).click()
   await diagnosis.getByText(/pm2 · 3 次/).click()
   await expect(diagnosis.getByText('测试异常摘要')).toBeVisible()
   await diagnosis.getByRole('button',{name:'启用监控'}).click()
   await expect(diagnosis.getByText(/正在采集 PM2 异常/)).toBeVisible()
   await diagnosis.getByRole('button',{name:'关闭监控'}).click()
   await expect(diagnosis.getByRole('button',{name:'启用监控'})).toBeVisible()
+  await diagnosis.getByRole('tab',{name:'PM2 日志'}).click()
+  await expect(diagnosis.getByText('[all] 示例日志')).toBeVisible()
+  await diagnosis.getByRole('button',{name:'仅 stderr'}).click()
+  await expect(diagnosis.getByText('[err] 示例日志')).toBeVisible()
+  await diagnosis.getByRole('tab',{name:'操作记录'}).click()
+  await diagnosis.getByRole('button',{name:/启动机器人/}).click()
+  await expect(diagnosis.getByText('示例操作详情')).toBeVisible()
   await diagnosis.getByRole('button',{name:'关闭',exact:true}).click()
 
   const list = page.getByRole('navigation', { name: '机器人列表' })
@@ -910,4 +924,23 @@ test('robot runtime switches only after a fresh compatible preview is confirmed'
   await expect(page.getByRole('status').filter({ hasText: /^Bun$/ })).toBeVisible()
   await expect(page.getByText(/1\.0\.0 · Bun · bun/)).toBeVisible()
   expect(mutations).toEqual([{ root, target: 'bun', revision: 'fixture-preview' }])
+})
+
+test('global environment shows DSH runtime and checks its release separately',async ({page})=>{
+  await page.route('**/api/v1/**',route=>{
+    const path = new URL(route.request().url()).pathname
+    if(path==='/api/v1/auth/status') return route.fulfill({json:{enabled:false,authenticated:false}})
+    if(path==='/api/v1/dsh/status') return route.fulfill({json:{version:'0.4.0-rc.1',node:'v24.23.0',ready:true,credential:'docker-secret'}})
+    if(path==='/api/v1/dsh/update') return route.fulfill({json:{latest:'0.4.1',available:true}})
+    return route.fulfill({status:503,json:{}})
+  })
+  await page.goto('/dashboard/robot')
+  await page.getByRole('button',{name:'全局环境',exact:true}).click()
+  await page.getByRole('button',{name:'DSH',exact:true}).last().click()
+  await expect(page.getByText('0.4.0-rc.1',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'检查 DSH 更新'}).click()
+  await expect(page.getByRole('status').filter({hasText:'0.4.1'})).toBeVisible()
+  await page.setViewportSize({width:375,height:670})
+  await page.getByRole('button',{name:'检查 DSH 更新'}).scrollIntoViewIfNeeded()
+  await expect(page.getByRole('button',{name:'检查 DSH 更新'})).toBeInViewport()
 })

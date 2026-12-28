@@ -3,12 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "description": "Pinned DeepSeek Harness runtime owned by ALemonX.",
-  "engines": { "node": ">=22.22.3" },
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1"
+  },
   "scripts": {
     "check": "node ./node_modules/@deepseek-ai/dsh/lib/bin.js --version && node ./scripts/verify-bridge.mjs && node ./scripts/verify-sdk-init.mjs && node ./scripts/verify-sdk-prompt.mjs && node ./scripts/verify-network.mjs && node ./scripts/verify-workspace-entry.mjs && node ./scripts/verify-web.mjs"
   },
   "dependencies": {
     "@alemonx/dsh-approval-bridge": "file:./plugins/approval-bridge",
-    "@deepseek-ai/dsh": "0.1.5-rc.1"
+    "@deepseek-ai/dsh": "0.4.0-rc.1"
   }
 }

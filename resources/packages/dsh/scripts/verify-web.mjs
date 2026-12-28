@@ -70,7 +70,12 @@ const timer = setTimeout(
 try {
   const address = await ready.promise;
   clearTimeout(timer);
-  const preferences = await readFile(join(home, "settings.yaml"), "utf8");
+  let preferences = "";
+  for (let attempt = 0; attempt < 50; attempt++) {
+    preferences = await readFile(join(home, "profiles/web/cordis.patch.yml"), "utf8").catch(() => "");
+    if (/preference:\s*zh/.test(preferences)) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   if (!/preference:\s*zh/.test(preferences)) throw new Error("Chinese default was not persisted");
   const authenticated = await fetch(address, {
     redirect: "manual",

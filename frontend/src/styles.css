@@ -1754,6 +1754,19 @@ button {
   gap: 4px;
 }
 
+@container desktop-window (max-width: 759px) {
+  [data-sidebar-window-section-nav]:has([data-environment-nav]) {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  [data-sidebar-window-section-nav]:has([data-environment-nav]) button {
+    flex: none;
+    padding-inline: 8px;
+  }
+}
+
 [data-sidebar-window-section-nav] button {
   align-items: center;
   background: transparent;

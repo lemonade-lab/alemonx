@@ -167,14 +167,24 @@ func TestDSHOfficialWebThroughBrowserProxy(t *testing.T) {
 		}
 		browser := exec.Command("node", "--input-type=module", "-e", `
 import { chromium } from '@playwright/test';
-const browser = await chromium.launch({ channel: 'chrome' });
+// Exercise hosted access without exposing a listener beyond loopback.
+for (const key of ['ALX_WEB_PROXY_URL','ALX_WEB_SECOND_PROXY_URL'])
+  process.env[key] = process.env[key].replace('127.0.0.1', 'workbench.test');
+const browser = await chromium.launch({ channel: 'chrome', args: [
+  '--host-resolver-rules=MAP workbench.test 127.0.0.1', '--no-proxy-server',
+  '--unsafely-treat-insecure-origin-as-secure=' + new URL(process.env.ALX_WEB_PROXY_URL).origin
+] });
 try {
   const context = await browser.newContext();
   const page = await context.newPage();
   const failures = [];
   const requests = [];
-  let created = 0;
-  page.on('request', request => { if (new URL(request.url()).pathname.endsWith('/api/session/create')) created++; });
+  // DSH restores a blank session by issuing session/create with the same ID.
+  const created = new Set();
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/api/session/create'))
+      created.add(request.postDataJSON().payload.args.request.sessionId || Symbol());
+  });
   page.on('response', response => { if (response.status() >= 400) requests.push(response.status() + ' ' + new URL(response.url()).pathname); });
   page.on('pageerror', error => failures.push(error.message));
   page.on('console', message => { if (message.type() === 'error') failures.push(message.text().replace(/token=[^&\s]+/g, 'token=redacted')); });
@@ -184,28 +194,31 @@ try {
   await parallel.locator('[contenteditable="true"], textarea:not([disabled])').first().waitFor({ timeout:15000 });
   await parallel.close();
   try {
-    await page.getByRole('button', { name: '设置', exact: true }).waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: '继续', exact: true }).click({timeout:10000});
+    await page.getByRole('dialog',{name:'预览版说明'}).waitFor({state:'hidden',timeout:5000});
+    await page.getByRole('button',{name:'添加 API Key'}).click({timeout:5000}); await page.getByRole('button',{name:'稍后配置'}).click({timeout:5000});
     await page.locator('[contenteditable="true"], textarea:not([disabled])').first().waitFor({ timeout: 15000 });
     if (await page.locator('html').getAttribute('lang') !== 'zh-CN') throw new Error('default locale is not Chinese');
     const target = await page.evaluate(() => window.__ALX_DSH_WORKSPACE__);
     if (!target || target.path !== process.env.ALX_WEB_PROJECT_ROOT) throw new Error('wrong default workspace');
     await page.waitForFunction(() => !document.body.innerText.includes('Reconnecting'), null, { timeout: 10000 });
-  } catch {
-    throw new Error(JSON.stringify({ body: await page.locator('body').innerText(), failures, requests }));
+  } catch (err) {
+    throw new Error(JSON.stringify({reason:err.message, body: await page.locator('body').innerText(), failures, requests }));
   }
-  if (await page.getByRole('button', { name: '继续', exact: true }).isVisible()) await page.getByRole('button', { name: '继续', exact: true }).click();
   const selection = () => {
     const key = Array.from({length: localStorage.length}, (_, i) => localStorage.key(i)).find(key => key.includes('dsh.sessions.current'));
     return key ? localStorage.getItem(key) : null;
   };
+  await page.waitForFunction(() => Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).some(k=>k.includes('dsh.sessions.current')),null,{timeout:5000});
   const current = await page.evaluate(selection);
   if (!current) throw new Error('official session selection was not persisted');
-  const firstCreated = created;
+  const firstCreated = created.size;
   await page.reload();
   await page.locator('[contenteditable="true"], textarea:not([disabled])').first().waitFor({ timeout: 15000 });
   await page.waitForFunction(() => !document.body.innerText.includes('Reconnecting'), null, { timeout: 10000 });
+  await page.waitForFunction(() => !!document.querySelector('[role=treeitem][aria-selected=true]'),null,{timeout:5000});
   const restored = await page.evaluate(selection);
-  if (created !== firstCreated || restored !== current) throw new Error('reopening created or switched session');
+  if (created.size !== firstCreated || restored !== current) throw new Error('reopening created or switched session');
   const target = await page.evaluate(() => window.__ALX_DSH_WORKSPACE__);
   const rpc = async (endpoint, args) => {
     const envelope = await page.evaluate(async ({endpoint, args}) => {
@@ -220,26 +233,26 @@ try {
   await rpc('session/create', {request:{sessionId:'alx-foreign-newer', workspaceId:foreign.workspace.workspaceId}});
   await rpc('session/create', {request:{sessionId:'alx-project-archived', workspaceId:target.workspaceId}});
   await rpc('workspace/archiveSession', {request:{sessionId:'alx-project-archived'}});
-  const seededCount = created;
+  const seededCount = created.size;
   await page.reload();
   await page.waitForFunction(() => {
     const key = Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).find(key=>key.includes('dsh.sessions.current'));
     return key && localStorage.getItem(key).includes('alx-project-latest');
   }, null, { timeout:15000 });
-  if (created !== seededCount) throw new Error('opening project history created an extra session');
+  if (created.size !== seededCount) throw new Error('opening project history created an extra session');
   await page.goto(process.env.ALX_WEB_SECOND_PROXY_URL);
   await page.locator('[contenteditable="true"], textarea:not([disabled])').first().waitFor({ timeout:15000 });
   const secondTarget = await page.evaluate(() => window.__ALX_DSH_WORKSPACE__);
   if (secondTarget.path !== process.env.ALX_WEB_SECOND_ROOT) throw new Error('project switch used previous directory');
   const secondSelection = await page.evaluate(selection);
   if (secondSelection?.includes('alx-project-latest')) throw new Error('projects shared a selected session');
-  const switchedCount = created;
+  const switchedCount = created.size;
   await page.goto(process.env.ALX_WEB_PROXY_URL);
   await page.waitForFunction(() => {
     const key = Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).find(key=>key.includes('dsh.sessions.current'));
     return key && localStorage.getItem(key).includes('alx-project-latest');
   }, null, { timeout:15000 });
-  if (created !== switchedCount) throw new Error('returning to project created an extra session');
+  if (created.size !== switchedCount) throw new Error('returning to project created an extra session');
   const host = await context.newPage();
   await host.goto(new URL('/embedded-dsh-test', process.env.ALX_WEB_PROXY_URL).href);
   const createdInFrame = host.waitForResponse(response => {
@@ -253,6 +266,8 @@ try {
       if (source === frame.contentWindow && origin === location.origin && data?.type === 'alx:dsh-workspaces-ready')
         source.postMessage({ type: 'alx:dsh-robot-workspaces', roots }, location.origin);
     });
+    frame.width='1150';
+    frame.height='675';
     frame.src = address;
     document.body.append(frame);
   }, { address: process.env.ALX_WEB_PROXY_URL, roots: [process.env.ALX_WEB_OTHER_ROOT, process.env.ALX_WEB_SECOND_ROOT] });
@@ -262,6 +277,26 @@ try {
   const existing = await rpc('workspace/create', {request:{path:process.env.ALX_WEB_OTHER_ROOT}});
   if (existing.created || existing.workspace.workspaceId !== foreign.workspace.workspaceId)
     throw new Error('Embedding replaced a manually created workspace');
+  const frame = host.frames().find(f=>f.parentFrame());
+  await frame.getByRole('button',{name:'账号菜单'}).waitFor({timeout:10000});
+  const skip = frame.getByRole('button',{name:'添加 API Key'});
+  if(await skip.isVisible()) {
+    await skip.click();
+    await frame.getByRole('button',{name:'稍后配置'}).click();
+  }
+  await frame.getByRole('button',{name:'账号菜单'}).click({timeout:5000});
+  await frame.getByRole('menuitem',{name:'设置'}).click({timeout:5000});
+  await frame.getByRole('heading',{name:'通用设置'}).waitFor({timeout:5000});
+  await frame.getByText('模型',{exact:true}).first().click({timeout:5000});
+  await frame.getByRole('button',{name:'添加模型提供商'}).waitFor({timeout:10000});
+  await frame.getByRole('textbox',{name:'API 密钥'}).first().waitFor({timeout:5000});
+  const settings = await rpc('settings/describe',{});
+  const locale = settings.namespaces.find(v=>v.ns==='locale');
+  if(!settings.writable || locale?.value.preference!=='zh') throw new Error('remote settings are unavailable');
+  await rpc('settings/mutate',{ns:'locale',ops:[{op:'set',path:['preference'],value:'en'}],expectedRevision:locale.revision});
+  await frame.locator('html[lang^=en]').waitFor({timeout:10000});
+  const saved = await rpc('settings/describe',{});
+  if(saved.namespaces.find(v=>v.ns==='locale')?.value.preference!=='en') throw new Error('remote setting did not persist');
   await host.close();
   if (failures.length) throw new Error('Official Web UI reported browser errors');
   console.log('Official Web UI loaded and connected through the production HTTP proxy');

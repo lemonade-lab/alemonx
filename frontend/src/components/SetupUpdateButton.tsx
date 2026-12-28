@@ -36,7 +36,7 @@ type UpdateTransaction = {
 }
 
 const acceptedUpdateArchiveExtensions = ['.zip']
-const maxUpdateArchiveSize = 200 * 1024 * 1024
+const maxUpdateArchiveSize = 384 * 1024 * 1024
 
 function updateArchiveValidationError(candidate: File): string | null {
   const name = candidate.name.trim().toLowerCase()
@@ -47,7 +47,7 @@ function updateArchiveValidationError(candidate: File): string | null {
     return '该更新包为空，请重新选择完整下载的安装包。'
   }
   if (candidate.size > maxUpdateArchiveSize) {
-    return '更新包超过 200MB 限制，请下载正确的 Release 安装包。'
+    return '更新包超过 384MB 限制，请下载正确的 Release 安装包。'
   }
   return null
 }

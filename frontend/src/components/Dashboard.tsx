@@ -1,3 +1,4 @@
+import { DSHRuntimePanel } from './DSHRuntimePanel'
 import { projectPath as formatProjectPath } from '../lib/projectPath'
 import { RefreshButton } from './RefreshButton'
 import { RobotRuntimeSwitch } from './RobotRuntimeSwitch'
@@ -5827,7 +5828,7 @@ function EnvironmentPage({
   onFix: (check: Check) => void
   sidebarLayout?: boolean
 }) {
-  const [environmentView, setEnvironmentView] = useNavigationState<'general' | 'nodejs' | 'bun' | 'python'>('environment.section', [], 'general', ['general', 'nodejs', 'bun', 'python'])
+  const [environmentView, setEnvironmentView] = useNavigationState<'general' | 'nodejs' | 'bun' | 'python' | 'dsh'>('environment.section', [], 'general', ['general', 'nodejs', 'bun', 'python', 'dsh'])
   // NodeJS has its own version-management page. Keeping it out of the
   // general checklist avoids showing two competing “current” versions.
   const checks = (report?.checks ?? []).filter(check => check.id !== 'node')
@@ -5888,6 +5889,14 @@ function EnvironmentPage({
             onClick={() => setEnvironmentView('python')}
           >
             <Code2 className="size-4" /> Python
+          </button>
+          <button
+            type="button"
+            data-environment-nav
+            aria-current={environmentView === 'dsh' ? 'page' : undefined}
+            onClick={() => setEnvironmentView('dsh')}
+          >
+            <DSHWhaleIcon className="size-4" /> DSH
           </button>
         </SidebarWindowSectionNav>
       )}
@@ -6011,8 +6020,9 @@ function EnvironmentPage({
       {showNodeJS && <NodeNVMPanel onChanged={onRefresh} />}
       {showBun && <BunRuntimePanel onChanged={onRefresh} />}
       {showPython && <PythonRuntimePanel onChanged={onRefresh} />}
+      {(!sidebarLayout || environmentView === 'dsh') && <DSHRuntimePanel />}
 
-      {sidebarLayout && environmentView !== 'bun' ? (
+      {sidebarLayout && environmentView !== 'bun' && environmentView !== 'dsh' ? (
         <SidebarWindowActions>
           <RefreshButton label="重新检查" onClick={onRefresh} busy={checking} />
         </SidebarWindowActions>

@@ -4023,9 +4023,9 @@ func (s *server) loadUpdateHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "请使用新版桌面安装包更新 AlemonX。")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 200<<20)
-	if err := r.ParseMultipartForm(200 << 20); err != nil {
-		writeError(w, http.StatusBadRequest, "更新包无效或超过 200 MB。")
+	r.Body = http.MaxBytesReader(w, r.Body, 385<<20)
+	if err := r.ParseMultipartForm(16 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "更新包无效或超过 384 MB。")
 		return
 	}
 	if r.FormValue("confirm") != "true" {

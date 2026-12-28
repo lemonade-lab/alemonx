@@ -20,13 +20,16 @@ const server = createServer((req, res) => {
       restoredHistory ||= request.messages?.some(message => message.role === 'assistant' && JSON.stringify(message.content).includes('ALX prompt verified'))
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' })
-    res.end('data: ' + JSON.stringify({
-      id: 'mock', object: 'chat.completion.chunk',
-      choices: [{ index: 0, delta: { role: 'assistant', content: 'ALX prompt verified' }, finish_reason: null }]
-    }) + '\n\ndata: ' + JSON.stringify({
-      id: 'mock', object: 'chat.completion.chunk',
-      choices: [{ index: 0, delta: {}, finish_reason: 'stop' }]
-    }) + '\n\ndata: [DONE]\n\n')
+    const usage = { input_tokens: 5, output_tokens: 4 }
+    const events = [
+      { type: 'message_start', message: { id: 'mock', type: 'message', role: 'assistant', model: 'deepseek-v4-flash', content: [], stop_reason: null, stop_sequence: null, usage } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'ALX prompt verified' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage },
+      { type: 'message_stop' }
+    ]
+    res.end(events.map(event => 'event: ' + event.type + '\ndata: ' + JSON.stringify(event) + '\n\n').join(''))
   })
 })
 server.listen(0, '127.0.0.1')

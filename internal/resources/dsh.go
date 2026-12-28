@@ -105,7 +105,7 @@ func materializeDSH(data []byte, base string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var remaining int64 = 512 << 20
+	var remaining int64 = 1024 << 20
 	for _, item := range archive.File {
 		name := item.Name
 		if name == "alx-runtime-platform.json" {

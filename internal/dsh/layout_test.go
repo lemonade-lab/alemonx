@@ -182,7 +182,12 @@ func TestBundledWorkspaceDSHInitializesSDK(t *testing.T) {
 		t.Fatalf("migrated SDK failed to rebuild dependencies: %v", err)
 	}
 	defer moved.Stop(context.Background())
-	if _, err := os.Stat(filepath.Join(movedHome, "profiles", "node_modules", "@agentclientprotocol", "sdk")); err != nil {
-		t.Fatalf("SDK fallback was not rebuilt: %v", err)
+	// DSH 0.4 resolves bundled dependencies directly and removes the old
+	// profile link projection. Verify the migrated profile and live SDK.
+	if !moved.Status().Ready {
+		t.Fatal("migrated SDK not ready")
+	}
+	if _, err := os.Stat(filepath.Join(movedHome, "profiles", "alemonx", "package.json")); err != nil {
+		t.Fatalf("migrated SDK profile missing: %v", err)
 	}
 }

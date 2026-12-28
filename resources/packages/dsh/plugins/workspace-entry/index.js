@@ -3,10 +3,12 @@
 export const inject = ["workspaceRegistry", "webServer", "sessionController", "settings"];
 
 export async function apply(ctx) {
-  const locale = ctx.settings.get("locale");
-  if (locale && locale.preference === undefined) {
+  const locale = ctx.settings.describe().find(entry => entry.ns === "locale");
+  if (locale && locale.value.preference === undefined) {
     // Seed the official preference once; later user selections remain authoritative.
-    await ctx.settings.update("locale", { preference: "zh" });
+    // Config edits wait for plugin activation. Awaiting the edit here deadlocks boot.
+    void ctx.settings.update("locale", { preference: "zh" }, locale.revision)
+      .catch(() => console.warn("DSH 默认语言未写入，保留现有设置"));
   }
   const workspace = await ctx.workspaceRegistry.create(process.cwd());
   const archived = new Set(ctx.workspaceRegistry.archivedSessionIds);
@@ -19,7 +21,7 @@ export async function apply(ctx) {
     table.push({
       kind: "global",
       name: "__ALX_DSH_WORKSPACE__",
-      value: { workspaceId: String(workspace.id), path: workspace.path },
+      value: { workspaceId: String(workspace.id), path: process.cwd() },
     });
   });
 }

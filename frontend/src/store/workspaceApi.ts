@@ -707,7 +707,11 @@ export const workspaceApi = createApi({
     'SystemMcp'
   ],
   endpoints: build => ({
-    dshWebStatus: build.query<{ ready: boolean; message?: string }, void>({
+    dshUpdate: build.query<{latest: string; available: boolean}, void>({
+      query: () => 'dsh/update',
+      keepUnusedDataFor: 0
+    }),
+    dshWebStatus: build.query<{ ready: boolean; message?: string; version: string; external: boolean; node?: string; credential: string }, void>({
       query: () => 'dsh/status',
       keepUnusedDataFor: 0
     }),
@@ -1664,6 +1668,7 @@ export const workspaceApi = createApi({
 
 export const {
   useDshWebStatusQuery,
+  useLazyDshUpdateQuery,
   useOpenDSHWebMutation,
   useGoalsQuery,
   useWorkspaceQuery,

@@ -70,7 +70,7 @@ func pack() error {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() {
+		if entry.IsDir() || strings.HasSuffix(rel, ".map") || strings.HasSuffix(rel, ".pdb") {
 			return nil
 		}
 		// Invoke the JS entry through selected Node, never platform-specific .bin shims.

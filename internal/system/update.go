@@ -26,7 +26,7 @@ import (
 	"alemonx/internal/systemnetwork"
 )
 
-const maxUpdateSize int64 = 200 << 20
+const maxUpdateSize int64 = 384 << 20
 const updateDownloadTimeout = 60 * time.Minute
 const updateDownloadIdleTimeout = 2 * time.Minute
 
@@ -488,7 +488,7 @@ func StageUploadedUpdate(source, filename, expectedVersion string) (StagedUpdate
 			return StagedUpdate{}, copyErr
 		}
 		if copied > maxUpdateSize {
-			return StagedUpdate{}, errors.New("更新包超过 200 MB 限制")
+			return StagedUpdate{}, errors.New("更新包超过 384 MB 限制")
 		}
 		return StagedUpdate{}, closeErr
 	}
@@ -1064,12 +1064,12 @@ func unzipBinary(source, directory string) (string, error) {
 		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
 		if err == nil {
 			if entry.UncompressedSize64 > uint64(maxUpdateSize) {
-				err = errors.New("更新包解压后超过 200 MB")
+				err = errors.New("更新包解压后超过 384 MB")
 			} else {
 				var copied int64
 				copied, err = io.Copy(out, io.LimitReader(in, maxUpdateSize+1))
 				if err == nil && copied > maxUpdateSize {
-					err = errors.New("更新包解压后超过 200 MB")
+					err = errors.New("更新包解压后超过 384 MB")
 				}
 			}
 			_ = out.Close()
@@ -1112,11 +1112,11 @@ func untarBinary(source, directory string) (string, error) {
 		}
 		if header.Size > maxUpdateSize {
 			_ = out.Close()
-			return "", errors.New("更新包解压后超过 200 MB")
+			return "", errors.New("更新包解压后超过 384 MB")
 		}
 		copied, copyErr := io.Copy(out, io.LimitReader(reader, maxUpdateSize+1))
 		if copyErr == nil && copied > maxUpdateSize {
-			copyErr = errors.New("更新包解压后超过 200 MB")
+			copyErr = errors.New("更新包解压后超过 384 MB")
 		}
 		closeErr := out.Close()
 		if copyErr != nil {
