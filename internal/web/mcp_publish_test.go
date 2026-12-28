@@ -326,7 +326,11 @@ func startLocalPublishRegistry(t *testing.T, fixture string) *publishRegistryReq
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/"+publishFixtureName:
-			counts.metadata.Add(1)
+			// npm 11 also reads metadata during publish. Count only the
+			// workbench preflight, independently of the CLI's read requests.
+			if r.Header.Get("npm-command") != "publish" {
+				counts.metadata.Add(1)
+			}
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, `{"error":"not_found"}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/npm":
