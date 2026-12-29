@@ -1,10 +1,18 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   COMPACT_COMPONENT_QUERY,
   PHONE_VIEWPORT_QUERY,
   TABLET_WINDOW_QUERY,
   WORKBENCH_NAVIGATION_QUERY
 } from '../src/hooks/viewportBreakpoints'
+
+// Synthetic windows are mounted without routing to a real workbench window.
+// Load the same styles as that window before measuring its container queries.
+async function openWindowFixture(page: Page) {
+  await page.goto('/')
+  await page.addStyleTag({ url: '/src/styles/workbench.css?direct' })
+  await page.addStyleTag({ url: '/src/styles/features/release.css?direct' })
+}
 
 test('responsive breakpoint contract keeps viewport and container responsibilities separate', () => {
   expect(PHONE_VIEWPORT_QUERY).toBe('(max-width: 700px)')
@@ -17,7 +25,7 @@ test('narrow workbench, Git, and operations windows respond to their own width',
   page
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/')
+  await openWindowFixture(page)
   await page.addStyleTag({ url: '/src/features/testone/testone.scss?direct' })
 
   await page.evaluate(() => {
@@ -130,7 +138,7 @@ for (const phone of [
     page
   }) => {
     await page.setViewportSize({ width: phone.width, height: phone.height })
-    await page.goto('/')
+    await openWindowFixture(page)
     await page.evaluate(theme => {
       document.documentElement.dataset.theme = theme
       const fixture = document.createElement('section')
@@ -163,7 +171,7 @@ test('phone shell preserves reachable controls and localizes overflow', async ({
   page
 }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('/')
+  await openWindowFixture(page)
   await page.evaluate(() => {
     const fixture = document.createElement('section')
     fixture.id = 'mobile-contract-fixture'
@@ -240,12 +248,12 @@ test('robot workbench resizes the left rail and keeps the right card fixed', asy
       window.__vite_plugin_react_preamble_installed__ = true;
       const { default: React } = await import('/node_modules/.vite/deps/react.js');
       const { default: ReactDOM } = await import('/node_modules/.vite/deps/react-dom_client.js');
-      const { Provider } = await import('/node_modules/.vite/deps/react-redux.js');
-      const { restoreStore, store } = await import('/src/store/guideStore.ts');
+
+      const { restoreStore } = await import('/src/store/guideStore.ts');
       await restoreStore();
       const { RobotWorkspaceSplitter } = await import('/src/components/RobotWorkspaceSplitter.tsx');
       const { RobotPanel } = await import('/src/components/RobotPanel.tsx');
-      ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Provider, {store},
+      ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,
         React.createElement(RobotWorkspaceSplitter, {list: '机器人列表', controls: React.createElement('aside', {className:'control-dock flex min-h-0 flex-col'},
           React.createElement('section', {className:'control-card control-navigation'},
             React.createElement('header', {style:{display:'block'}}, '机器人面板'),
@@ -612,7 +620,9 @@ for (const platform of ['mac', 'windows', 'linux'] as const) {
     const railBounds = (await rail.boundingBox())!
     const home = (await rail.getByRole('button', { name: '主页', exact: true }).boundingBox())!
     const blankX = railBounds.x + railBounds.width - 2
-    const blankY = home.y + home.height / 2
+    // The rail edge can be part of the button hit area on small screens.
+    const blankY = home.y + home.height + 4
+    expect(await rail.evaluate((node, [x, y]) => document.elementFromPoint(x, y) === node, [blankX, blankY])).toBe(true)
     const dragMessages = () => page.evaluate(() =>
       Reflect.get(window, 'captionMessages').filter((message: string) => message === 'wails:drag')
     )
@@ -659,12 +669,14 @@ test('terminal opens at minimum width and remembers later adjustments', async ({
     if (route.request().method() === 'DELETE') deleted++
     return route.fulfill({ json: { cwd: '/fixture', shell: '/bin/sh', output: '' } })
   })
-  await page.route('**/api/v1/terminal/sessions/fixture-*/stream**', route =>
-    route.fulfill({
+  let streamRequests = 0
+  await page.route('**/api/v1/terminal/sessions/fixture-*/stream**', route => {
+    streamRequests++
+    return route.fulfill({
       contentType: 'text/event-stream',
-      body: 'data: {"snapshot":true,"text":"terminal fixture"}\n\n'
+      body: 'retry: 60000\ndata: {"snapshot":true,"text":"terminal "}\n\ndata: {"text":"fixture"}\n\n'
     })
-  )
+  })
 
   await page.goto('/dashboard/robot')
   const header = page.locator('.workbench-content-header')
@@ -707,6 +719,7 @@ test('terminal opens at minimum width and remembers later adjustments', async ({
   await expect(terminalActions.getByRole('button')).toHaveText(['复制输出', '下载输出'])
   await terminalActions.getByRole('button', { name: '复制输出' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-copied-terminal-output', 'terminal fixture')
+  expect(streamRequests).toBe(1)
   await expect(terminalActions).toBeHidden()
   await expect(terminalMore).toBeFocused()
   await terminalMore.click()
@@ -1004,7 +1017,12 @@ test('native terminal restores its session and robot application embeds the exis
   await page.route('**/api/v1/terminal/sessions/existing/**', route =>
     route.fulfill({ contentType: 'text/event-stream', body: ': fixture\n\n' })
   )
+  await page.goto('/desktop-window/terminal')
+  await expect(page.getByRole('alert')).toContainText('重新选择机器人')
+  await expect(page.getByRole('button',{name:'关闭窗口',exact:true})).toBeVisible()
+  expect(created).toBe(0)
   await page.goto('/desktop-window/terminal?root=%2Ffixture')
+  await expect(page).toHaveTitle(/终端.*fixture/)
   await expect(page.getByRole('button', { name: '测试机器人', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: '测试机器人', exact: true })).toBeVisible()

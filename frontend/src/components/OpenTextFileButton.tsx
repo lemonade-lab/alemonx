@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react'
+import { FileText } from './icons'
 import { Button } from './Button'
 
 export function OpenTextFileButton({ file, onOpen }: { file: string; onOpen: () => void }) {

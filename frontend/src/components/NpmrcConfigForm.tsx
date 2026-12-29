@@ -1,6 +1,6 @@
-import { useStoreState } from '../store/guideStore'
-import { useEffect } from 'react'
-import { Package } from 'lucide-react'
+import { NativeSelect, TextInput } from './ui/fields'
+import { useState, useEffect } from 'react'
+import { Package } from './icons'
 import { RobotPanel } from './RobotPanel'
 import { OpenTextFileButton } from './OpenTextFileButton'
 
@@ -25,8 +25,8 @@ function withRegistry(content: string, registry: string) {
 }
 
 export function NpmrcConfigForm({ content, onChange, onOpenText }: Props) {
-  const [preset, setPreset] = useStoreState(officialRegistry)
-  const [customRegistry, setCustomRegistry] = useStoreState('')
+  const [preset, setPreset] = useState(officialRegistry)
+  const [customRegistry, setCustomRegistry] = useState('')
 
   useEffect(() => {
     const registry = registryFrom(content)
@@ -58,7 +58,7 @@ export function NpmrcConfigForm({ content, onChange, onOpenText }: Props) {
       <div className="npmrc-config-fields grid grid-cols-1 gap-3">
         <label className="grid gap-1 text-xs font-semibold text-slate-600">
           Registry
-          <select
+          <NativeSelect
             className={fieldClass}
             value={preset}
             onChange={event => {
@@ -70,12 +70,12 @@ export function NpmrcConfigForm({ content, onChange, onOpenText }: Props) {
             <option value={officialRegistry}>npm 官方源</option>
             <option value={mirrorRegistry}>npmmirror 镜像</option>
             <option value="custom">自定义地址</option>
-          </select>
+          </NativeSelect>
         </label>
         {preset === 'custom' && (
           <label className="grid gap-1 text-xs font-semibold text-slate-600">
             自定义地址
-            <input
+            <TextInput
               className={fieldClass}
               value={customRegistry}
               onChange={event => {

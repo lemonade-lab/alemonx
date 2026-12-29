@@ -1,3 +1,4 @@
+import { NativeSelect, TextInput } from '../ui/fields'
 import type { SQLConnection, SQLEngine } from '../../lib/connectModels'
 import { newConnection } from '../../lib/connectModels'
 import { dataInputClass } from './DataResults'
@@ -34,7 +35,7 @@ export function SQLConnectionForm({
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <label className="text-xs">
         数据库类型
-        <select
+        <NativeSelect
           className={dataInputClass}
           disabled={disabled}
           value={value.engine}
@@ -45,7 +46,7 @@ export function SQLConnectionForm({
           <option value="mariadb">MariaDB</option>
           <option value="postgres">PostgreSQL</option>
           <option value="sqlite">SQLite</option>
-        </select>
+        </NativeSelect>
       </label>
       {value.engine === 'sqlite' ? (
         <>
@@ -61,7 +62,7 @@ export function SQLConnectionForm({
           {field('host', '主机')}
           <label className="text-xs">
             端口
-            <input
+            <TextInput
               className={dataInputClass}
               disabled={disabled}
               type="number"
@@ -78,7 +79,7 @@ export function SQLConnectionForm({
           {field('database', '初始数据库（可选）')}
           <label className="text-xs">
             传输安全
-            <select
+            <NativeSelect
               className={dataInputClass}
               disabled={disabled}
               value={value.tls}
@@ -92,7 +93,7 @@ export function SQLConnectionForm({
             >
               <option value="verify-full">TLS · 验证证书和主机名</option>
               <option value="disable">关闭 TLS（仅可信网络）</option>
-            </select>
+            </NativeSelect>
           </label>
         </>
       )}

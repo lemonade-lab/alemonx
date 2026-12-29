@@ -1,5 +1,6 @@
+import { TextInput } from '../ui/fields'
 import { RefreshButton } from '../RefreshButton'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import {
   FilePlus,
@@ -8,9 +9,8 @@ import {
   FolderOpen,
   FolderPlus,
   X
-} from 'lucide-react'
+} from '../icons'
 import cn from 'classnames'
-import { useStoreState } from '../../store/guideStore'
 import {
   useCreateWorkspaceProjectEntryMutation,
   useWorkspaceProjectDirectoryQuery
@@ -47,7 +47,7 @@ function ProjectFolder({
   defaultOpen?: boolean
   onOpen: (file: OpenFile) => void
 }) {
-  const [expanded, setExpanded] = useStoreState(defaultOpen)
+  const [expanded, setExpanded] = useState(defaultOpen)
   const { currentData, isFetching, isError, refetch } =
     useWorkspaceProjectDirectoryQuery(
       { root, directory: path },
@@ -150,18 +150,18 @@ export function ResourceExplorer({
   onFileSaved: (root: string, path: string, content: string, revision: string) => void
   onOpenFile: () => void
 }) {
-  const [openFiles, setOpenFiles] = useStoreState<OpenFile[]>([])
-  const [selected, setSelected] = useStoreState<OpenFile | null>(null)
-  const [drafts, setDrafts] = useStoreState<Record<string, ExplorerFileDraft>>(
+  const [openFiles, setOpenFiles] = useState<OpenFile[]>([])
+  const [selected, setSelected] = useState<OpenFile | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, ExplorerFileDraft>>(
     {}
   )
-  const [pendingClose, setPendingClose] = useStoreState<OpenFile | null>(null)
-  const [createTarget, setCreateTarget] = useStoreState<{
+  const [pendingClose, setPendingClose] = useState<OpenFile | null>(null)
+  const [createTarget, setCreateTarget] = useState<{
     project: Project
     directory: boolean
   } | null>(null)
-  const [entryName, setEntryName] = useStoreState('')
-  const [createError, setCreateError] = useStoreState('')
+  const [entryName, setEntryName] = useState('')
+  const [createError, setCreateError] = useState('')
   const [createEntry, { isLoading: creating }] =
     useCreateWorkspaceProjectEntryMutation()
   const currentProject = projects.find(project => project.path === currentRoot)
@@ -302,6 +302,33 @@ export function ResourceExplorer({
               </div>
             </header>
             <div
+              onKeyDown={event => {
+                if(event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.defaultPrevented) return
+                const target = event.target
+                if(!(target instanceof HTMLElement) || !target.matches('summary,button')) return
+                const nodes = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('summary,button:enabled')).filter(node=>node.getClientRects().length)
+                const index = nodes.indexOf(target)
+                if(index < 0) return
+                const folder = target.closest('details')
+                switch(event.key) {
+                  case 'Home': nodes[0]?.focus();break
+                  case 'End': nodes.at(-1)?.focus();break
+                  case 'ArrowDown': nodes[index+1]?.focus();break
+                  case 'ArrowUp': nodes[index-1]?.focus();break
+                  case 'ArrowRight':
+                    if(!target.matches('summary') || !folder) return
+                    if(!folder.open) folder.open=true
+                    else if(folder.contains(nodes[index+1])) nodes[index+1]?.focus()
+                    break
+                  case 'ArrowLeft':
+                    if(target.matches('summary') && folder?.open) folder.open=false
+                    else (target.matches('summary') ? folder?.parentElement?.closest('details') : folder)?.querySelector('summary')?.focus()
+                    break
+                  default: return
+                }
+                event.preventDefault()
+                event.stopPropagation()
+              }}
               className={cn(
                 'px-2 pb-2',
                 !directoryInDrawer && 'min-h-0 flex-1 overflow-auto overscroll-contain'
@@ -347,7 +374,7 @@ export function ResourceExplorer({
             </header>
             <label className="grid gap-1 text-sm">
               {createTarget.directory ? '目录名称' : '文件名称'}
-              <input
+              <TextInput
                 className="settings-input min-w-0"
                 value={entryName}
                 disabled={creating}

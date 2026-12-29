@@ -1,12 +1,14 @@
+import { NativeSelect } from '../../../components/ui/fields'
 import classNames from 'classnames';
-import { memo } from 'react';
 
 const Select = <T extends { value: string; label: string }>({
+  label,
   value,
   options,
   onSelect,
   className = ''
 }: {
+  label: string;
   value: string;
   options: T[];
   onSelect: (data: string) => void;
@@ -14,11 +16,11 @@ const Select = <T extends { value: string; label: string }>({
 }) => {
   return (
     <div className="flex min-w-0 flex-row items-center">
-      <select
+      <NativeSelect
+        aria-label={label}
         value={value}
         onChange={e => {
           const value = e.target.value;
-          console.log('Selected value:', value);
           onSelect(value);
         }}
         className={classNames(
@@ -26,16 +28,16 @@ const Select = <T extends { value: string; label: string }>({
           `px-2 py-1 rounded-md bg-[var(--input-background)] hover:bg-[var(--activityBar-background)] text-[var(--input-foreground)]`
         )}
       >
-        {options.map((item, index) => {
+        {options.map(item => {
           return (
-            <option key={index} value={item.value}>
+            <option key={item.value} value={item.value}>
               {item.label}
             </option>
           );
         })}
-      </select>
+      </NativeSelect>
     </div>
   );
 };
 
-export default memo(Select);
+export default Select;

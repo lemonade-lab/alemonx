@@ -15,12 +15,12 @@ export function QQFaceSegment({ value }: { value: unknown }) {
       <span
         className="mx-0.5 inline-flex align-middle"
         title={label}
-        aria-label={label}
+        role="img" aria-label={label}
       >
         <img
           className="size-6 object-contain"
           src={source}
-          alt={label}
+          alt="" width={24} height={24}
           loading="lazy"
           decoding="async"
           onError={() => setFailedSource(source)}

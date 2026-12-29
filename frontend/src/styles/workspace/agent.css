@@ -1,0 +1,362 @@
+/* Thread: centered conversation column. Grows naturally so the page (the
+   console-page overflow container) handles scrolling, not an inner window. */
+/* Assistant message: avatar + label + markdown body */
+.agent-markdown {
+  color: var(--theme-text-primary);
+  font-size: 0.875rem;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+  min-width: 0;
+  width: 100%;
+  word-break: normal;
+}
+.agent-markdown > :first-child {
+  margin-top: 0;
+}
+.agent-markdown > :last-child {
+  margin-bottom: 0;
+}
+.agent-markdown p {
+  margin: 10px 0;
+}
+.agent-markdown h1,
+.agent-markdown h2,
+.agent-markdown h3,
+.agent-markdown h4 {
+  color: var(--theme-text-strong);
+  line-height: 1.4;
+  margin: 22px 0 8px;
+}
+.agent-markdown h1 {
+  font-size: 1.2rem;
+}
+.agent-markdown h2 {
+  font-size: 1.05rem;
+}
+.agent-markdown h3 {
+  font-size: 0.95rem;
+}
+.agent-markdown ul,
+.agent-markdown ol {
+  margin: 10px 0;
+  padding-left: 22px;
+}
+.agent-markdown li {
+  margin: 4px 0;
+}
+.agent-markdown code {
+  background: var(--theme-surface-raised);
+  border-radius: 5px;
+  color: var(--theme-text-code);
+  font-family: var(
+    --theme-font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace
+  );
+  font-size: 0.8em;
+  padding: 2px 5px;
+}
+.agent-markdown pre {
+  background: var(--theme-surface-code);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: 10px;
+  color: var(--theme-text-code);
+  font-family: var(
+    --theme-font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace
+  );
+  font-size: 0.78rem;
+  line-height: 1.65;
+  margin: 12px 0;
+  overflow: overlay;
+  padding: 13px 15px;
+}
+.agent-markdown pre code {
+  background: transparent;
+  border-radius: 0;
+  font-size: inherit;
+  padding: 0;
+}
+.agent-markdown blockquote {
+  border-left: 3px solid var(--theme-border-strong);
+  color: var(--theme-text-secondary);
+  margin: 12px 0;
+  padding: 2px 14px;
+}
+.agent-markdown a {
+  color: var(--theme-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.agent-markdown table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  margin: 12px 0;
+  width: 100%;
+}
+.agent-markdown th,
+.agent-markdown td {
+  border: 1px solid var(--theme-border-default);
+  padding: 7px 10px;
+  text-align: left;
+}
+.agent-markdown th {
+  background: var(--theme-surface-raised);
+  color: var(--theme-text-strong);
+}
+/* Composer */
+.agent-composer-popup {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 12px;
+  box-shadow: var(--theme-shadow-pop);
+  display: grid;
+  gap: 2px;
+  min-width: 180px;
+  padding: 6px;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+}
+.agent-composer-popup:not(.agent-model-card) {
+  left: 0;
+}
+.agent-composer-popup > button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: var(--theme-text-primary);
+  cursor: pointer;
+  display: flex;
+  font-size: 0.76rem;
+  gap: 8px;
+  padding: 8px 10px;
+  text-align: left;
+}
+.agent-composer-popup > button:hover:not(:disabled) {
+  background: var(--theme-surface-hover);
+}
+.agent-composer-popup > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.agent-model-card {
+  display: grid;
+  gap: 6px;
+  right: 0;
+  width: 250px;
+}
+.agent-model-card > strong {
+  color: var(--theme-text-muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  margin: 4px 4px 0;
+}
+.agent-model-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.agent-model-providers button {
+  background: var(--theme-surface-raised);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 7px;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+  font-size: 0.72rem;
+  padding: 4px 9px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.agent-model-providers button:hover:not(.active) {
+  background: var(--theme-surface-hover);
+  border-color: var(--theme-border-strong);
+  color: var(--theme-text-strong);
+}
+.agent-model-providers button.active {
+  background: var(--theme-accent-soft);
+  border-color: var(--theme-accent-soft-border);
+  color: var(--theme-accent-soft-text);
+}
+.agent-model-list {
+  display: grid;
+  gap: 2px;
+  max-height: 180px;
+  overflow: overlay;
+}
+.agent-model-list button {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+  font-size: 0.72rem;
+  overflow: hidden;
+  padding: 6px 8px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-model-list button:hover {
+  background: var(--theme-surface-hover);
+}
+.agent-model-list button.active {
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent-soft-text);
+}
+.agent-model-list small {
+  color: var(--theme-text-faint);
+  font-size: 0.7rem;
+  padding: 6px 8px;
+}
+.agent-access-card {
+  display: grid;
+  gap: 2px;
+  width: 230px;
+}
+.agent-access-card > button {
+  align-items: flex-start;
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+}
+.agent-access-card > button.active {
+  background: var(--theme-accent-soft);
+}
+.agent-access-card .agent-access-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.agent-access-card > button.active .agent-access-label {
+  color: var(--theme-accent-soft-text);
+}
+.agent-access-card > button small {
+  color: var(--theme-text-muted);
+  font-size: 0.68rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+/* Agent 会话区：消息区独立滚动，输入框始终位于面板底部。 */
+.console-page > .agent-workspace {
+  min-height: 0;
+}
+.agent-workspace > .agent-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.agent-workspace .agent-main {
+  min-height: 0;
+}
+.agent-workspace .agent-thread {
+  min-height: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.agent-main > .agent-composer {
+  align-self: stretch;
+  box-sizing: border-box;
+  max-width: none;
+  position: relative;
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .agent-header {
+    margin: 10px 10px 0;
+    min-height: 48px;
+    padding: 0 11px;
+    position: sticky;
+    top: 10px;
+  }
+  .agent-header-root {
+    max-width: 170px;
+  }
+  .agent-thread {
+    gap: 16px;
+    padding: 0 14px 12px;
+  }
+  .agent-message-user,
+  .agent-message-assistant,
+  .agent-timeline,
+  .agent-timeline-wrap {
+    max-width: 100%;
+  }
+  .agent-message-assistant {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 9px;
+  }
+  .agent-composer {
+    padding: 8px 10px 12px;
+  }
+  .agent-composer-hint {
+    display: none;
+  }
+  .agent-sessions {
+    border-bottom: 1px solid var(--theme-border-default);
+    border-right: 0;
+    max-height: 230px;
+  }
+  .agent-confirm-overlay {
+    align-items: end;
+    padding: 12px;
+  }
+  .agent-confirm-dialog {
+    max-height: calc(100dvh - 24px);
+    overflow: overlay;
+    padding: 16px;
+  }
+}
+/* The Agent can also live in a narrow dashboard column while the browser
+   viewport itself is wide. Use the component's actual width so the session
+   rail never squeezes the conversation down to a character-wide column. */
+@container (max-width: 720px) {
+  .agent-sessions {
+    border-bottom: 1px solid var(--theme-border-default);
+    border-right: 0;
+    max-height: 190px;
+  }
+  .agent-message-assistant,
+  .agent-message-user,
+  .agent-plan-card,
+  .agent-timeline-wrap {
+    max-width: 100%;
+  }
+  .agent-thread {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .agent-question-preview {
+    max-width: calc(100vw - 82px);
+  }
+}
+/* Keep the action dock distinct from the main work surface. */
+.control-dock {
+  padding: 10px 8px 10px 4px;
+}
+.control-card {
+  background: var(--theme-surface-section);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 12px;
+}
+/* Neutralise legacy control-card child rules so the component's own Tailwind
+ * controls the internal spacing. */
+.control-card > header,
+.control-card footer {
+  padding: 0;
+  border-bottom: 0;
+  border-top: 0;
+}
+.control-card > header strong {
+  color: inherit;
+  font-size: inherit;
+  max-width: none;
+}

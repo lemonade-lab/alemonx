@@ -1,4 +1,5 @@
-import { X } from 'lucide-react'
+import { TextInput } from './ui/fields'
+import { X } from './icons'
 import { Button } from './Button'
 import { Modal } from './Modal'
 import type { GitSettingsDialogProps } from './GitSettingsDialog.d'
@@ -60,7 +61,7 @@ export function GitSettingsDialog({
           )}
           <label className="grid gap-1 text-xs text-slate-600">
             {identity ? '提交姓名' : '远程仓库名称'}
-            <input
+            <TextInput
               className={inputClass}
               value={name}
               required
@@ -72,7 +73,7 @@ export function GitSettingsDialog({
           {identity ? (
             <label className="grid gap-1 text-xs text-slate-600">
               提交邮箱
-              <input
+              <TextInput
                 className={inputClass}
                 type="email"
                 value={email}
@@ -85,7 +86,7 @@ export function GitSettingsDialog({
           ) : (
             <label className="grid gap-1 text-xs text-slate-600">
               远程仓库地址
-              <input
+              <TextInput
                 className={inputClass}
                 value={url}
                 required

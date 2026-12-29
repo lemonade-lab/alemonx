@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { TextInput } from '../ui/fields'
+import { useState } from 'react'
 import { Button } from '../Button'
 import { dataInputClass } from './DataResults'
 
@@ -25,7 +26,7 @@ function PairEditor({
 }: Props & { type: 'hash' | 'zset' }) {
   const [field, setField] = useState('')
   const [content, setContent] = useState('')
-  const pairs = useMemo(() => {
+  function getPairs() {
     const reply = parsed(value)
     const items =
       Array.isArray(reply) && Array.isArray(reply[1]) ? reply[1] : []
@@ -33,7 +34,8 @@ function PairEditor({
     for (let i = 0; i + 1 < items.length; i += 2)
       result.push([String(items[i]), String(items[i + 1])])
     return result
-  }, [value])
+  }
+  const pairs = getPairs()
   const add = async () => {
     if (!field.trim() || !content.trim()) return
     const args =
@@ -51,7 +53,12 @@ function PairEditor({
         {type === 'hash' ? '字段和值' : '成员和分数'} · 当前批次 {pairs.length}{' '}
         项
       </p>
-      <div className="max-h-64 overflow-auto rounded-md border border-(--theme-border-default)">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={type === 'hash' ? '字段和值' : '成员和分值'}
+        className="max-h-64 overflow-auto rounded-md border border-(--theme-border-default)"
+      >
         {pairs.map(([left, right]) => (
           <div
             key={`${left}:${right}`}
@@ -80,7 +87,7 @@ function PairEditor({
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="text-xs">
           {type === 'hash' ? '字段' : '成员'}
-          <input
+          <TextInput
             className={dataInputClass}
             value={field}
             disabled={busy}
@@ -89,7 +96,7 @@ function PairEditor({
         </label>
         <label className="text-xs">
           {type === 'hash' ? '值' : '分数'}
-          <input
+          <TextInput
             className={dataInputClass}
             value={content}
             disabled={busy}
@@ -115,14 +122,15 @@ function MembersEditor({
   onWrite
 }: Props & { type: 'list' | 'set' }) {
   const [member, setMember] = useState('')
-  const members = useMemo(() => {
+  function getMembers() {
     const reply = parsed(value)
     return Array.isArray(reply) && type === 'set' && Array.isArray(reply[1])
       ? reply[1].map(String)
       : Array.isArray(reply)
         ? reply.map(String)
         : []
-  }, [type, value])
+  }
+  const members = getMembers()
   const add = async () => {
     if (!member.trim()) return
     await onWrite([type === 'list' ? 'RPUSH' : 'SADD', member])
@@ -137,7 +145,12 @@ function MembersEditor({
         {type === 'list' ? '列表按读取顺序显示' : '集合成员'} · 当前批次{' '}
         {members.length} 项
       </p>
-      <div className="max-h-64 overflow-auto rounded-md border border-(--theme-border-default)">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label="当前批次成员"
+        className="max-h-64 overflow-auto rounded-md border border-(--theme-border-default)"
+      >
         {members.map((item, index) => (
           <div
             key={`${index}:${item}`}
@@ -163,7 +176,7 @@ function MembersEditor({
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-48 flex-1 text-xs">
           {type === 'list' ? '追加元素' : '新增成员'}
-          <input
+          <TextInput
             className={dataInputClass}
             value={member}
             disabled={busy}

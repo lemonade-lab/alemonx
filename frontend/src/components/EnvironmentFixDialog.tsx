@@ -1,5 +1,5 @@
-import { ArrowUpRight, Download, Loader2, X } from 'lucide-react'
-import { useStoreState } from '../store/guideStore'
+import { useState } from 'react'
+import { ArrowUpRight, Download, Loader2, X } from './icons'
 import { Button } from './Button'
 import { Modal } from './Modal'
 import { DownloadProgress } from './DownloadProgress'
@@ -73,10 +73,10 @@ export function EnvironmentFixDialog({
         }
       ]
     : (links[check.id] ?? [])
-  const [installing, setInstalling] = useStoreState(false)
-  const [installed, setInstalled] = useStoreState(false)
-  const [message, setMessage] = useStoreState('')
-  const [browserDownloadNotice, setBrowserDownloadNotice] = useStoreState('')
+  const [installing, setInstalling] = useState(false)
+  const [installed, setInstalled] = useState(false)
+  const [message, setMessage] = useState('')
+  const [browserDownloadNotice, setBrowserDownloadNotice] = useState('')
   const isLinux = platform.startsWith('linux/')
   const canInstallOnServer =
     (isLinux ||
@@ -226,15 +226,15 @@ export function EnvironmentFixDialog({
         <footer className="mt-5 flex shrink-0 flex-wrap justify-end gap-2">
           {canInstallOnServer && !installed ? (
             <>
-              <button
-                className="secondary-button"
+              <Button variant="secondary" size="inherit"
+
                 disabled={installing}
                 onClick={onClose}
               >
                 取消
-              </button>
-              <button
-                className="primary-button inline-flex items-center gap-2"
+              </Button>
+              <Button variant="primary" size="inherit"
+                className="inline-flex items-center gap-2"
                 disabled={installing}
                 onClick={() => void installOnServer()}
               >
@@ -250,12 +250,12 @@ export function EnvironmentFixDialog({
                     : upgrading
                       ? '升级'
                       : '安装'}
-              </button>
+              </Button>
             </>
           ) : (
-            <button className="primary-button" onClick={onClose}>
+            <Button variant="primary" size="inherit" onClick={onClose}>
               {installed ? '完成' : '关闭'}
-            </button>
+            </Button>
           )}
         </footer>
       </section>

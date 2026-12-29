@@ -1,10 +1,9 @@
+import { CloseIcon, SearchIcon } from '../../../../components/icons';
 import { useState, useMemo, useCallback, lazy, Suspense, useRef } from 'react';
 import { DataEnums } from '@testone/typing';
 import type { Descendant } from 'slate';
-import * as _ from 'lodash-es';
+import throttle from 'lodash-es/throttle';
 import { Channel, Command, MessageItem } from '@testone/typing';
-import SearchOutlined from '@ant-design/icons/SearchOutlined';
-import CloseOutlined from '@ant-design/icons/CloseOutlined';
 import {
   makeSelectMessagesByType,
   makeSelectUserList,
@@ -35,7 +34,7 @@ const PayloadInspector = lazy(
 );
 const EventLogPanel = lazy(() => import('@testone/pages/EventLog/App'));
 import TimerManager from '@testone/pages/common/TimerManager';
-import { useAppDispatch, useAppSelector } from '@testone/store';
+import { useAppSelector } from '@testone/store';
 import {
   sendGroupFormat,
   sendPrivateFormat,
@@ -75,14 +74,15 @@ export default function ChatWindow({
 }: {
   pageType: 'public' | 'private';
 }) {
-  const dispatch = useAppDispatch();
   const selectMessages = useMemo(
     () => makeSelectMessagesByType(pageType),
     [pageType]
   );
-  const { connected: status, isConnecting, isRestarting } = useAppSelector(
-    s => s.socket
-  );
+  const {
+    connected: status,
+    isConnecting,
+    isRestarting
+  } = useAppSelector(s => s.socket);
   const { channels, current: channel } = useAppSelector(s => s.channels);
   const { users, current: user } = useAppSelector(s => s.users);
   const { commands } = useAppSelector(s => s.commands);
@@ -114,25 +114,20 @@ export default function ChatWindow({
       }
       if (pageType === 'public') {
         if (!curchannel) return;
-        dispatch(
-          // 群里发送
-          sendGroupFormat({
-            currentChannel: curchannel,
-            content: format
-          })
-        );
+        void sendGroupFormat({
+          currentChannel: curchannel,
+          content: format
+        }).catch(() => Message.error('消息处理失败，请重试'));
       } else {
         if (!curuser) return;
         //
-        dispatch(
-          sendPrivateFormat({
-            currentUser: curuser,
-            content: format
-          })
-        );
+        void sendPrivateFormat({
+          currentUser: curuser,
+          content: format
+        }).catch(() => Message.error('消息处理失败，请重试'));
       }
     },
-    [pageType, channel, user, dispatch, status, isConnecting, isRestarting]
+    [pageType, channel, user, status, isConnecting, isRestarting]
   );
 
   const onSend = useCallback(
@@ -146,30 +141,24 @@ export default function ChatWindow({
     [users, channels, onSendFormat, channel, user]
   );
 
-  const onDelete = useCallback(
-    (item: MessageItem) => {
-      if (selectMode) {
-        // 选择模式下改为选择/取消
-        dispatch(toggleSelectMessage(item));
-        return;
-      }
-      if (pageType === 'public') dispatch(deleteGroupMessage(item));
-      else dispatch(deletePrivateMessage(item));
-    },
-    [pageType, dispatch, selectMode]
-  );
+  const onDelete = (item: MessageItem) => {
+    if (selectMode) {
+      // 选择模式下改为选择/取消
+      toggleSelectMessage(item);
+      return;
+    }
+    if (pageType === 'public') deleteGroupMessage(item);
+    else deletePrivateMessage(item);
+  };
 
-  const onClear = useCallback(() => {
-    if (pageType === 'public') dispatch(clearGroupMessages());
-    else dispatch(clearPrivateMessages());
-  }, [pageType, dispatch]);
+  const onClear = () => {
+    if (pageType === 'public') clearGroupMessages();
+    else clearPrivateMessages();
+  };
 
-  const onSelect = useCallback(
-    (channel: Channel) => {
-      dispatch(setCurrentChannel(channel));
-    },
-    [dispatch]
-  );
+  const onSelect = useCallback((channel: Channel) => {
+    setCurrentChannel(channel);
+  }, []);
 
   const [value, onInput] = useState('');
   const inputHistory = useInputHistory();
@@ -186,7 +175,7 @@ export default function ChatWindow({
   const [searchQuery, setSearchQuery] = useState('');
 
   /** 按关键词过滤消息 */
-  const filteredMessage = useMemo(() => {
+  function getFilteredMessage() {
     if (!searchOpen || !searchQuery.trim()) return message;
     const q = searchQuery.toLowerCase();
     return message.filter(m =>
@@ -206,44 +195,38 @@ export default function ChatWindow({
         return false;
       })
     );
-  }, [message, searchOpen, searchQuery]);
+  }
+  const filteredMessage = getFilteredMessage();
 
-  const onEdit = useCallback((item: MessageItem) => {
+  const onEdit = (item: MessageItem) => {
     setEditingItem(item);
-  }, []);
+  };
 
-  const onEditConfirm = useCallback(
-    (newContent: DataEnums[]) => {
-      if (!editingItem) return;
-      const scope = pageType === 'public' ? 'public' : 'private';
-      const msgId = editingItem.MessageId || editingItem.CreateAt.toString();
+  const onEditConfirm = (newContent: DataEnums[]) => {
+    if (!editingItem) return;
+    const scope = pageType === 'public' ? 'public' : 'private';
+    const msgId = editingItem.MessageId || editingItem.CreateAt.toString();
 
-      dispatch(
-        updateMessage({
-          scope: scope === 'public' ? 'group' : 'private',
-          CreateAt: editingItem.CreateAt,
-          UserId: editingItem.UserId,
-          data: newContent
-        })
-      );
+    updateMessage({
+      scope: scope === 'public' ? 'group' : 'private',
+      CreateAt: editingItem.CreateAt,
+      UserId: editingItem.UserId,
+      data: newContent
+    });
 
-      dispatch(
-        sendMessageUpdate({
-          scope,
-          messageId: msgId,
-          messageCreateAt: editingItem.CreateAt,
-          content: newContent
-        })
-      );
+    void sendMessageUpdate({
+      scope,
+      messageId: msgId,
+      messageCreateAt: editingItem.CreateAt,
+      content: newContent
+    }).catch(() => Message.error('消息处理失败，请重试'));
 
-      setEditingItem(null);
-    },
-    [editingItem, pageType, dispatch]
-  );
+    setEditingItem(null);
+  };
 
   const handleCommand = useMemo(
     () =>
-      _.throttle((command: Command) => {
+      throttle((command: Command) => {
         if (!status) {
           Message.warning(
             isConnecting || isRestarting
@@ -269,28 +252,25 @@ export default function ChatWindow({
     [status, onSendFormat, onSend, isConnecting, isRestarting]
   );
 
-  const onCommand = useCallback(
-    (command: Command, { curchannel = channel, curuser = user } = {}) => {
-      if (!status) {
-        Message.warning(
-          isConnecting || isRestarting
-            ? '正在连接本机测试服务，请稍候…'
-            : '未连接本机测试服务，无法执行指令'
-        );
-        return;
-      }
-      if (!command.data) {
-        onSend(command.text, { curchannel, curuser });
-        return;
-      }
-      onSendFormat(command.data, { curchannel, curuser });
-    },
-    [status, onSend, onSendFormat, channel, user, isConnecting, isRestarting]
-  );
+  const onCommand = (command: Command, { curchannel = channel, curuser = user } = {}) => {
+    if (!status) {
+      Message.warning(
+        isConnecting || isRestarting
+          ? '正在连接本机测试服务，请稍候…'
+          : '未连接本机测试服务，无法执行指令'
+      );
+      return;
+    }
+    if (!command.data) {
+      onSend(command.text, { curchannel, curuser });
+      return;
+    }
+    onSendFormat(command.data, { curchannel, curuser });
+  };
 
   const handleChannelSelect = useMemo(
     () =>
-      _.throttle((c: Channel) => {
+      throttle((c: Channel) => {
         onSelect(c);
       }, 400),
     [onSelect]
@@ -337,9 +317,10 @@ export default function ChatWindow({
         <section className="testone-channel-rail w-56 flex flex-col bg-[var(--editorWidget-background)] border-r border-[--panel-border] p-2 gradient-border">
           <div className="flex-1 flex-col overflow-y-auto scrollbar gap-2">
             {Array.isArray(channels) &&
-              channels.map((c, index) => (
+              channels.map(c => (
                 <ChannelItem
-                  key={index}
+                  key={JSON.stringify([c.GuildId, c.ChannelId])}
+                  selected={channel?.ChannelId === c.ChannelId && channel.GuildId === c.GuildId}
                   channel={c}
                   onSelect={handleChannelSelect}
                 />
@@ -352,7 +333,7 @@ export default function ChatWindow({
             <UserInfo
               users={users}
               onSelect={user => {
-                dispatch(setCurrentUser(user));
+                setCurrentUser(user);
               }}
               user={
                 user || {
@@ -402,13 +383,13 @@ export default function ChatWindow({
             }}
             title="搜索消息"
           >
-            <SearchOutlined />
+            <SearchIcon />
           </div>
         </MessageHeader>
         {/* 搜索栏 */}
         {searchOpen && (
           <div className="flex items-center gap-2 px-3 py-1 border-b border-[var(--panel-border)] bg-[var(--editorWidget-background)]">
-            <SearchOutlined className="text-[var(--descriptionForeground)]" />
+            <SearchIcon className="text-[var(--descriptionForeground)]" />
             <input
               autoFocus
               className="flex-1 bg-transparent outline-none text-sm text-[var(--foreground)]"
@@ -427,13 +408,17 @@ export default function ChatWindow({
                 {filteredMessage.length}/{message.length}
               </span>
             )}
-            <CloseOutlined
+            <button
+              type="button"
+              aria-label="关闭搜索"
               className="cursor-pointer text-[var(--descriptionForeground)] hover:text-[var(--foreground)]"
               onClick={() => {
                 setSearchOpen(false);
                 setSearchQuery('');
               }}
-            />
+            >
+              <CloseIcon />
+            </button>
           </div>
         )}
         {
@@ -448,14 +433,12 @@ export default function ChatWindow({
           selectMode={selectMode}
           selectedKeys={selectedKeys}
           onButtonClick={(item, buttonId, buttonData) => {
-            dispatch(
-              sendInteraction({
-                scope: pageType === 'public' ? 'public' : 'private',
-                buttonId,
-                buttonData,
-                messageId: item.MessageId || item.CreateAt.toString()
-              })
-            );
+            void sendInteraction({
+              scope: pageType === 'public' ? 'public' : 'private',
+              buttonId,
+              buttonData,
+              messageId: item.MessageId || item.CreateAt.toString()
+            }).catch(() => Message.error('消息处理失败，请重试'));
           }}
           onReact={(item, emoji) => {
             const userId = user?.UserId || '';
@@ -463,65 +446,55 @@ export default function ChatWindow({
             const scope = pageType === 'public' ? 'group' : 'private';
             const existing = item.reactions?.find(r => r.emoji === emoji);
             if (existing && existing.users.includes(userId)) {
-              dispatch(
-                removeReaction({
-                  scope,
-                  CreateAt: item.CreateAt,
-                  UserId: item.UserId,
-                  emoji,
-                  reactUserId: userId
-                })
-              );
-              dispatch(
-                sendReactionRemove({
-                  scope: pageType === 'public' ? 'public' : 'private',
-                  emoji,
-                  messageId: msgId
-                })
-              );
+              removeReaction({
+                scope,
+                CreateAt: item.CreateAt,
+                UserId: item.UserId,
+                emoji,
+                reactUserId: userId
+              });
+              void sendReactionRemove({
+                scope: pageType === 'public' ? 'public' : 'private',
+                emoji,
+                messageId: msgId
+              }).catch(() => Message.error('消息处理失败，请重试'));
             } else {
-              dispatch(
-                addReaction({
-                  scope,
-                  CreateAt: item.CreateAt,
-                  UserId: item.UserId,
-                  emoji,
-                  reactUserId: userId
-                })
-              );
-              dispatch(
-                sendReactionAdd({
-                  scope: pageType === 'public' ? 'public' : 'private',
-                  emoji,
-                  messageId: msgId
-                })
-              );
+              addReaction({
+                scope,
+                CreateAt: item.CreateAt,
+                UserId: item.UserId,
+                emoji,
+                reactUserId: userId
+              });
+              void sendReactionAdd({
+                scope: pageType === 'public' ? 'public' : 'private',
+                emoji,
+                messageId: msgId
+              }).catch(() => Message.error('消息处理失败，请重试'));
             }
           }}
           onRecall={item => {
-            if (pageType === 'public') dispatch(deleteGroupMessage(item));
-            else dispatch(deletePrivateMessage(item));
-            dispatch(
-              sendMessageDelete({
-                scope: pageType === 'public' ? 'public' : 'private',
-                messageId: item.MessageId || item.CreateAt.toString(),
-                messageCreateAt: item.CreateAt
-              })
-            );
+            if (pageType === 'public') deleteGroupMessage(item);
+            else deletePrivateMessage(item);
+            void sendMessageDelete({
+              scope: pageType === 'public' ? 'public' : 'private',
+              messageId: item.MessageId || item.CreateAt.toString(),
+              messageCreateAt: item.CreateAt
+            }).catch(() => Message.error('消息处理失败，请重试'));
           }}
           onEdit={onEdit}
           onInspect={item => setInspectingItem(item)}
           onConfirmDelete={item => {
             // 右键确认删除，不进入选择模式
-            if (pageType === 'public') dispatch(deleteGroupMessage(item));
-            else dispatch(deletePrivateMessage(item));
+            if (pageType === 'public') deleteGroupMessage(item);
+            else deletePrivateMessage(item);
           }}
-          onBulkDeleteSelected={() => dispatch(deleteSelectedMessages())}
+          onBulkDeleteSelected={() => deleteSelectedMessages()}
           onEnterSelectMode={item => {
-            dispatch(setSelectMode(true));
-            dispatch(toggleSelectMessage(item));
+            setSelectMode(true);
+            toggleSelectMessage(item);
           }}
-          onExitSelectMode={() => dispatch(setSelectMode(false))}
+          onExitSelectMode={() => setSelectMode(false)}
         />
         {
           // 输入框
@@ -566,14 +539,14 @@ export default function ChatWindow({
           onClear={onClear}
           onSelect={() => {
             if (!selectMode) {
-              dispatch(setSelectMode(true));
+              setSelectMode(true);
             } else {
-              dispatch(deleteSelectedMessages());
+              deleteSelectedMessages();
             }
           }}
           onCommand={handleCommand}
           onTimer={() => setOpen(true)}
-          onCancelSelect={() => dispatch(setSelectMode(false))}
+          onCancelSelect={() => setSelectMode(false)}
           selectMode={selectMode}
           selectedCount={selectedKeys.length}
         />

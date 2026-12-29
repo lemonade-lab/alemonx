@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink, FileImage, Share2 } from 'lucide-react'
+import { ExternalLink, FileImage, Share2 } from './icons'
 import {
   qqImageFailureAttempts,
   recordQQImageFailure,
@@ -45,7 +45,8 @@ function QQArkCardImage({
             : 'size-[22px] shrink-0 rounded-[5px] border border-(--theme-border-subtle) object-cover'
         }
         src={source}
-        alt={label}
+        title={label}
+        alt={kind==='logo'?'':label}
         loading="lazy"
         decoding="async"
         onLoad={() => {
@@ -65,7 +66,7 @@ function QQArkCardImage({
     )
 
   return (
-    <span className="flex flex-1 flex-col items-center justify-center gap-[5px] text-[11px] text-(--theme-text-muted)">
+    <span role="img" aria-label={label+"，预览图暂不可显示"} className="flex flex-1 flex-col items-center justify-center gap-[5px] text-[11px] text-(--theme-text-muted)">
       <FileImage className="size-5" aria-hidden="true" />
       预览图暂不可显示
     </span>

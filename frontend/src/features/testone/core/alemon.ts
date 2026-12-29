@@ -1,5 +1,8 @@
 import { DataEnums, User } from '@testone/typing';
-import CryptoJS from 'crypto-js';
+import SHA256 from 'crypto-js/sha256';
+import SHA1 from 'crypto-js/sha1';
+import MD5 from 'crypto-js/md5';
+import Hex from 'crypto-js/enc-hex';
 
 export const Platform = 'testone';
 
@@ -22,11 +25,11 @@ const createHash = (
   let hash: string;
   // 只支持 sha256/sha1/md5
   if (algorithm === 'sha256') {
-    hash = CryptoJS.SHA256(str).toString(CryptoJS.enc.Hex);
+    hash = SHA256(str).toString(Hex);
   } else if (algorithm === 'sha1') {
-    hash = CryptoJS.SHA1(str).toString(CryptoJS.enc.Hex);
+    hash = SHA1(str).toString(Hex);
   } else if (algorithm === 'md5') {
-    hash = CryptoJS.MD5(str).toString(CryptoJS.enc.Hex);
+    hash = MD5(str).toString(Hex);
   } else {
     throw new Error('只支持 sha256/sha1/md5');
   }

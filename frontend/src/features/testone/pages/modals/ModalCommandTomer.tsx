@@ -42,7 +42,7 @@ const ModalCommandTimer = ({
   const timeInvalid = !time || Number.isNaN(time) || time < 1 || time > 12;
 
   // 搜索过滤（仅影响显示，不影响已选中的）
-  const filteredCommands = useMemo(() => {
+  function getFilteredCommands() {
     if (!Array.isArray(commands)) return [];
     if (!cmdSearch.trim()) return commands.map((c, i) => ({ cmd: c, idx: i }));
     const q = cmdSearch.toLowerCase();
@@ -53,7 +53,8 @@ const ModalCommandTimer = ({
           (cmd.title || '').toLowerCase().includes(q) ||
           (cmd.text || '').toLowerCase().includes(q)
       );
-  }, [commands, cmdSearch]);
+  }
+  const filteredCommands = getFilteredCommands();
 
   const toggleIndex = (idx: number) => {
     onChange((prev: any) => {
@@ -94,7 +95,7 @@ const ModalCommandTimer = ({
   };
 
   // 执行顺序预览 (根据模式)
-  const nextSequence = useMemo(() => {
+  function getNextSequence() {
     if (!Array.isArray(commands) || commands.length === 0) return [];
     if (mode === 'pick') {
       if (selectedIndices.length === 0) return [];
@@ -125,10 +126,11 @@ const ModalCommandTimer = ({
       }
       return arr;
     }
-  }, [commands, mode, selectedIndices, startIndex, endIndex]);
+  }
+  const nextSequence = getNextSequence();
 
   /** 当前模式下选中的指令数 */
-  const selectedCount = useMemo(() => {
+  function getSelectedCount() {
     if (mode === 'pick') return selectedIndices.length;
     if (!commands.length) return 0;
     const realStart = Math.max(
@@ -140,7 +142,8 @@ const ModalCommandTimer = ({
         ? Math.max(realStart, Math.min(endIndex, commands.length - 1))
         : commands.length - 1;
     return realEnd - realStart + 1;
-  }, [mode, selectedIndices, startIndex, endIndex, commands.length]);
+  }
+  const selectedCount = getSelectedCount();
 
   // 预计下一次执行时间
   const nextExecPreview = useMemo(() => {

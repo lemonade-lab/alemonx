@@ -1,5 +1,5 @@
 import cn from 'classnames'
-import { Loader2 } from 'lucide-react'
+import { Loader2 } from './icons'
 import type { ReactNode } from 'react'
 
 type EmptyStateProps = {
@@ -23,6 +23,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <section
+      role="status"
       className={cn(
         'system-feature-empty flex flex-col items-center justify-center text-center',
         className

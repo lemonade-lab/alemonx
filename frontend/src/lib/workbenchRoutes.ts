@@ -33,13 +33,8 @@ function preloadActiveRuntime(robots: Promise<RobotList>) {
       )?.path
       // The dashboard must resolve links to a different robot itself.
       if (!root || (navigation.root && navigation.root !== root)) return
-      const [{ store }, { workspaceApi }] = await Promise.all([
-        import('../store/guideStore'),
-        import('../store/workspaceApi')
-      ])
-      void store.dispatch(
-        workspaceApi.endpoints.robotRuntime.initiate(root, { subscribe: false })
-      )
+      const { robotRuntimeEndpoint } = await import('../store/api/runtime')
+      await robotRuntimeEndpoint.fetch(root, true)
     })
     .catch(() => {
       // A normal dashboard query still handles errors and offers a retry.
@@ -56,10 +51,20 @@ export function prepareWorkbenchRoute(initialStatus: Promise<AuthStatus>) {
       // The workbench presents request errors and exposes a fresh retry.
       void initialRobots.catch(() => {})
       preloadActiveRuntime(initialRobots)
+      // Resolve the matched route alongside the shell to avoid sequential Suspense fallbacks.
+      const [app, router, guide] = await Promise.all([
+        loadWorkbench(),
+        import('./router'),
+        /^\/guide(?:\/|$)/.test(window.location.pathname)
+          ? import('../features/guide/FlowView')
+          : undefined
+      ])
       return {
+        router: router.WorkbenchRouter,
+        guide: guide?.FlowView,
         status,
         initialRobots,
-        workbench: (await loadWorkbench()).default
+        workbench: app.default
       }
     },
     () => undefined

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { Minus, Square, X } from 'lucide-react'
+import { Minus, Square, X } from './icons/core'
 import type { ReactNode } from 'react'
 import { useWorkbenchWindowDrag } from '../hooks/useWorkbenchWindowDrag'
 
@@ -13,7 +13,9 @@ function doubleClickTitle() {
   )
 }
 
-export function WorkbenchDragRegion({ className = 'native-workbench-drag' }: {
+export function WorkbenchDragRegion({
+  className = 'native-workbench-drag'
+}: {
   className?: string
 }) {
   const dragHandlers = useWorkbenchWindowDrag(desktopPlatform !== 'linux')
@@ -21,7 +23,17 @@ export function WorkbenchDragRegion({ className = 'native-workbench-drag' }: {
     <div
       className={className}
       {...dragHandlers}
-      onDoubleClick={desktopPlatform === 'linux' ? undefined : doubleClickTitle}
+      aria-hidden="true"
+      draggable={false}
+      onDragStart={event => event.preventDefault()}
+      onDoubleClick={
+        desktopPlatform === 'linux'
+          ? undefined
+          : event => {
+              if (event.button === 0 && event.target === event.currentTarget)
+                doubleClickTitle()
+            }
+      }
     />
   )
 }

@@ -1,0 +1,97 @@
+.finder-picker .directory-picker-list button.selected small {
+  color: var(--theme-text-primary);
+}
+.finder-picker footer {
+  background: var(--theme-surface-panel);
+  border-top: 1px solid var(--theme-surface-panel);
+  padding: 0 14px;
+}
+/* Finder-inspired refinements: one calm window surface, fixed chrome, and no
+   duplicate close affordance beside the standard Cancel action. */
+.finder-picker {
+  border-color: rgb(0 0 0 / 0.16);
+  border-radius: 12px;
+  box-shadow: 0 24px 72px rgb(28 26 23 / 0.26);
+}
+.finder-toolbar > .icon-button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--theme-text-muted);
+}
+.finder-toolbar > .icon-button:hover:not(:disabled) {
+  background: var(--theme-surface-hover);
+  color: var(--theme-text-secondary);
+}
+.finder-tools .icon-button:last-child {
+  display: none;
+}
+.finder-sidebar button.active {
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent-text);
+  font-weight: 650;
+}
+.finder-picker .directory-picker-list {
+  padding: 7px 12px;
+}
+.finder-picker .directory-picker-list button {
+  border-radius: 5px;
+  min-height: 31px;
+}
+.finder-picker .directory-picker-list button:hover {
+  background: var(--theme-surface-hover);
+}
+.finder-picker .directory-picker-list button.selected {
+  background: var(--theme-info);
+}
+.finder-picker footer {
+  background: var(--theme-surface-panel);
+}
+.finder-picker footer .primary-button {
+  background: var(--theme-info);
+  border-color: var(--theme-info);
+}
+.finder-picker footer .primary-button:hover:not(:disabled) {
+  background: var(--theme-info);
+}
+/* Finder toolbar: navigation tools left, location centred, scoped search right. */
+.finder-navigation .icon-button {
+  align-items: center;
+  border: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+.finder-navigation .icon-button svg {
+  height: 15px;
+  width: 15px;
+}
+.finder-picker,
+.finder-picker .finder-body,
+.finder-picker .finder-content {
+  min-height: 0;
+}
+.finder-picker .directory-picker-list {
+  height: 100%;
+  min-height: 0;
+  overflow: overlay;
+  overscroll-behavior: contain;
+}
+.directory-picker-error .secondary-button {
+  justify-self: start;
+  margin-top: 2px;
+}
+@media (max-width: 680px) {
+  .finder-toolbar {
+    grid-template-columns: 86px minmax(0, 1fr);
+  }
+  .finder-toolbar .finder-tools small,
+  .finder-search {
+    display: none;
+  }
+  .finder-body {
+    grid-template-columns: 146px minmax(0, 1fr);
+  }
+}

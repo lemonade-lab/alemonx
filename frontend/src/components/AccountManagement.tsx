@@ -1,5 +1,6 @@
+import { TextInput } from './ui/fields'
 import { useCallback, useEffect, useState } from 'react'
-import { Trash2, UserPlus, UsersRound } from 'lucide-react'
+import { Trash2, UserPlus, UsersRound } from './icons'
 import { Button } from './Button'
 import { SettingsCard, SettingsMessage, SettingsPage } from './SettingsCard'
 
@@ -68,20 +69,20 @@ export function AccountManagementPage() {
             title="新增普通账户"
           >
             <div className="account-create-fields grid gap-3">
-              <input
+              <TextInput
                 className="settings-input"
                 placeholder="账户名"
                 value={account}
                 onChange={event => setAccount(event.target.value)}
               />
-              <input
+              <TextInput
                 className="settings-input"
                 placeholder="密码"
                 type="password"
                 value={password}
                 onChange={event => setPassword(event.target.value)}
               />
-              <input
+              <TextInput
                 className="settings-input"
                 placeholder="确认密码"
                 type="password"

@@ -279,11 +279,11 @@ test('operation menu stays collapsed at all widths and opens nested tools', asyn
       window.__vite_plugin_react_preamble_installed__ = true;
       const { default: React } = await import('/node_modules/.vite/deps/react.js');
       const { default: ReactDOM } = await import('/node_modules/.vite/deps/react-dom_client.js');
-      const { Provider } = await import('/node_modules/.vite/deps/react-redux.js');
-      const { store } = await import('/src/store/guideStore.ts');
+
+
       const { WorkbenchTools } = await import('/src/components/WorkbenchTools.tsx');
       const { SSHControl } = await import('/src/components/SSHControl.tsx');
-      ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Provider, {store}, React.createElement(WorkbenchTools, null, React.createElement('input', {'aria-label':'工具输入'}), React.createElement(SSHControl, {menuItem:true}))));
+      ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null, React.createElement(WorkbenchTools, null, React.createElement('input', {'aria-label':'工具输入'}), React.createElement(SSHControl, {menuItem:true}))));
     </script>`
     })
   )
@@ -308,7 +308,7 @@ test('operation menu stays collapsed at all widths and opens nested tools', asyn
   await trigger.click()
   await expect(input).toHaveValue('保留未完成输入')
   const ssh = page.getByRole('button', { name: 'SSH 管理', exact: true })
-  await expect(ssh.locator('svg.lucide-chevron-right')).toBeVisible()
+  await expect(ssh.locator('svg[data-icon="ChevronRight"]')).toBeVisible()
   await ssh.click()
   const panel = page.getByRole('dialog', { name: 'SSH 管理' })
   await expect(panel).toBeVisible()
@@ -554,10 +554,16 @@ test('empty robot workspace opens the new robot wizard', async ({ page }) => {
     page.getByRole('heading', { name: '开始管理你的机器人' })
   ).toBeVisible()
   await expect(page.getByRole('button', { name: /^(显示|隐藏)机器人导航$/ })).toHaveCount(0)
+  await expect(page).toHaveTitle('工作台 · AlemonX')
+  const skip = page.getByRole('button', { name: '跳到正文' })
+  await skip.focus()
+  await skip.press('Enter')
+  await expect(page.locator('#workbench-content')).toBeFocused()
   const header = page.locator('.workbench-content-header')
   const rail = page.getByRole('navigation', { name: '工作台工具' })
   await header.getByRole('button', { name: '折叠侧边栏' }).click()
   await page.getByRole('button', { name: '立即全新创建' }).click()
+  await expect(page).toHaveTitle('新手引导 · AlemonX')
   await expect(page).toHaveURL(/\/guide\/install\/step\/1$/)
   await expect(rail).toBeVisible()
   const guide = page.locator('.workbench-content-body').getByRole('region', { name: '引导' })
@@ -936,7 +942,7 @@ test('global environment shows DSH runtime and checks its release separately',as
   })
   await page.goto('/dashboard/robot')
   await page.getByRole('button',{name:'全局环境',exact:true}).click()
-  await page.getByRole('button',{name:'DSH',exact:true}).last().click()
+  await page.getByRole('dialog',{name:'环境检查'}).getByRole('button',{name:'DSH',exact:true}).click()
   await expect(page.getByText('0.4.0-rc.1',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'检查 DSH 更新'}).click()
   await expect(page.getByRole('status').filter({hasText:'0.4.1'})).toBeVisible()

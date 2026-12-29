@@ -19,6 +19,7 @@ type Props = {
   onClose?: () => void
   onBackdropClick?: () => void
   ariaLabel?: string
+  descriptionID?: string
   /** Floating desktop windows use this portal but are not blocking dialogs. */
   trapFocus?: boolean
   lockScroll?: boolean
@@ -36,6 +37,7 @@ export function Modal({
   onClose,
   onBackdropClick,
   ariaLabel,
+  descriptionID,
   trapFocus = true,
   lockScroll = true
 }: Props) {
@@ -60,10 +62,14 @@ export function Modal({
           'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         ) ?? []
       ).find(element => element.getClientRects().length > 0)
-      ;(focusable ?? overlayRef.current)?.focus()
+      const preferred = overlayRef.current?.querySelector<HTMLElement>(
+        '[data-initial-focus="true"]:enabled'
+      )
+      ;(preferred ?? focusable ?? overlayRef.current)?.focus()
     }
     const frame = trapFocus ? window.requestAnimationFrame(focusFirst) : 0
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return
       if (blockingModals.length && blockingModals.at(-1) !== overlay) return
       const dismiss = dismissRef.current
       if (event.key === 'Escape' && dismiss) {
@@ -116,6 +122,7 @@ export function Modal({
       role={ariaLabel ? 'dialog' : 'presentation'}
       aria-modal={ariaLabel ? 'true' : undefined}
       aria-label={ariaLabel}
+      aria-describedby={descriptionID}
       tabIndex={-1}
       // Only close when the backdrop itself is clicked; a mousedown on the
       // dialog content must not bubble up and dismiss the modal.

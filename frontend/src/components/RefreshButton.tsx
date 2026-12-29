@@ -1,5 +1,5 @@
 import cn from 'classnames'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from './icons/core'
 import type { ComponentProps } from 'react'
 import { Button } from './Button'
 

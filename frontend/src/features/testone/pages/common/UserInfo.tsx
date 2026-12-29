@@ -19,7 +19,7 @@ const UserInfo = ({
         className="w-8 h-8 rounded-full"
       />
       <div className="flex flex-col">
-        <Select
+        <Select label="测试发送身份"
           value={user.UserId}
           options={users.map(u => ({
             ...u,

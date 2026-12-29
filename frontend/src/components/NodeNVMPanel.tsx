@@ -1,3 +1,5 @@
+import { TextInput } from './ui/fields'
+import { Button } from './Button'
 import { RefreshButton } from './RefreshButton'
 import { useState } from 'react'
 import {
@@ -72,16 +74,16 @@ export function NodeNVMPanel({ onChanged }: { onChanged: () => void }) {
       <div className="grid gap-2">
         <label className="text-xs font-medium text-slate-700 dark:text-slate-200" htmlFor="nvm-node-version">安装指定版本</label>
         <div className="flex gap-2">
-          <input
+          <TextInput
             id="nvm-node-version"
             className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-brand-900/40"
             placeholder="例如 22.22.3"
             value={version}
             onChange={event => setVersion(event.target.value)}
           />
-          <button className="primary-button shrink-0" disabled={!version.trim() || isManaging} onClick={() => void run('install', version)}>
+          <Button variant="primary" size="inherit" className="shrink-0" disabled={!version.trim() || isManaging} onClick={() => void run('install', version)}>
             {isManaging ? '安装中…' : '安装'}
-          </button>
+          </Button>
         </div>
       </div>
 

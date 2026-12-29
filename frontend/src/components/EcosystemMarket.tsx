@@ -1,9 +1,11 @@
+import { NativeSelect, TextInput } from './ui/fields'
+import { Button } from './Button'
 import { RefreshButton } from './RefreshButton'
 import { useNavigationState } from '../hooks/useNavigationState'
 import { factFor, resourceTarget } from '../lib/officialResources'
 import { useState } from 'react'
 import Markdown from 'markdown-to-jsx'
-import { ArrowLeft, Package, Search } from 'lucide-react'
+import { ArrowLeft, Package, Search } from './icons'
 import { RobotPanel } from './RobotPanel'
 import { ConfigFieldsEditor } from './PackageConfigFields'
 import {
@@ -80,23 +82,23 @@ export function EcosystemMarket({
       }
       footer={
         <footer className="flex items-center justify-between gap-2 text-xs">
-          <button
-            className="secondary-button"
+          <Button variant="secondary" size="inherit"
+
             disabled={page <= 1 || isFetching}
             onClick={() => setPage(page - 1)}
           >
             上一页
-          </button>
+          </Button>
           <span>
             第 {page} 页 · 共 {list?.total ?? 0} 项
           </span>
-          <button
-            className="secondary-button"
+          <Button variant="secondary" size="inherit"
+
             disabled={!list || page * list.pageSize >= list.total || isFetching}
             onClick={() => setPage(page + 1)}
           >
             下一页
-          </button>
+          </Button>
         </footer>
       }
     >
@@ -108,7 +110,7 @@ export function EcosystemMarket({
           setQuery(search.trim())
         }}
       >
-        <input
+        <TextInput
           className="min-w-0 flex-1 rounded-lg border border-(--theme-border-default) bg-(--theme-surface-panel) px-3 py-2 text-sm"
           aria-label="搜索资源"
           placeholder="搜索名称、简介或分类"
@@ -270,10 +272,10 @@ function ResourceDetail({
       description={item?.description}
       icon={<Package className="size-4" />}
       actions={
-        <button className="text-button gap-1.5" onClick={onBack}>
+        <Button variant="ghost" size="inherit" className="gap-1.5" onClick={onBack}>
           <ArrowLeft className="size-4" />
           返回目录
-        </button>
+        </Button>
       }
     >
       {isFetching && <p role="status">正在读取详情…</p>}
@@ -292,7 +294,7 @@ function ResourceDetail({
               {npm && target && (
                 <label className="grid gap-1">
                   安装版本
-                  <select
+                  <NativeSelect
                     aria-label="安装版本"
                     className="rounded border border-(--theme-border-default) bg-(--theme-surface-panel) p-2"
                     value={version}
@@ -305,7 +307,7 @@ function ResourceDetail({
                         {value === versions.latest ? ' · 最新' : ''}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
               )}
               {versionsLoading && <small>正在读取 npm 版本…</small>}
@@ -315,7 +317,7 @@ function ResourceDetail({
               {!npm && (
                 <label className="grid gap-1">
                   Git 分支（可选）
-                  <input
+                  <TextInput
                     aria-label="Git 分支"
                     className="rounded border border-(--theme-border-default) bg-(--theme-surface-panel) p-2"
                     placeholder="留空使用仓库默认分支"
@@ -331,16 +333,16 @@ function ResourceDetail({
               {!target && (
                 <p role="alert">资源缺少有效安装信息，暂时无法安装。</p>
               )}
-              <button
-                className="primary-button w-fit"
+              <Button variant="primary" size="inherit"
+                className="w-fit"
                 disabled={busy || isFetching || !target || !branchValid}
                 onClick={() => void runInstall()}
               >
                 {busy ? '处理中…' : '安装'}
-              </button>
+              </Button>
               {npm && config && (
-                <button
-                  className="secondary-button w-fit"
+                <Button variant="secondary" size="inherit"
+                  className="w-fit"
                   disabled={busy}
                   onClick={() => {
                     void onRun(
@@ -357,7 +359,7 @@ function ResourceDetail({
                   }}
                 >
                   卸载
-                </button>
+                </Button>
               )}
               {item.repositoryUrl && (
                 <a href={item.repositoryUrl} target="_blank" rel="noreferrer">
@@ -392,8 +394,8 @@ function ResourceDetail({
                     setValues({ ...(values ?? config.values), [name]: value })
                   }
                 />
-                <button
-                  className="primary-button w-fit"
+                <Button variant="primary" size="inherit"
+                  className="w-fit"
                   disabled={busy || !values}
                   onClick={() => {
                     void onSaveConfig(
@@ -411,7 +413,7 @@ function ResourceDetail({
                   }}
                 >
                   保存配置
-                </button>
+                </Button>
                 <p role="status">{saveMessage}</p>
               </section>
             ) : (

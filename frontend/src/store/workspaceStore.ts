@@ -1,14 +1,5 @@
+import { updateWorkbench } from './guideStore'
 import { preferenceStorage } from '../lib/desktopPreferences'
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { createTransform, persistReducer } from 'redux-persist'
-
-const storage = {
-  getItem: (key: string) => Promise.resolve(preferenceStorage.getItem(key)),
-  setItem: (key: string, value: string) =>
-    Promise.resolve(preferenceStorage.setItem(key, value)),
-  removeItem: (key: string) =>
-    Promise.resolve(preferenceStorage.removeItem(key))
-}
 
 const workspacePersistKey = 'persist:alemonx-workspace'
 const isPrivateDraft = (key: string) =>
@@ -18,7 +9,7 @@ const isPrivateDraft = (key: string) =>
   key.endsWith(':alemon.config.yml')
 
 // Remove values stored by older releases before reading persisted state.
-// A redux-persist transform protects future writes, but would otherwise leave
+// Filtering future writes alone would otherwise leave
 // an old raw value in localStorage until the next state change.
 function removeLegacyPrivateDrafts() {
   try {
@@ -116,79 +107,56 @@ const initialState: WorkspaceState = {
   robotConfigs: {},
   developerMode: false
 }
-const workspaceSlice = createSlice({
-  name: 'workspace',
-  initialState,
-  reducers: {
-    replaceAccountRobots(state, action: PayloadAction<LegacyRobots>) {
-      state.projects = action.payload.projects
-      state.activeProjectID = action.payload.activeProjectID
-    },
-    setDraft(state, action: PayloadAction<{ key: string; content: string }>) {
-      if (state.drafts[action.payload.key] === action.payload.content) return
-      state.drafts[action.payload.key] = action.payload.content
-    },
-    setRobotConfig(
-      state,
-      action: PayloadAction<{ root: string; content: string }>
-    ) {
-      if (
-        action.payload.root &&
-        state.robotConfigs[action.payload.root] !== action.payload.content
-      )
-        state.robotConfigs[action.payload.root] = action.payload.content
-    },
-    setDeveloperMode(state, action: PayloadAction<boolean>) {
-      state.developerMode = action.payload
-    },
-    clearDraft(state, action: PayloadAction<string>) {
-      delete state.drafts[action.payload]
-    }
-  }
-})
+export const workspaceDefaults = initialState
+
+export function replaceAccountRobots(payload: LegacyRobots) {
+  updateWorkbench(root => {
+    const state = root.workspace
+    state.projects = payload.projects
+    state.activeProjectID = payload.activeProjectID
+  })
+}
+
+export function setDraft(payload: { key: string; content: string }) {
+  updateWorkbench(root => {
+    const state = root.workspace
+    if (state.drafts[payload.key] === payload.content) return
+    state.drafts[payload.key] = payload.content
+  })
+}
+
+export function setRobotConfig(payload: { root: string; content: string }) {
+  updateWorkbench(root => {
+    const state = root.workspace
+    if (payload.root && state.robotConfigs[payload.root] !== payload.content)
+      state.robotConfigs[payload.root] = payload.content
+  })
+}
+
+export function setDeveloperMode(payload: boolean) {
+  updateWorkbench(root => {
+    const state = root.workspace
+    state.developerMode = payload
+  })
+}
+
+export function clearDraft(payload: string) {
+  updateWorkbench(root => {
+    const state = root.workspace
+    delete state.drafts[payload]
+  })
+}
 
 // Environment, npm registry and robot configuration files can contain tokens,
 // passwords and connection credentials. Keep an unsaved edit while the page
 // is open, but never write those values to browser preferenceStorage.
-const privateDraftsTransform = createTransform<
-  Record<string, string>,
-  Record<string, string>
->(
-  drafts =>
-    Object.fromEntries(
-      Object.entries(drafts).filter(([key]) => !isPrivateDraft(key))
+export function publicWorkspace(state: Partial<WorkspaceState>) {
+  return {
+    drafts: Object.fromEntries(
+      Object.entries(state.drafts ?? {}).filter(
+        ([key, content]) => !isPrivateDraft(key) && typeof content === 'string'
+      )
     ),
-  drafts =>
-    Object.fromEntries(
-      Object.entries(drafts).filter(([key]) => !isPrivateDraft(key))
-    ),
-  { whitelist: ['drafts'] }
-)
-
-export const persistedWorkspace = persistReducer(
-  {
-    key: 'alemonx-workspace',
-    storage,
-    whitelist: ['drafts', 'developerMode'],
-    transforms: [privateDraftsTransform],
-    // A stored state written by an older release may hold null/undefined for
-    // fields this build expects to be arrays. Never let that leak into the
-    // live state, or components calling .find on them crash on first render.
-    stateReconciler: (inbound, _original, reduced) => {
-      const restored = { ...reduced, ...(inbound ?? {}) } as WorkspaceState
-      if (!Array.isArray(restored.projects)) restored.projects = []
-      if (!restored.robotConfigs || typeof restored.robotConfigs !== 'object')
-        restored.robotConfigs = {}
-      if (!restored.activeProjectID) restored.activeProjectID = ''
-      return restored
-    }
-  },
-  workspaceSlice.reducer
-)
-export const {
-  replaceAccountRobots,
-  setDraft,
-  setRobotConfig,
-  clearDraft,
-  setDeveloperMode
-} = workspaceSlice.actions
+    developerMode: state.developerMode === true
+  }
+}

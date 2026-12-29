@@ -1,5 +1,6 @@
-import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { useAppDispatch, useAppSelector } from '@testone/store';
+import { formatPayload } from '@testone/core/formatPayload';
+import { useState, useRef, useEffect } from 'react';
+import { useAppSelector } from '@testone/store';
 import {
   clearLogs,
   setLogEnabled,
@@ -28,17 +29,11 @@ function getUniqueEventTypes(entries: EventLogEntry[]): string[] {
 }
 
 function PayloadViewer({ data }: { data: any }) {
-  const text = useMemo(() => {
-    try {
-      return JSON.stringify(data, null, 2);
-    } catch {
-      return String(data);
-    }
-  }, [data]);
+  const text = formatPayload(data);
 
-  const onCopy = useCallback(() => {
+  const onCopy = () => {
     navigator.clipboard.writeText(text).catch(() => {});
-  }, [text]);
+  };
 
   return (
     <div className="relative">
@@ -65,9 +60,9 @@ function LogEntryRow({
   onClick: () => void;
 }) {
   return (
-    <div
+    <button type="button" aria-pressed={selected}
       className={
-        'flex items-center gap-2 px-2 py-0.5 text-xs cursor-pointer border-b border-[var(--panel-border)] hover:bg-[var(--list-hoverBackground)] transition-colors ' +
+        'flex w-full text-left items-center gap-2 px-2 py-0.5 text-xs cursor-pointer border-b border-[var(--panel-border)] hover:bg-[var(--list-hoverBackground)] transition-colors ' +
         (selected ? 'bg-[var(--list-activeSelectionBackground)]' : '')
       }
       onClick={onClick}
@@ -99,7 +94,7 @@ function LogEntryRow({
           {entry.latency}ms
         </span>
       )}
-    </div>
+    </button>
   );
 }
 
@@ -107,7 +102,7 @@ function LogEntryRow({
  * 可折叠的事件日志面板，嵌入在聊天窗口输入框下方
  */
 export default function EventLogPanel() {
-  const dispatch = useAppDispatch();
+
   const { entries, enabled, filter, selectedId } = useAppSelector(
     s => s.eventLog
   );
@@ -116,20 +111,16 @@ export default function EventLogPanel() {
   const listRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
 
-  const eventTypes = useMemo(() => getUniqueEventTypes(entries), [entries]);
+  const eventTypes = getUniqueEventTypes(entries);
 
-  const filtered = useMemo(() => {
-    if (!filter) return entries;
-    return entries.filter(e => e.eventType === filter);
-  }, [entries, filter]);
+  const filtered = filter ? entries.filter(e => e.eventType === filter) : entries;
 
-  const selectedEntry = useMemo(() => {
-    if (!selectedId) return null;
-    return entries.find(e => e.id === selectedId) || null;
-  }, [entries, selectedId]);
+  const selectedEntry = selectedId
+    ? entries.find(e => e.id === selectedId) || null
+    : null;
 
   // 统计
-  const stats = useMemo(() => {
+  function getStats() {
     const sendCount = entries.filter(e => e.direction === 'send').length;
     const recvCount = entries.filter(e => e.direction === 'receive').length;
     const latencies = entries
@@ -140,7 +131,8 @@ export default function EventLogPanel() {
       : 0;
     const maxLatency = latencies.length ? Math.max(...latencies) : 0;
     return { sendCount, recvCount, avgLatency, maxLatency };
-  }, [entries]);
+  }
+  const stats = getStats();
 
   // 自动滚动到底部
   useEffect(() => {
@@ -149,11 +141,11 @@ export default function EventLogPanel() {
     }
   }, [filtered.length, autoScroll]);
 
-  const handleScroll = useCallback(() => {
+  const handleScroll = () => {
     if (!listRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = listRef.current;
     setAutoScroll(scrollHeight - scrollTop - clientHeight < 40);
-  }, []);
+  };
 
   return (
     <div className="border-t border-[var(--panel-border)] bg-[var(--editorWidget-background)]">
@@ -206,7 +198,7 @@ export default function EventLogPanel() {
               }
               onClick={e => {
                 e.stopPropagation();
-                dispatch(setLogEnabled(!enabled));
+                setLogEnabled(!enabled);
               }}
             >
               {enabled ? '⏸ 暂停' : '⏺ 录制'}
@@ -217,7 +209,7 @@ export default function EventLogPanel() {
               className="text-xs px-1 py-0.5 rounded border border-[var(--panel-border)] bg-[var(--input-background)] text-[var(--input-foreground)]"
               value={filter}
               onClick={e => e.stopPropagation()}
-              onChange={e => dispatch(setLogFilter(e.target.value))}
+              onChange={e => setLogFilter(e.target.value)}
             >
               <option value="">全部</option>
               {eventTypes.map(t => (
@@ -245,7 +237,7 @@ export default function EventLogPanel() {
               className="text-xs px-1.5 py-0.5 rounded bg-[var(--button-background)] text-[var(--button-foreground)] hover:opacity-80"
               onClick={e => {
                 e.stopPropagation();
-                dispatch(clearLogs());
+                clearLogs();
               }}
             >
               清空
@@ -256,6 +248,17 @@ export default function EventLogPanel() {
           <div className="flex-1 flex overflow-hidden">
             <div
               ref={listRef}
+              role="group" aria-label="事件记录"
+              onKeyDown={event=>{
+                if(event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing)return;
+                if(event.key==='Escape' && selectedId!=null){ event.preventDefault();event.stopPropagation();setSelectedLogId(null);return; }
+                const rows=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'));
+                const current=rows.findIndex(node=>node===event.target);
+                if(current<0||!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+                event.preventDefault();event.stopPropagation();
+                const next=event.key==='Home'?0:event.key==='End'?rows.length-1:current+(event.key==='ArrowUp'?-1:1);
+                rows[next]?.focus();
+              }}
               className="flex-1 overflow-y-auto scrollbar"
               onScroll={handleScroll}
             >
@@ -270,11 +273,9 @@ export default function EventLogPanel() {
                     entry={entry}
                     selected={entry.id === selectedId}
                     onClick={() =>
-                      dispatch(
-                        setSelectedLogId(
+                      setSelectedLogId(
                           entry.id === selectedId ? null : entry.id
                         )
-                      )
                     }
                   />
                 ))

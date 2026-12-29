@@ -1,64 +1,94 @@
-import { Modal, type ModalProps } from 'antd';
-import CloseOutlined from '@ant-design/icons/CloseOutlined';
-import { Button } from '@testone/ui/Button';
+import { useRef, type ReactNode, type MouseEventHandler } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription
+} from '../../../../components/ui/dialog'
+import { Button } from '@testone/ui/Button'
 
-const BaseModal = (
-  props: ModalProps & {
-    titleIcon: React.ReactNode;
-    title: React.ReactNode;
-    description?: React.ReactNode;
-  }
-) => {
-  const { onCancel, onOk, cancelText, okText, title, ...reSet } = props;
+interface Props {
+  open: boolean
+  titleIcon: ReactNode
+  title: ReactNode
+  description: ReactNode
+  children: ReactNode
+  width?: number
+  onCancel: () => void
+  onOk: MouseEventHandler<HTMLButtonElement>
+  okText: string
+}
+
+export default function BaseModal({
+  open,
+  titleIcon,
+  title,
+  description,
+  children,
+  width = 300,
+  onCancel,
+  onOk,
+  okText
+}: Props) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
   return (
-    <Modal
-      className="testone-modal"
-      width={300}
-      centered
-      onCancel={e => onCancel?.(e)}
-      closeIcon={
-        <div className="bg-transparent text-[var(--editor-foreground)] rounded p-1 transition-colors">
-          <CloseOutlined />
-        </div>
-      }
-      title={
-        <div className="flex min-h-8 items-center gap-3">
-          {props.titleIcon}
+    <Dialog
+      open={open}
+      onOpenChange={next => {
+        if (!next) onCancel()
+      }}
+    >
+      <DialogContent
+        className="testone-modal rounded-lg text-sm"
+        style={{ width }}
+        onOpenAutoFocus={event => {
+          previousFocus.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null
+          if (cancel.current) {
+            event.preventDefault()
+            cancel.current.focus()
+          }
+        }}
+        onCloseAutoFocus={event => {
+          if (previousFocus.current?.isConnected) {
+            event.preventDefault()
+            previousFocus.current.focus()
+          }
+        }}
+      >
+        <header className="flex min-h-8 items-center gap-3 mb-2">
+          {titleIcon}
           <div>
-            <h2 className="text-lg font-semibold text-[var(--editor-foreground)] flex items-center gap-2">
+            <DialogTitle className="text-lg font-semibold text-[var(--editor-foreground)] flex items-center gap-2">
               {title}
-            </h2>
-            {props.description && (
-              <p className="text-[11px] mt-0.5 text-[var(--descriptionForeground)]">
-                {props.description}
-              </p>
-            )}
+            </DialogTitle>
+            <DialogDescription className="text-[11px] mt-0.5 text-[var(--descriptionForeground)]">
+              {description}
+            </DialogDescription>
           </div>
-        </div>
-      }
-      footer={
-        <div className="flex justify-end gap-3">
+        </header>
+        {children}
+        <footer className="mt-3 flex justify-end gap-3">
           <Button
             type="button"
+            ref={cancel}
             onClick={onCancel}
             className="bg-[var(--button-background)] hover:bg-[var(--button-hoverBackground)] text-[var(--button-foreground)] border border-[var(--button-border)]"
           >
-            {cancelText || '取消'}
+            取消
           </Button>
           <Button
             type="button"
             className="bg-[var(--button-background)] hover:bg-[var(--button-hoverBackground)] text-[var(--button-foreground)] border border-[var(--button-border)] flex items-center gap-1"
             onClick={onOk}
           >
-            {okText || '确定'}
+            {okText}
           </Button>
-        </div>
-      }
-      {...reSet}
-    >
-      {props.children}
-    </Modal>
-  );
-};
-
-export default BaseModal;
+        </footer>
+      </DialogContent>
+    </Dialog>
+  )
+}

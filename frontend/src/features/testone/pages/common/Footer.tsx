@@ -1,4 +1,4 @@
-import { useAppDispatch, useAppSelector } from '@testone/store';
+import { useAppSelector } from '@testone/store';
 import { NavActions } from './NavActions';
 import Select from '@testone/ui/Select';
 import { setCurrentUser } from '@testone/store/slices/userSlice';
@@ -7,7 +7,7 @@ const Footer = ({ children }: { children: React.ReactNode }) => {
   const { current: user, users } = useAppSelector(s => s.users);
   const { connected, isConnecting, isRestarting, error, reconnectAttempts } =
     useAppSelector(s => s.socket);
-  const dispatch = useAppDispatch();
+
   const connecting = isConnecting || isRestarting;
   const statusText = connected
     ? '已连接'
@@ -35,7 +35,7 @@ const Footer = ({ children }: { children: React.ReactNode }) => {
         </span>
         {children && <div className="sr-only sm:not-sr-only sm:min-w-0 sm:truncate">{children}</div>}
         <div className="testone-mobile-user flex min-w-0 items-center gap-1 sm:gap-2">
-          <Select
+          <Select label="测试发送身份"
             className="max-w-full truncate px-0 py-0"
             value={user?.UserId || ''}
             options={users.map(u => ({
@@ -48,7 +48,7 @@ const Footer = ({ children }: { children: React.ReactNode }) => {
               if (!user) {
                 return;
               }
-              dispatch(setCurrentUser(user));
+              setCurrentUser(user);
             }}
           />
           {user && <span className="min-w-0 truncate max-[360px]:sr-only" title={user.UserId}>{user.UserId}</span>}

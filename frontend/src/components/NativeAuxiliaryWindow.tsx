@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { workspaceApi } from '../store/workspaceApi'
+import '../styles/workbench.css'
+import { invalidate } from '../store/queryClient'
+import { useWorkbench } from '../store/guideStore'
+import { DeferredPanel } from './DeferredPanel'
+import { lazy, useEffect } from 'react'
 import type { RootState } from '../store/guideStore'
 import { setDataTab } from '../store/dataStore'
 import { AppSettingsPanel } from './AppSettingsPanel'
@@ -14,14 +16,30 @@ const NativeRobotWindow = lazy(() =>
 
 const DataWorkspace = lazy(() => import('./data/DataWorkspace'))
 
+const windowNames: Record<AuxiliaryWindowName, string> = {
+  'settings': '设置',
+  'data': '数据管理',
+  'terminal': '终端',
+  'foreground-logs': '前台日志',
+  'pm2-logs': 'PM2 日志',
+  'robot-app': '机器人应用',
+  'pm2-processes': 'PM2 进程',
+  'test': '机器人测试',
+  'live': '在线聊天',
+  'tasks': '任务记录',
+  'environment': '全局环境',
+  'browser': '浏览器',
+  'plugins': '系统插件',
+  'plugin': '插件页面'
+}
 export function NativeAuxiliaryWindow({ name }: { name: AuxiliaryWindowName }) {
-  const dispatch = useDispatch()
-  const dataTab = useSelector((state: RootState) => state.dataPreferences.tab)
-  const title = name === 'settings' ? '设置' : '数据管理'
+  const dataTab = useWorkbench((state: RootState) => state.dataPreferences.tab)
+  const title = windowNames[name]
 
   useEffect(() => {
-    if (name === 'settings' || name === 'data')
-      document.title = title + ' · AlemonX'
+    const root = new URLSearchParams(location.search).get('root')
+    const project = root?.split(/[\\/]/).filter(Boolean).at(-1)
+    document.title = [title, project, 'AlemonX'].filter(Boolean).join(' · ')
   }, [name, title])
 
   useEffect(() => {
@@ -29,21 +47,24 @@ export function NativeAuxiliaryWindow({ name }: { name: AuxiliaryWindowName }) {
     channel.onmessage = ({ data }) => {
       if (data?.type !== 'event') return
       const { topic, type } = data.envelope ?? {}
-      if (topic === 'robot' && type === 'task')
-        dispatch(workspaceApi.util.invalidateTags(['OperationTasks']))
-      if (topic === 'plugins')
-        dispatch(workspaceApi.util.invalidateTags(['SetupPlugins']))
+      if (topic === 'robot' && type === 'task') invalidate(['OperationTasks'])
+      if (topic === 'plugins') invalidate(['SetupPlugins'])
       if (topic === 'ops' || type === 'system.store-recovered')
         window.dispatchEvent(new Event('alx:ops-changed'))
-      if (type === 'system.update.changed')
-        dispatch(workspaceApi.util.invalidateTags(['SetupUpdate']))
-      window.dispatchEvent(new CustomEvent('alx:unified-event', { detail: data.envelope }))
+      if (type === 'system.update.changed') invalidate(['SetupUpdate'])
+      window.dispatchEvent(
+        new CustomEvent('alx:unified-event', { detail: data.envelope })
+      )
     }
     return () => channel.close()
-  }, [dispatch])
+  }, [])
 
   if (name !== 'settings' && name !== 'data')
-    return <NativeRobotWindow name={name} />
+    return (
+      <DeferredPanel label={title}>
+        <NativeRobotWindow name={name} />
+      </DeferredPanel>
+    )
 
   const props = {
     native: true,
@@ -68,17 +89,11 @@ export function NativeAuxiliaryWindow({ name }: { name: AuxiliaryWindowName }) {
           sidebarAriaLabel="数据导航"
           items={dataNavigation}
           activeItem={dataTab}
-          onActiveItemChange={item => dispatch(setDataTab(item))}
+          onActiveItemChange={item => setDataTab(item)}
         >
-          <Suspense
-            fallback={
-              <p className="p-4" role="status">
-                正在加载数据管理…
-              </p>
-            }
-          >
+          <DeferredPanel label={title} preview>
             <DataWorkspace />
-          </Suspense>
+          </DeferredPanel>
         </SidebarWindow>
       )}
     </>

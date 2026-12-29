@@ -1,14 +1,7 @@
-import { useState, useMemo, useCallback } from 'react';
+import { CheckIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, EditIcon, PlusIcon, SearchIcon } from '../../../../components/icons';
+import { useState } from 'react';
 import { useAppSelector } from '@testone/store';
 import type { Command, User, Channel } from '@testone/typing';
-import CopyOutlined from '@ant-design/icons/CopyOutlined';
-import DownloadOutlined from '@ant-design/icons/DownloadOutlined';
-import EditOutlined from '@ant-design/icons/EditOutlined';
-import DeleteOutlined from '@ant-design/icons/DeleteOutlined';
-import PlusOutlined from '@ant-design/icons/PlusOutlined';
-import CheckOutlined from '@ant-design/icons/CheckOutlined';
-import CloseOutlined from '@ant-design/icons/CloseOutlined';
-import SearchOutlined from '@ant-design/icons/SearchOutlined';
 
 /* ─── 样式常量 ─── */
 const cls = {
@@ -65,7 +58,7 @@ function CommandSection({
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [draft, setDraft] = useState<Partial<Command>>({});
 
-  const filtered = useMemo(() => {
+  function getFiltered() {
     if (!search) return commands.map((c, i) => ({ c, i }));
     const q = search.toLowerCase();
     return commands
@@ -76,7 +69,8 @@ function CommandSection({
           c.text?.toLowerCase().includes(q) ||
           c.description?.toLowerCase().includes(q)
       );
-  }, [commands, search]);
+  }
+  const filtered = getFiltered();
 
   const startEdit = (idx: number) => {
     setEditIdx(idx);
@@ -121,7 +115,7 @@ function CommandSection({
         </span>
         <div className="flex shrink-0 items-center gap-2 max-[360px]:gap-1">
           <div className="relative w-17 sm:w-40">
-            <SearchOutlined className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--descriptionForeground)] text-[10px]" />
+            <SearchIcon className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--descriptionForeground)] text-[10px]" />
             <input
               className={cls.search + ' pl-6'}
               placeholder="搜索..."
@@ -130,19 +124,19 @@ function CommandSection({
             />
           </div>
           <button className={cls.btn} onClick={addNew}>
-            <PlusOutlined /> 新增
+            <PlusIcon /> 新增
           </button>
           <button
             className={cls.btnGhost}
             onClick={() => copyJSON(commands, 'commands.json')}
           >
-            <CopyOutlined />
+            <CopyIcon />
           </button>
           <button
             className={cls.btnGhost}
             onClick={() => downloadJSON(commands, 'commands.json')}
           >
-            <DownloadOutlined />
+            <DownloadIcon />
           </button>
         </div>
       </div>
@@ -195,10 +189,10 @@ function CommandSection({
                 </label>
                 <div className="flex-1" />
                 <button className={cls.btn} onClick={saveEdit}>
-                  <CheckOutlined /> 保存
+                  <CheckIcon /> 保存
                 </button>
                 <button className={cls.btnGhost} onClick={cancelEdit}>
-                  <CloseOutlined /> 取消
+                  <CloseIcon /> 取消
                 </button>
               </div>
             </div>
@@ -215,13 +209,13 @@ function CommandSection({
               </span>
               {c.autoEnter && <span className={cls.badge}>自发</span>}
               <button className={cls.btnGhost} onClick={() => startEdit(i)}>
-                <EditOutlined />
+                <EditIcon />
               </button>
               <button
                 className={cls.btnGhost + ' text-(--theme-danger-text)'}
                 onClick={() => remove(i)}
               >
-                <DeleteOutlined />
+                <DeleteIcon />
               </button>
             </div>
           )
@@ -292,20 +286,20 @@ function UserSection({
         <div className="flex items-center gap-2">
           {!isSingle && (
             <button className={cls.btn} onClick={addNew}>
-              <PlusOutlined /> 新增
+              <PlusIcon /> 新增
             </button>
           )}
           <button
             className={cls.btnGhost}
             onClick={() => copyJSON(exportData, filename)}
           >
-            <CopyOutlined />
+            <CopyIcon />
           </button>
           <button
             className={cls.btnGhost}
             onClick={() => downloadJSON(exportData, filename)}
           >
-            <DownloadOutlined />
+            <DownloadIcon />
           </button>
         </div>
       </div>
@@ -364,10 +358,10 @@ function UserSection({
                 </label>
                 <div className="flex-1" />
                 <button className={cls.btn} onClick={saveEdit}>
-                  <CheckOutlined /> 保存
+                  <CheckIcon /> 保存
                 </button>
                 <button className={cls.btnGhost} onClick={cancelEdit}>
-                  <CloseOutlined /> 取消
+                  <CloseIcon /> 取消
                 </button>
               </div>
             </div>
@@ -393,14 +387,14 @@ function UserSection({
               {u.IsMaster && <span className={cls.badge}>管理员</span>}
               {u.IsBot && <span className={cls.badge}>Bot</span>}
               <button className={cls.btnGhost} onClick={() => startEdit(i)}>
-                <EditOutlined />
+                <EditIcon />
               </button>
               {!isSingle && (
                 <button
                   className={cls.btnGhost + ' text-(--theme-danger-text)'}
                   onClick={() => remove(i)}
                 >
-                  <DeleteOutlined />
+                  <DeleteIcon />
                 </button>
               )}
             </div>
@@ -462,19 +456,19 @@ function ChannelSection({
         </span>
         <div className="flex items-center gap-2">
           <button className={cls.btn} onClick={addNew}>
-            <PlusOutlined /> 新增
+            <PlusIcon /> 新增
           </button>
           <button
             className={cls.btnGhost}
             onClick={() => copyJSON(channels, 'channels.json')}
           >
-            <CopyOutlined />
+            <CopyIcon />
           </button>
           <button
             className={cls.btnGhost}
             onClick={() => downloadJSON(channels, 'channels.json')}
           >
-            <DownloadOutlined />
+            <DownloadIcon />
           </button>
         </div>
       </div>
@@ -522,10 +516,10 @@ function ChannelSection({
               </div>
               <div className="flex justify-end gap-2">
                 <button className={cls.btn} onClick={saveEdit}>
-                  <CheckOutlined /> 保存
+                  <CheckIcon /> 保存
                 </button>
                 <button className={cls.btnGhost} onClick={cancelEdit}>
-                  <CloseOutlined /> 取消
+                  <CloseIcon /> 取消
                 </button>
               </div>
             </div>
@@ -541,13 +535,13 @@ function ChannelSection({
                 {ch.GuildId}
               </span>
               <button className={cls.btnGhost} onClick={() => startEdit(i)}>
-                <EditOutlined />
+                <EditIcon />
               </button>
               <button
                 className={cls.btnGhost + ' text-(--theme-danger-text)'}
                 onClick={() => remove(i)}
               >
-                <DeleteOutlined />
+                <DeleteIcon />
               </button>
             </div>
           )
@@ -560,7 +554,7 @@ function ChannelSection({
 /* ═════════════════ 主页面 ═════════════════ */
 
 export default function ConfigEditor() {
-  /* 从 Redux 获取当前数据作为初始值 */
+  /* 从 Zustand 获取当前数据作为初始值 */
   const storeCommands = useAppSelector(s => s.commands.commands);
   const storeUsers = useAppSelector(s => s.users.users);
   const storeBot = useAppSelector(s => s.users.bot);
@@ -577,13 +571,13 @@ export default function ConfigEditor() {
   const [channels, setChannels] = useState<Channel[]>(storeChannels);
 
   /* 重置为 store 数据 */
-  const resetAll = useCallback(() => {
+  const resetAll = () => {
     setCommands(storeCommands);
     setUsers(storeUsers);
     setBot(storeBot ? [storeBot] : []);
     setCurrentUser(storeCurrentUser ? [storeCurrentUser] : []);
     setChannels(storeChannels);
-  }, [storeCommands, storeUsers, storeBot, storeCurrentUser, storeChannels]);
+  };
 
   /* 一键导出全部 */
   const exportAll = () => {
@@ -619,7 +613,7 @@ export default function ConfigEditor() {
             重置
           </button>
           <button className={cls.btn} onClick={exportAll}>
-            <DownloadOutlined /> 导出全部
+            <DownloadIcon /> 导出全部
           </button>
         </div>
       </div>

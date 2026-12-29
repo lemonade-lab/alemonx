@@ -146,8 +146,8 @@ async function fixture(
     window.__vite_plugin_react_preamble_installed__=true;
     const {default:React}=await import('/node_modules/.vite/deps/react.js');
     const {default:ReactDOM}=await import('/node_modules/.vite/deps/react-dom_client.js');
-    const {Provider}=await import('/node_modules/.vite/deps/react-redux.js');
-    const {store,restoreStore}=await import('/src/store/guideStore.ts');
+
+    const {restoreStore}=await import('/src/store/guideStore.ts');
     const {BackpackPanel}=await import('/src/components/Dashboard.tsx');
     const {useLocalPackagesQuery,useMoveAppMutation}=await import('/src/store/workspaceApi.ts');
     await restoreStore();
@@ -157,7 +157,7 @@ async function fixture(
       onSetPrivate:async()=>true,onSaveConfig:window.saveFixtureConfig,onConfigChanged:async()=>{},onSetAppEnabled:async()=>{},onMoveApp:(source,target,after)=>moveApp({root,source,target,after}).unwrap(),onRemove:async()=>{},
       onReplace:(name,version,force)=>window.replaceFixturePackage({name,version,force}),onPackageAction:async()=>true,onOpenLogs:()=>{},onClone:()=>{},onOpenPlugins:()=>{}
     })}
-    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Provider,{store},React.createElement(Fixture)));
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement(Fixture)));
     </script>`
     })
   )

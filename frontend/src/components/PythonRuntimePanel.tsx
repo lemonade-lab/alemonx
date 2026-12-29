@@ -1,3 +1,5 @@
+import { TextInput } from './ui/fields'
+import { Button } from './Button'
 import { useState } from 'react'
 import { RefreshButton } from './RefreshButton'
 import { useManagePythonRuntimeMutation, usePythonRuntimeStatusQuery } from '../store/workspaceApi'
@@ -31,7 +33,7 @@ export function PythonRuntimePanel({ onChanged }: { onChanged: () => void }) {
     ) : <>
     <div className="grid gap-2">
       <label className="text-xs font-medium text-slate-700 dark:text-slate-200" htmlFor="python-version">安装指定版本</label>
-      <div className="flex gap-2"><input id="python-version" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-brand-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" placeholder="例如 3.12.10" value={version} onChange={event => setVersion(event.target.value)} /><button className="primary-button shrink-0" disabled={!version.trim() || working} onClick={() => void run('install', version)}>{working ? '安装中…' : '安装'}</button></div>
+      <div className="flex gap-2"><TextInput id="python-version" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-brand-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" placeholder="例如 3.12.10" value={version} onChange={event => setVersion(event.target.value)} /><Button variant="primary" size="inherit" className="shrink-0" disabled={!version.trim() || working} onClick={() => void run('install', version)}>{working ? '安装中…' : '安装'}</Button></div>
     </div>
     </>}
     {!status?.fixed && <div className="grid gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">

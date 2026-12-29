@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { load as loadYAML } from 'js-yaml'
+import { Button } from './Button'
+import { TextInput } from './ui/fields'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import cn from 'classnames'
-import { ClipboardList, Download, RefreshCw, Search } from 'lucide-react'
+import { ClipboardList, Download, RefreshCw, Search } from './icons'
 import { DesktopWindow } from './DesktopWindow'
 import { operationErrorMessage } from '../lib/operationErrorMessage'
-import { useStoreState } from '../store/guideStore'
 import { useLazyRobotConsoleQuery } from '../store/workspaceApi'
 import {
   collapseForegroundLog,
@@ -31,7 +33,7 @@ export function ReadonlyConsole({
   onOpenRuntime,
   onOpenConfig,
   onOpenEnvironment,
-  masterAuthorizationIDs = [],
+  configContent = '',
   onToggleMasterAuthorization,
   onOpenService,
   zIndex,
@@ -49,7 +51,7 @@ export function ReadonlyConsole({
   onOpenRuntime?: () => void
   onOpenConfig?: () => void
   onOpenEnvironment?: () => void
-  masterAuthorizationIDs?: string[]
+  configContent?: string
   onToggleMasterAuthorization?: (
     userID: string,
     currentlyAuthorized: boolean
@@ -58,6 +60,21 @@ export function ReadonlyConsole({
   zIndex: number
   onActivate: () => void
 }) {
+  const masterAuthorizationIDs = useMemo(() => {
+    try {
+      const document = loadYAML(configContent)
+      if (!document || typeof document !== 'object' || Array.isArray(document))
+        return []
+      const values = (document as Record<string, unknown>).master_id
+      if (Array.isArray(values)) return values.map(String)
+      if (!values || typeof values !== 'object') return []
+      return Object.entries(values as Record<string, unknown>)
+        .filter(([, enabled]) => enabled === true)
+        .map(([id]) => id)
+    } catch {
+      return []
+    }
+  }, [configContent])
   // 终端输出按字符数封顶，避免机器人持续输出时 DOM 无限增长卡死浏览器。
   const MAX_TERMINAL_OUTPUT_CHARS = 100_000
   const appendTerminalOutput = (current: string, chunk: string): string => {
@@ -72,23 +89,24 @@ export function ReadonlyConsole({
   // liveOutput accumulates incremental output pushed over SSE; the initial
   // load seeds it with the current buffer so the terminal is real-time without
   // polling. The static snapshot still comes from the query.
-  const [liveOutput, setLiveOutput] = useStoreState('')
+  const [liveOutput, setLiveOutput] = useState('')
   const [foregroundLogMode, setForegroundLogMode] =
-    useStoreState<ForegroundLogMode>('simple')
-  const [foregroundLogQuery, setForegroundLogQuery] = useStoreState('')
-  const [foregroundLogLevels, setForegroundLogLevels] = useStoreState<
+    useState<ForegroundLogMode>('simple')
+  const [foregroundLogQuery, setForegroundLogQuery] = useState('')
+  const [foregroundLogLevels, setForegroundLogLevels] = useState<
     ForegroundLogLevel[]
   >([])
   const [foregroundLogDomainsSelected, setForegroundLogDomainsSelected] =
-    useStoreState<ForegroundLogDomain[]>([])
+    useState<ForegroundLogDomain[]>([])
   const [foregroundLogFiltersOpen, setForegroundLogFiltersOpen] =
-    useStoreState(false)
-  const [expandedForegroundRepeats, setExpandedForegroundRepeats] =
-    useStoreState<string[]>([])
-  const [foregroundLogContextIndex, setForegroundLogContextIndex] =
-    useStoreState<number | null>(null)
-  const [pendingForegroundLogCount, setPendingForegroundLogCount] =
-    useStoreState(0)
+    useState(false)
+  const [expandedForegroundRepeats, setExpandedForegroundRepeats] = useState<
+    string[]
+  >([])
+  const [foregroundLogContextIndex, setForegroundLogContextIndex] = useState<
+    number | null
+  >(null)
+  const [pendingForegroundLogCount, setPendingForegroundLogCount] = useState(0)
   const previousForegroundLogRef = useRef('')
   // A task ID is allocated for every foreground/development launch. Keep it
   // beside the live buffer so output from a new launch never joins the old
@@ -99,7 +117,10 @@ export function ReadonlyConsole({
     : ''
   const message = runError || liveOutput
   const normalizeLog = useMemo(createForegroundLogNormalizer, [])
-  const rawForegroundLogItems = useMemo(() => normalizeLog(message), [message, normalizeLog])
+  const rawForegroundLogItems = useMemo(
+    () => normalizeLog(message),
+    [message, normalizeLog]
+  )
   const foregroundLogItems = useMemo(() => {
     const modeVisible = rawForegroundLogItems.filter(
       item =>
@@ -455,33 +476,39 @@ export function ReadonlyConsole({
               ]
             }
           </button>
-          <button
-            className="icon-button size-8 p-0"
+          <Button
+            variant="icon"
+            size="inherit"
+            className="size-8 p-0"
             disabled={!rawForegroundLogItems.length}
             onClick={copyForegroundLog}
             aria-label="复制脱敏运行日志"
             title="复制脱敏日志"
           >
             <ClipboardList className="size-4" />
-          </button>
-          <button
-            className="icon-button size-8 p-0"
+          </Button>
+          <Button
+            variant="icon"
+            size="inherit"
+            className="size-8 p-0"
             disabled={!rawForegroundLogItems.length}
             onClick={downloadForegroundLog}
             aria-label="下载脱敏运行日志"
             title="下载脱敏日志"
           >
             <Download className="size-4" />
-          </button>
-          <button
-            className="icon-button size-8 p-0"
+          </Button>
+          <Button
+            variant="icon"
+            size="inherit"
+            className="size-8 p-0"
             disabled={isFetching}
             onClick={() => void load({ root, taskId, refresh: true })}
             aria-label="刷新运行日志"
             title="刷新"
           >
             <RefreshCw className="size-4" />
-          </button>
+          </Button>
         </div>
       }
     >
@@ -510,7 +537,7 @@ export function ReadonlyConsole({
               <section className="smart-log-filter-panel" aria-label="日志筛选">
                 <div className="flex items-center gap-2">
                   <Search className="size-3.5 shrink-0 text-slate-400" />
-                  <input
+                  <TextInput
                     value={foregroundLogQuery}
                     onChange={event =>
                       setForegroundLogQuery(event.target.value)
@@ -518,9 +545,11 @@ export function ReadonlyConsole({
                     placeholder="搜索当前会话（已脱敏）"
                     aria-label="搜索日志"
                   />
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="inherit"
                     type="button"
-                    className="text-button text-[11px]"
+                    className="text-[11px]"
                     onClick={() => {
                       setForegroundLogQuery('')
                       setForegroundLogLevels([])
@@ -528,7 +557,7 @@ export function ReadonlyConsole({
                     }}
                   >
                     清除
-                  </button>
+                  </Button>
                 </div>
                 <div className="smart-log-filter-row">
                   <small>级别</small>

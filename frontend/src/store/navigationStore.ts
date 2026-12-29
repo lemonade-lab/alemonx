@@ -1,6 +1,4 @@
-import { preferenceStorage } from '../lib/desktopPreferences'
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { persistReducer } from 'redux-persist'
+import { updateWorkbench } from './guideStore'
 
 // Only navigation preferences belong here. Form contents, credentials, pending
 // actions and fetched service data remain in their existing transient stores.
@@ -80,51 +78,27 @@ export function migrateNavigationValues(
       .slice(-maxEntries)
       .map(([key, entry]) => [
         key,
-        (entry === 'branch' || entry === 'remote') && JSON.parse(key)[0] === 'git.tab'
+        (entry === 'branch' || entry === 'remote') &&
+        JSON.parse(key)[0] === 'git.tab'
           ? 'commit'
           : entry
       ])
   )
 }
-const slice = createSlice({
-  name: 'navigation',
-  initialState: { values: {} } as NavigationState,
-  reducers: {
-    setNavigationValue(
-      state,
-      action: PayloadAction<{ key: string; value: NavigationValue }>
-    ) {
-      const { key, value } = action.payload
-      if (!validEntry(key, value) || state.values[key] === value) return
-      delete state.values[key]
-      state.values[key] = value
-      const oldest = Object.keys(state.values)[0]
-      if (Object.keys(state.values).length > maxEntries)
-        delete state.values[oldest]
-    }
-  }
-})
-export const { setNavigationValue } = slice.actions
-export const persistedNavigation = persistReducer(
-  {
-    key: 'alemonx-navigation',
-    version: 3,
-    storage: {
-      getItem: (key: string) => Promise.resolve(preferenceStorage.getItem(key)),
-      setItem: (key: string, value: string) =>
-        Promise.resolve(preferenceStorage.setItem(key, value)),
-      removeItem: (key: string) => Promise.resolve(preferenceStorage.removeItem(key))
-    },
-    whitelist: ['values'],
-    migrate: async state =>
-      state
-        ? {
-            ...state,
-            values: migrateNavigationValues(
-              (state as typeof state & Partial<NavigationState>).values
-            )
-          }
-        : state
-  },
-  slice.reducer
-)
+export const navigationDefaults = { values: {} } as NavigationState
+
+export function setNavigationValue(payload: {
+  key: string
+  value: NavigationValue
+}) {
+  updateWorkbench(root => {
+    const state = root.navigation
+    const { key, value } = payload
+    if (!validEntry(key, value) || state.values[key] === value) return
+    delete state.values[key]
+    state.values[key] = value
+    const oldest = Object.keys(state.values)[0]
+    if (Object.keys(state.values).length > maxEntries)
+      delete state.values[oldest]
+  })
+}

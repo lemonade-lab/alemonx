@@ -29,8 +29,19 @@ export function Tabs<T extends string>({
   variant = 'underline',
   className
 }: TabsProps<T>) {
+  const focusID =
+    items.find(item => item.id === value && !item.disabled)?.id ??
+    items.find(item => !item.disabled)?.id
+
   function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
     const { key } = event
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing
+    )
+      return
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return
 
     const tabs = Array.from(
@@ -47,7 +58,7 @@ export function Tabs<T extends string>({
     if (key === 'ArrowRight') next = (current + 1) % tabs.length
     event.preventDefault()
     tabs[next].focus()
-    tabs[next].click()
+    if (tabs[next].getAttribute('aria-selected') !== 'true') tabs[next].click()
   }
 
   const tabClassName = (active: boolean) =>
@@ -71,7 +82,7 @@ export function Tabs<T extends string>({
       )}
       role="tablist"
       aria-label={ariaLabel}
-      onKeyDown={idPrefix ? navigateTabs : undefined}
+      onKeyDown={navigateTabs}
     >
       {items.map(item => {
         const active = value === item.id
@@ -84,7 +95,7 @@ export function Tabs<T extends string>({
             role="tab"
             aria-selected={active}
             aria-controls={idPrefix && `${idPrefix}-panel-${item.id}`}
-            tabIndex={idPrefix ? (active ? 0 : -1) : undefined}
+            tabIndex={item.id === focusID ? 0 : -1}
             disabled={item.disabled}
             onClick={() => onChange(item.id)}
           >

@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowUp } from 'lucide-react'
-import { useStoreState } from '../../store/guideStore'
+import { TextInput } from '../ui/fields'
+import { useState } from 'react'
+import { ArrowDown, ArrowUp } from '../icons'
 import {
   useTestSystemNetworkMirrorMutation,
   type SystemNetworkDefinition,
@@ -20,13 +21,13 @@ export function NetworkMirrorsDialog({
   onSave: (next: SystemNetworkSettings) => Promise<void>
   onClose: () => void
 }) {
-  const [entries, setEntries] = useStoreState(
+  const [entries, setEntries] = useState(
     settings.automatic.groups.find(g => g.id === group.id)?.candidates || []
   )
-  const [testing, setTesting] = useStoreState<string | null>(null)
-  const [feedback, setFeedback] = useStoreState<Record<string, string>>({})
-  const [saving, setSaving] = useStoreState(false)
-  const [error, setError] = useStoreState('')
+  const [testing, setTesting] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
   const [testMirror] = useTestSystemNetworkMirrorMutation()
   const busy = saving || testing !== null
 
@@ -117,7 +118,7 @@ export function NetworkMirrorsDialog({
         <div key={i} role="group" aria-label={`镜像 ${i + 1}`}>
           <label className="grid gap-1 text-sm">
             镜像 {i + 1}
-            <input
+            <TextInput
               className={networkInputClass}
               disabled={busy}
               value={entry}

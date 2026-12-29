@@ -4,7 +4,7 @@ import { useNavigationState } from '../hooks/useNavigationState'
 import { useIsMobileViewport } from '../hooks/useIsMobileViewport'
 import { Modal } from './Modal'
 import { Button } from './Button'
-import { X } from 'lucide-react'
+import { X } from './icons'
 
 const listLimits = { min: 17, max: 35, initial: 20 }
 

@@ -7,7 +7,7 @@ import {
   Monitor,
   Send,
   Smartphone
-} from 'lucide-react'
+} from '../../components/icons'
 
 export const guideIcons: Record<string, ReactNode> = {
   install: <Download />,

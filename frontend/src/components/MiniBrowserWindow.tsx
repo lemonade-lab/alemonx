@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { ArrowLeft, ArrowRight, Globe2, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { Button } from './Button'
+import { TextInput } from './ui/fields'
+import { useWorkbench } from '../store/guideStore'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Globe2, Plus, RefreshCw, Search, X } from './icons'
 import { DesktopWindow } from './DesktopWindow'
 import meLogo from '../assets/images/me.png'
 import { recordBrowserSite } from '../store/browserRecentStore'
@@ -153,8 +155,8 @@ export function MiniBrowserWindow({
   onActivate: () => void
   onCommandConsumed: (id: string) => void
 }) {
-  const dispatch = useDispatch()
-  const recentSites = useSelector((state: RootState) => state.browserRecent.sites)
+
+  const recentSites = useWorkbench((state: RootState) => state.browserRecent.sites)
   const [homeQuery, setHomeQuery] = useState('')
   // Directly opening the browser gets one blank tab. A concrete navigation is
   // itself the first tab, so service and plugin launches never leave a spare
@@ -400,8 +402,7 @@ export function MiniBrowserWindow({
         }
       }
       setError('')
-      const recentSite = recordBrowserSite(next)
-      if (recentSite) dispatch(recentSite)
+      recordBrowserSite(next)
       const nextHistory = shouldOpenNewTab
         ? [next.href]
         : activeTab.history.slice(0, activeTab.historyIndex + 1)
@@ -500,30 +501,52 @@ export function MiniBrowserWindow({
       // workbench document; their address stays as the user entered it.
     }
   }
+  const closeTab = (id: string) => {
+    const index = tabs.findIndex(tab => tab.id === id)
+    if (index < 0) return
+    const remaining = tabs.filter(tab => tab.id !== id)
+    window.dispatchEvent(
+      new CustomEvent('alx-browser-tab-closed', { detail: { id } })
+    )
+    if (remaining.length === 0) {
+      const home = createBrowserHomeTab()
+      setTabs([home])
+      setActiveTabID(home.id)
+      setHomeQuery('')
+      setError('')
+      return
+    }
+    setTabs(remaining)
+    if (id === activeTabID)
+      setActiveTabID(remaining[Math.max(0, index - 1)]?.id ?? '')
+  }
+  const consumeCommand = useEffectEvent((command: BrowserCommand) => {
+    onCommandConsumed(command.id)
+    if (command.kind === 'close' && command.tabID) {
+      closeTab(command.tabID)
+      return
+    }
+    if (command.kind === 'open' && command.url) {
+      if (command.source === 'workbench') {
+        openWorkbenchPage(
+          command.url,
+          command.newTab === true,
+          command.tabID
+        )
+        return
+      }
+      void navigate(
+        command.url,
+        command.newTab === true,
+        command.tabID
+      )
+    }
+  })
   useEffect(() => {
     if (!browserCommand || browserCommand.id === lastBrowserCommandID.current)
       return
     lastBrowserCommandID.current = browserCommand.id
-    onCommandConsumed(browserCommand.id)
-    if (browserCommand.kind === 'close' && browserCommand.tabID) {
-      closeTab(browserCommand.tabID)
-      return
-    }
-    if (browserCommand.kind === 'open' && browserCommand.url) {
-      if (browserCommand.source === 'workbench') {
-        openWorkbenchPage(
-          browserCommand.url,
-          browserCommand.newTab === true,
-          browserCommand.tabID
-        )
-        return
-      }
-      navigate(
-        browserCommand.url,
-        browserCommand.newTab === true,
-        browserCommand.tabID
-      )
-    }
+    consumeCommand(browserCommand)
   }, [browserCommand])
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -591,25 +614,6 @@ export function MiniBrowserWindow({
     }, 800)
     return () => window.clearInterval(timer)
   }, [tabs])
-  const closeTab = (id: string) => {
-    const index = tabs.findIndex(tab => tab.id === id)
-    if (index < 0) return
-    const remaining = tabs.filter(tab => tab.id !== id)
-    window.dispatchEvent(
-      new CustomEvent('alx-browser-tab-closed', { detail: { id } })
-    )
-    if (remaining.length === 0) {
-      const home = createBrowserHomeTab()
-      setTabs([home])
-      setActiveTabID(home.id)
-      setHomeQuery('')
-      setError('')
-      return
-    }
-    setTabs(remaining)
-    if (id === activeTabID)
-      setActiveTabID(remaining[Math.max(0, index - 1)]?.id ?? '')
-  }
   const openHomeTab = () => {
     const homeTab = createBrowserHomeTab()
     setTabs(current => [...current, homeTab])
@@ -654,15 +658,15 @@ export function MiniBrowserWindow({
                 </button>
               </div>
             ))}
-            <button
-              className="icon-button size-8 shrink-0 p-0"
+            <Button variant="icon" size="inherit"
+              className="size-8 shrink-0 p-0"
               type="button"
               onClick={openHomeTab}
               aria-label="新建标签页"
               title="新建标签页"
             >
               <Plus className="size-4" />
-            </button>
+            </Button>
           </div>
         ) : undefined
       }
@@ -692,8 +696,8 @@ export function MiniBrowserWindow({
               void navigate()
             }}
           >
-            <button
-              className="icon-button size-8 shrink-0 p-0"
+            <Button variant="icon" size="inherit"
+              className="size-8 shrink-0 p-0"
               type="button"
               onClick={() => navigateHistory(-1)}
               disabled={historyIndex <= 0}
@@ -701,9 +705,9 @@ export function MiniBrowserWindow({
               title="后退"
             >
               <ArrowLeft className="size-4" />
-            </button>
-            <button
-              className="icon-button size-8 shrink-0 p-0"
+            </Button>
+            <Button variant="icon" size="inherit"
+              className="size-8 shrink-0 p-0"
               type="button"
               onClick={() => navigateHistory(1)}
               disabled={historyIndex >= history.length - 1}
@@ -711,9 +715,9 @@ export function MiniBrowserWindow({
               title="前进"
             >
               <ArrowRight className="size-4" />
-            </button>
-            <button
-              className="icon-button size-8 shrink-0 p-0"
+            </Button>
+            <Button variant="icon" size="inherit"
+              className="size-8 shrink-0 p-0"
               type="button"
               onClick={() =>
                 updateActiveTab(tab => ({
@@ -725,8 +729,8 @@ export function MiniBrowserWindow({
               title="刷新"
             >
               <RefreshCw className="size-4" />
-            </button>
-            <input
+            </Button>
+            <TextInput
               className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
               value={query}
               onChange={event => setQuery(event.target.value)}
@@ -788,7 +792,7 @@ export function MiniBrowserWindow({
                 />
                 <div className="flex items-center rounded-full border border-slate-300 bg-white px-4 shadow-sm transition-shadow focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100 dark:border-slate-600 dark:bg-slate-800 dark:focus-within:ring-brand-900/40">
                   <Plus className="mr-3 size-5 shrink-0 text-slate-700 dark:text-slate-300" />
-                  <input
+                  <TextInput
                     className="h-12 min-w-0 flex-1 bg-transparent text-base text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
                     value={query}
                     onChange={event => setQuery(event.target.value)}

@@ -1,0 +1,291 @@
+/* Phone is a first-class layout, rather than a shrunken desktop window. */
+@media (max-width: 700px) {
+  .floating-window {
+    border-radius: 0 !important;
+    height: 100dvh !important;
+    left: 0 !important;
+    max-height: none !important;
+    top: 0 !important;
+    width: 100vw !important;
+  }
+
+  .floating-window-header {
+    cursor: default;
+    min-height: 56px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .floating-window-header .icon-button,
+  .floating-window-header > div:last-child > button,
+  .primary-button,
+  .secondary-button,
+  .danger-button,
+  .icon-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .text-button {
+    min-height: 40px;
+  }
+
+  [data-sidebar-window-body] {
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  [data-sidebar-window-shell] {
+    min-width: 0;
+  }
+
+  [data-sidebar-window-sidebar] {
+    padding-bottom: 10px;
+    padding-top: 10px;
+  }
+
+  [data-sidebar-window-nav] > button,
+  [data-sidebar-window-side-actions] button {
+    min-height: 44px;
+  }
+
+  .topbar-popover,
+  .environment-panel,
+  .operation-tasks-popover,
+  .agent-composer-popup {
+    max-height: calc(100dvh - 24px);
+    max-width: calc(100vw - 24px);
+    overflow: auto;
+  }
+
+  .operation-tasks-popover,
+  .agent-composer-popup {
+    max-height: min(70dvh, 520px);
+    overflow: auto;
+  }
+
+  .agent-question-preview,
+  .topbar-popover {
+    max-height: calc(100dvh - 24px);
+    max-width: calc(100vw - 24px);
+    overflow: auto;
+  }
+
+  .runtime-overview .grid-cols-3,
+  .runtime-overview .grid-cols-2,
+  .robot-config-fields,
+  .env-config-entry,
+  .git-workspace-content .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .smart-log-filter-panel,
+  .readonly-console-body,
+  .workspace-content,
+  .agent-thread {
+    min-width: 0;
+  }
+
+  .git-workspace-dialog,
+  .app-embed-window {
+    height: 100dvh;
+  }
+
+  /* A dialog body, not the document, owns overflow on short screens. */
+  [role='dialog'] > :is(.overflow-auto, .overflow-y-auto),
+  .readonly-console-body,
+  .smart-log-filter-panel,
+  .git-diff-body,
+  pre {
+    overscroll-behavior: contain;
+  }
+}
+/* Floating application windows stay above the workbench without replacing it. */
+.git-workspace-backdrop,
+.app-embed-backdrop {
+  background: transparent !important;
+  padding: 0 !important;
+  pointer-events: none;
+}
+.git-workspace-dialog,
+.app-embed-window {
+  max-height: none;
+  max-width: none;
+  pointer-events: auto;
+  position: fixed;
+}
+.git-workspace-header,
+.app-embed-header {
+  cursor: grab;
+  user-select: none;
+}
+.git-workspace-header:active,
+.app-embed-header:active {
+  cursor: grabbing;
+}
+/* Keep these declarations last: the legacy stylesheet was assembled in
+ * feature order, while container queries must win over its viewport rules. */
+.git-commit-heading {
+  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.git-commit-summary {
+  grid-column: auto;
+}
+.git-tag-panel {
+  container: git-tag-panel / inline-size;
+}
+.git-tag-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container git-tag-panel (min-width: 30rem) {
+  .git-tag-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  }
+}
+.account-create-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.npmrc-config-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.env-config-entry {
+  grid-template-columns: minmax(150px, 0.85fr) auto minmax(180px, 1.4fr) auto;
+}
+.env-config-equals {
+  display: inline;
+}
+.env-config-remove {
+  justify-self: auto;
+}
+@container robot-panel (max-width: 1179px) {
+  .account-create-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container robot-panel (max-width: 759px) {
+  .account-create-fields,
+  .npmrc-config-fields,
+  .env-config-entry,
+  .robot-config-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .env-config-equals {
+    display: none;
+  }
+
+  .env-config-remove {
+    justify-self: end;
+  }
+}
+@container desktop-window (max-width: 759px) {
+  .git-commit-heading {
+    grid-template-columns: 1fr;
+  }
+
+  .git-commit-summary {
+    grid-column: auto;
+  }
+
+  .git-commit-heading .primary-button {
+    width: 100%;
+  }
+
+  .git-remote-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .git-remote-form > input:first-child,
+  .git-remote-actions {
+    width: 100%;
+  }
+
+  .git-remote-actions > button {
+    flex: 1 1 0;
+  }
+}
+@container workbench-window (max-width: 1179px) {
+  .console-page {
+    grid-template-columns: minmax(0, 1fr) 248px;
+  }
+  .control-dock {
+    padding: 14px;
+  }
+  .dashboard-toolbar {
+    gap: 8px;
+  }
+  .dashboard-toolbar .header-global-actions {
+    gap: 6px;
+  }
+  .dashboard-toolbar .developer-mode-toggle span,
+  .dashboard-toolbar .environment-control span {
+    display: none;
+  }
+  .dashboard-toolbar .developer-mode-toggle,
+  .dashboard-toolbar .environment-control {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+}
+/* Keep the rail's tablet arrangement independent from the robot panel's phone layout. */
+@container workbench-window (max-width: 940px) {
+  .console-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .console-layout.sidebar-collapsed {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .console-layout .project-rail {
+    border-bottom: 1px solid var(--theme-border-default);
+    border-right: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 40vh;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: overlay;
+  }
+}
+.workbench-tools-menu {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  z-index: var(--workbench-menu-layer, 60);
+  width: min(190px, calc(100vw - 24px));
+  padding: 5px;
+  border: 1px solid var(--theme-border-default);
+  border-radius: 16px;
+  background: var(--theme-surface-panel);
+  box-shadow: var(--theme-shadow-pop);
+}
+.workbench-tools-menu[hidden] { display: none; }
+.workbench-tools-menu .workbench-action-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--theme-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  box-shadow: none;
+}
+.workbench-tools-menu .workbench-action-item > svg {
+  width: 1rem;
+  height: 1rem;
+}
+.workbench-tools-menu .workbench-action-item:is(:focus-visible, [aria-expanded='true'], :hover:not(:disabled)) {
+  background: var(--theme-surface-hover);
+}

@@ -1,4 +1,4 @@
-import './styles.css'
+import './styles/base.css'
 import { restoreDesktopPreferences } from './lib/desktopPreferences'
 import { readAuthStatus } from './lib/workbenchAuth'
 import { prepareWorkbenchRoute } from './lib/workbenchRoutes'

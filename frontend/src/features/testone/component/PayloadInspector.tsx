@@ -1,12 +1,14 @@
-import { useMemo, useCallback, useState } from 'react';
-import type { MessageItem } from '@testone/typing';
-import dayjs from 'dayjs';
-import { Modal } from '../../../components/Modal';
+import { formatPayload } from '@testone/core/formatPayload'
+import { Tabs } from '../../../components/Tabs'
+import { useId, useState } from 'react'
+import type { MessageItem } from '@testone/typing'
+import dayjs from 'dayjs'
+import { Modal } from '../../../components/Modal'
 
 interface PayloadInspectorProps {
-  item: MessageItem | null;
-  open: boolean;
-  onClose: () => void;
+  item: MessageItem | null
+  open: boolean
+  onClose: () => void
 }
 
 export default function PayloadInspector({
@@ -14,31 +16,23 @@ export default function PayloadInspector({
   open,
   onClose
 }: PayloadInspectorProps) {
-  const [tab, setTab] = useState<'formatted' | 'raw'>('formatted');
+  const prefix = useId()
+  const [copyStatus, setCopyStatus] = useState('')
+  const [tab, setTab] = useState<'formatted' | 'raw'>('formatted')
 
-  const rawJson = useMemo(() => {
-    if (!item) return '';
-    try {
-      return JSON.stringify(item, null, 2);
-    } catch {
-      return String(item);
-    }
-  }, [item]);
+  const rawJson = item ? formatPayload(item) : ''
 
-  const dataJson = useMemo(() => {
-    if (!item?.data) return '';
-    try {
-      return JSON.stringify(item.data, null, 2);
-    } catch {
-      return String(item.data);
-    }
-  }, [item]);
+  const dataJson = item?.data ? formatPayload(item.data) : ''
 
-  const onCopy = useCallback((text: string) => {
-    navigator.clipboard.writeText(text).catch(() => {});
-  }, []);
+  const onCopy = (text: string) => {
+    void navigator.clipboard?.writeText(text).then(
+      () => setCopyStatus('已复制'),
+      () => setCopyStatus('请手动复制')
+    )
+    if (!navigator.clipboard) setCopyStatus('请手动复制')
+  }
 
-  if (!open || !item) return null;
+  if (!open || !item) return null
 
   return (
     <Modal
@@ -47,15 +41,17 @@ export default function PayloadInspector({
       ariaLabel="消息结构查看器"
       className="testone-modal-surface bg-black/40"
     >
-      <div
-        className="modal-surface modal-surface-flush flex w-[min(520px,calc(100vw-32px))] max-h-[calc(100dvh-32px)] flex-col"
-      >
+      <div className="modal-surface modal-surface-flush flex w-[min(520px,calc(100vw-32px))] max-h-[calc(100dvh-32px)] flex-col">
         {/* 头部 */}
         <header className="flex items-center justify-between px-4 py-2 border-b border-[var(--panel-border)]">
           <span className="text-sm font-semibold">消息结构查看器</span>
           <button
             className="text-xs px-2 py-0.5 rounded hover:opacity-80"
-            onClick={onClose}
+            aria-label="关闭消息结构查看器"
+            onClick={() => {
+              setCopyStatus('')
+              onClose()
+            }}
           >
             ✕
           </button>
@@ -98,28 +94,22 @@ export default function PayloadInspector({
 
         {/* Tab 切换 */}
         <div className="flex border-b border-[var(--panel-border)]">
-          <button
-            className={
-              'px-4 py-1 text-xs font-semibold border-b-2 transition-colors ' +
-              (tab === 'formatted'
-                ? 'border-transparent bg-(--theme-accent-soft) text-(--theme-accent-text)'
-                : 'border-transparent')
-            }
-            onClick={() => setTab('formatted')}
-          >
-            DataEnums[]
-          </button>
-          <button
-            className={
-              'px-4 py-1 text-xs font-semibold border-b-2 transition-colors ' +
-              (tab === 'raw'
-                ? 'border-transparent bg-(--theme-accent-soft) text-(--theme-accent-text)'
-                : 'border-transparent')
-            }
-            onClick={() => setTab('raw')}
-          >
-            完整消息体
-          </button>
+          <Tabs<'formatted' | 'raw'>
+            ariaLabel="消息数据格式"
+            idPrefix={prefix}
+            value={tab}
+            items={[
+              { id: 'formatted', label: 'DataEnums[]' },
+              { id: 'raw', label: '完整消息体' }
+            ]}
+            onChange={value => {
+              setTab(value)
+              setCopyStatus('')
+            }}
+          />
+          <span role="status" className="self-center text-xs">
+            {copyStatus}
+          </span>
           <button
             className="ml-auto text-xs px-2 py-0.5 mr-2 rounded bg-[var(--button-background)] text-[var(--button-foreground)] hover:opacity-80"
             onClick={() => onCopy(tab === 'formatted' ? dataJson : rawJson)}
@@ -129,7 +119,13 @@ export default function PayloadInspector({
         </div>
 
         {/* 内容 */}
-        <div className="flex-1 overflow-auto scrollbar p-2">
+        <div
+          role="tabpanel"
+          tabIndex={0}
+          id={`${prefix}-panel-${tab}`}
+          aria-labelledby={`${prefix}-tab-${tab}`}
+          className="flex-1 overflow-auto scrollbar p-2"
+        >
           {tab === 'formatted' ? (
             <div className="space-y-1">
               {item.data?.map((segment, i) => (
@@ -167,5 +163,5 @@ export default function PayloadInspector({
         </div>
       </div>
     </Modal>
-  );
+  )
 }

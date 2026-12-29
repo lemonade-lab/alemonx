@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, CheckCircle2, Globe, Info, X, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Globe, Info, X, XCircle } from './icons'
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { DesktopWindow } from './DesktopWindow'
@@ -52,8 +52,10 @@ const toastIcon: Record<HostToast['type'], ReactNode> = {
 
 const toastIconClass: Record<HostToast['type'], string> = {
   info: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-  success: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  warning: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  success:
+    'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  warning:
+    'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   error: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
 }
 
@@ -76,6 +78,15 @@ export function PluginWebviewWindow({
   onActivate: () => void
   onFrame?: (id: string, win: Window | null) => void
 }) {
+  const [attempt, retry] = useState(0)
+  const [ready, setReady] = useState('')
+  const [timeoutID, setTimeoutID] = useState('')
+  const request = JSON.stringify([webview.id, webview.src, attempt])
+  useEffect(() => {
+    if (ready === request) return
+    const timer = window.setTimeout(() => setTimeoutID(request), 15000)
+    return () => window.clearTimeout(timer)
+  }, [request, ready])
   const frameRef = useRef<HTMLIFrameElement>(null)
   const registerFrame = useCallback(() => {
     onFrame?.(webview.id, frameRef.current?.contentWindow ?? null)
@@ -83,7 +94,7 @@ export function PluginWebviewWindow({
   useEffect(() => {
     registerFrame()
     return () => onFrame?.(webview.id, null)
-  }, [onFrame, registerFrame, webview.id])
+  }, [onFrame, registerFrame, webview.id, request])
   return (
     <DesktopWindow
       id={`plugin-webview-${webview.id}`}
@@ -104,13 +115,34 @@ export function PluginWebviewWindow({
       height={webview.height}
     >
       <div className="min-h-0 flex-1 bg-white dark:bg-slate-900">
+        {ready !== request && (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 p-2 text-xs text-(--theme-text-secondary)"
+          >
+            {timeoutID === request ? (
+              <>
+                {webview.title} 加载时间较长
+                <Button size="sm" onClick={() => retry(n => n + 1)}>
+                  重试
+                </Button>
+              </>
+            ) : (
+              `正在加载${webview.title}…`
+            )}
+          </div>
+        )}
         <iframe
+          key={request}
           ref={frameRef}
           className="h-full w-full border-0"
           src={webview.src}
           title={webview.title}
           referrerPolicy="no-referrer"
-          onLoad={registerFrame}
+          onLoad={() => {
+            registerFrame()
+            setReady(request)
+          }}
         />
       </div>
     </DesktopWindow>
@@ -131,7 +163,6 @@ export function HostPluginAlert({
   confirmText?: string
   onClose: () => void
 }) {
-  useEscapeToClose(open, onClose)
   if (!open) return null
   return (
     <Modal
@@ -180,8 +211,6 @@ export function HostPluginModal({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  useEscapeToClose(request !== null && !busy, onCancel)
-  useFocusDialog(request !== null)
   const handleCancel = busy ? () => undefined : onCancel
   const handleConfirm = busy ? () => undefined : onConfirm
   return (
@@ -196,35 +225,6 @@ export function HostPluginModal({
       onCancel={handleCancel}
     />
   )
-}
-
-function useEscapeToClose(active: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!active) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [active, onClose])
-}
-
-// Moves focus into the topmost host dialog so keyboard interaction (including
-// Escape) targets the dialog instead of the plugin iframe behind it.
-function useFocusDialog(active: boolean) {
-  useEffect(() => {
-    if (!active) return
-    const frame = window.requestAnimationFrame(() => {
-      const dialogs = document.querySelectorAll<HTMLElement>(
-        '[role="dialog"][aria-modal="true"]'
-      )
-      const dialog = dialogs[dialogs.length - 1]
-      dialog?.querySelector<HTMLButtonElement>('button')?.focus()
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [active])
 }
 
 /**
@@ -288,12 +288,32 @@ function HostToastCard({
   onDismiss: (id: string) => void
   onAction?: () => void
 }) {
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   useEffect(() => {
+    if (hovered || focused) return
     const timer = window.setTimeout(() => onDismiss(toast.id), toast.duration)
     return () => window.clearTimeout(timer)
-  }, [onDismiss, toast.duration, toast.id, toast.title, toast.type])
+  }, [
+    hovered,
+    focused,
+    onDismiss,
+    toast.duration,
+    toast.id,
+    toast.title,
+    toast.type
+  ])
   return (
-    <div className="plugin-host-toast pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-xl border border-(--theme-border-default) bg-(--theme-surface-panel) px-3 py-2.5">
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setFocused(false)
+      }}
+      className="plugin-host-toast pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-xl border border-(--theme-border-default) bg-(--theme-surface-panel) px-3 py-2.5"
+    >
       <i
         className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full ${toastIconClass[toast.type]}`}
       >

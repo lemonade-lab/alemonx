@@ -6,7 +6,7 @@ const MarkdownContent = lazy(() => import('markdown-to-jsx'))
 
 export function DeferredMarkdown(props: ComponentProps<typeof Markdown>) {
   return (
-    <DeferredPanel label="文档">
+    <DeferredPanel label="文档" preview>
       <MarkdownContent {...props} />
     </DeferredPanel>
   )

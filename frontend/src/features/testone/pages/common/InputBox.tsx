@@ -1,21 +1,14 @@
-import * as _ from 'lodash-es';
+import { CheckCircleIcon, ClearIcon, CloseCircleIcon, CloseIcon, KeyIcon, OrderedListIcon, SendIcon } from '../../../../components/icons';
 import SlateTextarea from '@testone/component/SlateTextarea';
 import CommandList from '@testone/component/CommandList';
 import PopoverBox from '@testone/ui/PopoverBox';
-import ClearOutlined from '@ant-design/icons/ClearOutlined';
-import OrderedListOutlined from '@ant-design/icons/OrderedListOutlined';
-import KeyOutlined from '@ant-design/icons/KeyOutlined';
-import SendOutlined from '@ant-design/icons/SendOutlined';
-import CloseOutlined from '@ant-design/icons/CloseOutlined';
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { Command, User, Channel } from '@testone/typing';
 import {
   closeImageCompression,
   isImageCompressionOpen,
   openImageCompression
 } from '@testone/core/imageStore';
-import CheckCircleOutlined from '@ant-design/icons/CheckCircleOutlined';
-import CloseCircleOutlined from '@ant-design/icons/CloseCircleOutlined';
 import { Message } from '@testone/core/message';
 import type { Descendant } from 'slate';
 import type { DataEnums } from '@testone/typing';
@@ -209,58 +202,55 @@ const InputBox = ({
       (pageType === 'private' && ev.scope === 'private')
   );
 
-  const sendSpecialEvent = useCallback(
-    (ev: SpecialEventDef) => {
-      if (!connected) {
-        Message.warning('请先连接到服务端');
-        return;
-      }
-      if (!currentUser) {
-        Message.warning('缺少当前用户信息');
-        return;
-      }
-      const needChannel = ev.scope === 'public' || ev.scope === 'both';
-      if (needChannel && !currentChannel) {
-        Message.warning('该事件需要先选择频道');
-        return;
-      }
+  const sendSpecialEvent = (ev: SpecialEventDef) => {
+    if (!connected) {
+      Message.warning('请先连接到服务端');
+      return;
+    }
+    if (!currentUser) {
+      Message.warning('缺少当前用户信息');
+      return;
+    }
+    const needChannel = ev.scope === 'public' || ev.scope === 'both';
+    if (needChannel && !currentChannel) {
+      Message.warning('该事件需要先选择频道');
+      return;
+    }
 
-      const UserKey = userHashKey({
-        Platform,
-        UserId: currentUser.UserId
-      });
+    const UserKey = userHashKey({
+      Platform,
+      UserId: currentUser.UserId
+    });
 
-      const payload: Record<string, unknown> = {
-        name: ev.name,
-        Platform,
-        UserId: currentUser.UserId,
-        UserKey,
-        UserName: currentUser.UserName,
-        UserAvatar: currentUser.UserAvatar,
-        IsMaster: currentUser.IsMaster ?? false,
-        IsBot: false,
-        MessageId: Date.now().toString(),
-        CreateAt: Date.now(),
-        value: null
-      };
+    const payload: Record<string, unknown> = {
+      name: ev.name,
+      Platform,
+      UserId: currentUser.UserId,
+      UserKey,
+      UserName: currentUser.UserName,
+      UserAvatar: currentUser.UserAvatar,
+      IsMaster: currentUser.IsMaster ?? false,
+      IsBot: false,
+      MessageId: Date.now().toString(),
+      CreateAt: Date.now(),
+      value: null
+    };
 
-      if (needChannel && currentChannel) {
-        payload.ChannelId = currentChannel.ChannelId;
-        payload.GuildId = currentChannel.GuildId || currentChannel.ChannelId;
-        payload.tag = currentChannel.ChannelId;
-      }
+    if (needChannel && currentChannel) {
+      payload.ChannelId = currentChannel.ChannelId;
+      payload.GuildId = currentChannel.GuildId || currentChannel.ChannelId;
+      payload.tag = currentChannel.ChannelId;
+    }
 
-      if (ev.needText) {
-        payload.MessageText = eventText;
-        payload.OpenId = (currentUser as any).OpenId || '';
-      }
+    if (ev.needText) {
+      payload.MessageText = eventText;
+      payload.OpenId = (currentUser as any).OpenId || '';
+    }
 
-      safeSend(payload);
-      setEventSent(ev.label);
-      setTimeout(() => setEventSent(null), 1500);
-    },
-    [connected, currentUser, currentChannel, eventText]
-  );
+    safeSend(payload);
+    setEventSent(ev.label);
+    setTimeout(() => setEventSent(null), 1500);
+  };
   const updateImageCompression = () => {
     const open = isImageCompressionOpen();
     if (open) {
@@ -285,7 +275,7 @@ const InputBox = ({
           ⚡ 特殊事件 — {pageType === 'public' ? '群聊' : '私聊'}
         </span>
         <button type="button" className="icon-button size-8 p-0" aria-label="关闭特殊事件" onClick={closeEvents}>
-          <CloseOutlined className="text-xs" />
+          <CloseIcon className="text-xs" />
         </button>
       </div>
       <div className="shrink-0 px-3 py-1.5 border-b border-[var(--panel-border)]">
@@ -313,7 +303,7 @@ const InputBox = ({
             title={ev.name}
           >
             <span className="font-medium text-[var(--editor-foreground)]">
-              <SendOutlined className="mr-1 text-[10px]" />
+              <SendIcon className="mr-1 text-[10px]" />
               {ev.label}
             </span>
             <span className="text-[10px] text-[var(--descriptionForeground)] leading-tight">
@@ -350,7 +340,7 @@ const InputBox = ({
               className="flex cursor-pointer gap-1"
               onClick={() => onSelect()}
             >
-              <OrderedListOutlined />
+              <OrderedListIcon />
               选择删除
             </div>
           )}
@@ -360,7 +350,7 @@ const InputBox = ({
                 className="flex cursor-pointer gap-1"
                 onClick={() => onSelect()}
               >
-                <OrderedListOutlined /> 删除所选({selectedCount})
+                <OrderedListIcon /> 删除所选({selectedCount})
               </div>
               <div
                 className="flex justify-end cursor-pointer gap-1 text-xs text-(--theme-text-muted)"
@@ -371,7 +361,7 @@ const InputBox = ({
             </div>
           )}
           <div className="flex cursor-pointer gap-1" onClick={() => onClear()}>
-            <ClearOutlined />
+            <ClearIcon />
             删除所有
           </div>
           <div
@@ -385,9 +375,9 @@ const InputBox = ({
               updateImageCompression();
             }}
           >
-            <KeyOutlined />
+            <KeyIcon />
             资源压缩
-            {open ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
+            {open ? <CheckCircleIcon /> : <CloseCircleIcon />}
           </div>
         </div>
       </PopoverBox>

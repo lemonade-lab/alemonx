@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import cn from 'classnames'
 
 type Props = {
@@ -20,7 +21,9 @@ export function DownloadProgress({
   handoff = false,
   className
 }: Props) {
-  const determinate = typeof progress === 'number' && Number.isFinite(progress)
+  const detailID = useId()
+  const determinate =
+    !handoff && typeof progress === 'number' && Number.isFinite(progress)
   const safeProgress = determinate
     ? Math.max(0, Math.min(100, Math.round(progress)))
     : null
@@ -32,6 +35,7 @@ export function DownloadProgress({
         className
       )}
       aria-live="polite"
+      aria-relevant="additions text"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium">{label}</span>
@@ -42,6 +46,7 @@ export function DownloadProgress({
         className="h-1.5 overflow-hidden rounded-full bg-brand-200/80"
         role="progressbar"
         aria-label={label}
+        aria-describedby={detail ? detailID : undefined}
         aria-valuenow={safeProgress ?? undefined}
         aria-valuemin={determinate ? 0 : undefined}
         aria-valuemax={determinate ? 100 : undefined}
@@ -56,7 +61,9 @@ export function DownloadProgress({
         <div
           className={cn(
             'h-full rounded-full bg-brand-600 transition-[width] duration-200',
-            safeProgress === null && !handoff && 'w-2/5 animate-pulse',
+            safeProgress === null &&
+              !handoff &&
+              'w-2/5 motion-safe:animate-pulse',
             handoff && 'w-full opacity-70'
           )}
           style={
@@ -65,7 +72,9 @@ export function DownloadProgress({
         />
       </div>
       {detail && (
-        <small className="leading-4 text-brand-700/80">{detail}</small>
+        <small id={detailID} className="leading-4 text-brand-700/80">
+          {detail}
+        </small>
       )}
     </div>
   )

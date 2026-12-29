@@ -1,4 +1,4 @@
-import { workspaceApi } from './workspaceApi'
+import { queryEndpoint, mutationEndpoint } from './queryClient'
 import type { SQLConnection } from '../lib/connectModels'
 export type ConnectOperation = {
   connection: SQLConnection
@@ -31,44 +31,45 @@ export type RedisConnection = {
   password: string
   db: number
 }
-export const dataApi = workspaceApi.injectEndpoints({
-  endpoints: build => ({
-    connectSQL: build.mutation<SQLResult, ConnectOperation>({
-      query: body => ({ url: 'data/connect', method: 'POST', body })
-    }),
-    defaultSQLite: build.mutation<{ path: string }, void>({
-      query: () => ({ url: 'data/sqlite/default', method: 'POST', body: {} })
-    }),
-    dataCatalog: build.query<{ sqlite: string[]; redisAddress: string }, void>({
+export const dataApi = {
+  connectSQL: mutationEndpoint<SQLResult, ConnectOperation>('connectSQL', {
+    query: body => ({ url: 'data/connect', method: 'POST', body })
+  }),
+  defaultSQLite: mutationEndpoint<{ path: string }, void>('defaultSQLite', {
+    query: () => ({ url: 'data/sqlite/default', method: 'POST', body: {} })
+  }),
+  dataCatalog: queryEndpoint<{ sqlite: string[]; redisAddress: string }, void>(
+    'dataCatalog',
+    {
       query: () => 'data/catalog',
       providesTags: ['SystemRedis'],
       keepUnusedDataFor: 0
-    }),
-    dataSQL: build.mutation<
-      SQLResult,
-      { path: string; sql: string; write?: boolean; confirmed?: boolean }
-    >({
-      query: body => ({ url: 'data/sql', method: 'POST', body })
-    }),
-    dataRedis: build.mutation<
-      { value: unknown },
-      RedisConnection & {
-        args: string[]
-        confirmed?: boolean
-        expected?: string
-      }
-    >({
-      query: body => ({ url: 'data/redis', method: 'POST', body })
-    })
+    }
+  ),
+  dataSQL: mutationEndpoint<
+    SQLResult,
+    { path: string; sql: string; write?: boolean; confirmed?: boolean }
+  >('dataSQL', {
+    query: body => ({ url: 'data/sql', method: 'POST', body })
+  }),
+  dataRedis: mutationEndpoint<
+    { value: unknown },
+    RedisConnection & {
+      args: string[]
+      confirmed?: boolean
+      expected?: string
+    }
+  >('dataRedis', {
+    query: body => ({ url: 'data/redis', method: 'POST', body })
   })
-})
-export const {
-  useConnectSQLMutation,
-  useDataCatalogQuery,
-  useDataSQLMutation,
-  useDataRedisMutation,
-  useDefaultSQLiteMutation
-} = dataApi
+}
+
+export const useConnectSQLMutation = dataApi.connectSQL.useWrite
+export const useDataCatalogQuery = dataApi.dataCatalog.useRead
+export const useDataSQLMutation = dataApi.dataSQL.useWrite
+export const useDataRedisMutation = dataApi.dataRedis.useWrite
+export const useDefaultSQLiteMutation = dataApi.defaultSQLite.useWrite
+
 export function dataError(error: unknown) {
   if (error && typeof error === 'object' && 'data' in error) {
     const data = error.data as { error?: string } | undefined

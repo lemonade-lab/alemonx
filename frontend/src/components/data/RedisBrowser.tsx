@@ -1,6 +1,6 @@
+import { NativeSelect, TextArea, TextInput } from '../ui/fields'
 import { RefreshButton } from '../RefreshButton'
-import { useEffect, useRef } from 'react'
-import { useStoreState } from '../../store/guideStore'
+import { useState, useEffect, useRef } from 'react'
 import {
   dataError,
   useDataRedisMutation,
@@ -28,44 +28,44 @@ export function RedisBrowser({
   workbench?: boolean
 }) {
   const { confirm, dialog } = useDataConfirmation('确认 Redis 数据变更')
-  const [connection, setConnection] = useStoreState<RedisConnection>({
+  const [connection, setConnection] = useState<RedisConnection>({
     address: '',
     username: '',
     password: '',
     db: 0
   })
-  const [connectionDraft, setConnectionDraft] = useStoreState<RedisConnection>({
+  const [connectionDraft, setConnectionDraft] = useState<RedisConnection>({
     address: '',
     username: '',
     password: '',
     db: 0
   })
-  const [pattern, setPattern] = useStoreState('*')
-  const [cursor, setCursor] = useStoreState('0')
-  const [scanned, setScanned] = useStoreState(false)
-  const [keys, setKeys] = useStoreState<string[]>([])
-  const [key, setKey] = useStoreState('')
-  const [type, setType] = useStoreState('')
-  const [ttl, setTTL] = useStoreState('')
-  const [value, setValue] = useStoreState('')
-  const [originalValue, setOriginalValue] = useStoreState('')
-  const [command, setCommand] = useStoreState('["PING"]')
-  const [output, setOutput] = useStoreState('')
-  const [error, setError] = useStoreState('')
-  const [busy, setBusy] = useStoreState(false)
-  const [loaded, setLoaded] = useStoreState(false)
-  const [connectionState, setConnectionState] = useStoreState('未验证连接')
-  const [configOpen, setConfigOpen] = useStoreState(false)
-  const [createOpen, setCreateOpen] = useStoreState(false)
-  const [newKey, setNewKey] = useStoreState('')
-  const [newType, setNewType] = useStoreState<
+  const [pattern, setPattern] = useState('*')
+  const [cursor, setCursor] = useState('0')
+  const [scanned, setScanned] = useState(false)
+  const [keys, setKeys] = useState<string[]>([])
+  const [key, setKey] = useState('')
+  const [type, setType] = useState('')
+  const [ttl, setTTL] = useState('')
+  const [value, setValue] = useState('')
+  const [originalValue, setOriginalValue] = useState('')
+  const [command, setCommand] = useState('["PING"]')
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [connectionState, setConnectionState] = useState('未验证连接')
+  const [configOpen, setConfigOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [newKey, setNewKey] = useState('')
+  const [newType, setNewType] = useState<
     'string' | 'hash' | 'list' | 'set' | 'zset'
   >('string')
-  const [newField, setNewField] = useStoreState('field')
-  const [newValue, setNewValue] = useStoreState('')
-  const [newScore, setNewScore] = useStoreState('0')
-  const [renameOpen, setRenameOpen] = useStoreState(false)
-  const [renamedKey, setRenamedKey] = useStoreState('')
+  const [newField, setNewField] = useState('field')
+  const [newValue, setNewValue] = useState('')
+  const [newScore, setNewScore] = useState('0')
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [renamedKey, setRenamedKey] = useState('')
   const [run, state] = useDataRedisMutation()
   const pending = useRef<ReturnType<typeof run> | null>(null)
   const alive = useRef(true)
@@ -303,7 +303,7 @@ export function RedisBrowser({
           >
             <label className="text-xs">
               键名
-              <input
+              <TextInput
                 className={dataInputClass}
                 value={newKey}
                 disabled={busy}
@@ -312,7 +312,7 @@ export function RedisBrowser({
             </label>
             <label className="text-xs">
               类型
-              <select
+              <NativeSelect
                 className={dataInputClass}
                 value={newType}
                 disabled={busy}
@@ -323,12 +323,12 @@ export function RedisBrowser({
                 <option value="list">列表</option>
                 <option value="set">集合</option>
                 <option value="zset">有序集合</option>
-              </select>
+              </NativeSelect>
             </label>
             {newType === 'hash' && (
               <label className="text-xs">
                 字段名
-                <input
+                <TextInput
                   className={dataInputClass}
                   value={newField}
                   disabled={busy}
@@ -342,7 +342,7 @@ export function RedisBrowser({
                 : newType === 'zset'
                   ? '成员'
                   : '初始值'}
-              <input
+              <TextInput
                 className={dataInputClass}
                 value={newValue}
                 disabled={busy}
@@ -352,7 +352,7 @@ export function RedisBrowser({
             {newType === 'zset' && (
               <label className="text-xs">
                 分数
-                <input
+                <TextInput
                   className={dataInputClass}
                   value={newScore}
                   disabled={busy}
@@ -405,7 +405,7 @@ export function RedisBrowser({
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs">
             Redis 地址
-            <input
+            <TextInput
               className={dataInputClass}
               value={connectionDraft.address}
               placeholder={defaultAddress || '127.0.0.1:6379'}
@@ -420,7 +420,7 @@ export function RedisBrowser({
           </label>
           <label className="text-xs">
             数据库编号
-            <input
+            <TextInput
               type="number"
               min="0"
               max="65535"
@@ -437,7 +437,7 @@ export function RedisBrowser({
           </label>
           <label className="text-xs">
             用户名（可选）
-            <input
+            <TextInput
               className={dataInputClass}
               autoComplete="off"
               value={connectionDraft.username}
@@ -452,7 +452,7 @@ export function RedisBrowser({
           </label>
           <label className="text-xs">
             密码（仅本次窗口）
-            <input
+            <TextInput
               type="password"
               autoComplete="new-password"
               className={dataInputClass}
@@ -475,7 +475,7 @@ export function RedisBrowser({
       <div className={workbench ? 'hidden' : 'flex flex-wrap items-end gap-2'}>
         <label className="min-w-36 flex-1 text-xs">
           键名匹配
-          <input
+          <TextInput
             className={dataInputClass}
             value={pattern}
             disabled={busy}
@@ -548,7 +548,7 @@ export function RedisBrowser({
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="text-xs">
                     TTL 秒（-1 永久，-2 不存在）
-                    <input
+                    <TextInput
                       className={dataInputClass}
                       value={ttl}
                       disabled={busy}
@@ -599,7 +599,7 @@ export function RedisBrowser({
                     <div className="flex flex-wrap items-end gap-2">
                       <label className="min-w-48 flex-1 text-xs">
                         新键名
-                        <input
+                        <TextInput
                           className={dataInputClass}
                           value={renamedKey}
                           disabled={busy}
@@ -626,7 +626,7 @@ export function RedisBrowser({
                   {type === 'string'
                     ? '字符串值'
                     : '数据预览（集合游标在数组首项；列表 / Stream 最多 100 项）'}
-                  <textarea
+                  <TextArea
                     className={`${dataInputClass} mt-1 min-h-32 font-mono`}
                     value={value}
                     readOnly={type !== 'string'}
@@ -665,7 +665,7 @@ export function RedisBrowser({
             </p>
             <label className="text-xs">
               Redis 命令
-              <textarea
+              <TextArea
                 className={`${dataInputClass} mt-1 min-h-24 font-mono`}
                 value={command}
                 disabled={busy}

@@ -671,7 +671,7 @@ The plugin window embeds the console page:
 
 ### Global function bar and icons
 
-Manifest `navigation` puts the plugin into the workbench's global function bar: `{ label, icon, order }`, sorted by `order` ascending then by name. The frontend maps these lucide icon names; unmatched names fall back to a single character or the default plugin icon:
+Manifest `navigation` puts the plugin into the workbench's global function bar: `{ label, icon, order }`, sorted by `order` ascending then by name. The frontend maps these workbench icon names. Unmatched names fall back to a single character or the default plugin icon:
 
 `network`, `forward`/`forwarding`, `interface`, `lan`, `wifi`, `route`, `dns`/`mirror`/`proxy`, `firewall`/`shield`, `port`, `traffic`.
 

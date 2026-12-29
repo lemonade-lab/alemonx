@@ -1,14 +1,12 @@
 import { createRoot } from 'react-dom/client'
-import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
-import { store } from '../../src/store/guideStore'
+import { WorkbenchRouter } from '../../src/lib/router'
 import { Dashboard } from '../../src/components/Dashboard'
 import '../../src/styles.css'
 
 const noop = () => {}
 createRoot(document.getElementById('root')!).render(
-  <Provider store={store}>
-    <MemoryRouter>
+  <>
+    <WorkbenchRouter memory>
       <Dashboard
         report={{ checks: [] }}
         checking={false}
@@ -21,6 +19,6 @@ createRoot(document.getElementById('root')!).render(
         onCheck={noop}
         onFix={noop}
       />
-    </MemoryRouter>
-  </Provider>
+    </WorkbenchRouter>
+  </>
 )

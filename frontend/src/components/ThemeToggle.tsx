@@ -1,5 +1,5 @@
 import { preferenceStorage } from '../lib/desktopPreferences'
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sun } from './icons'
 import { useSyncExternalStore } from 'react'
 import { Button } from './Button'
 

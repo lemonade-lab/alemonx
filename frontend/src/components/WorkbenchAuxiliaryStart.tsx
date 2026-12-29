@@ -1,4 +1,4 @@
-import { Folder, GitBranch, Terminal } from 'lucide-react'
+import { Folder, GitBranch, Terminal } from './icons'
 
 export function WorkbenchAuxiliaryStart({
   onOpenTerminal,

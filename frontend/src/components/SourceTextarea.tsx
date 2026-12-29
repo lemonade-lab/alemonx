@@ -1,3 +1,4 @@
+import { TextArea } from './ui/fields'
 import cn from 'classnames'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps } from 'react'
@@ -82,7 +83,7 @@ export function SourceTextarea({
 
   return (
     <div hidden={hidden} className={cn('relative flex min-h-0 min-w-0', hidden && 'hidden', containerClassName)}>
-      <textarea
+      <TextArea
         {...props}
         ref={editor}
         className={cn('min-w-0 max-w-full', className, highlighted && 'source-textarea-highlighted')}

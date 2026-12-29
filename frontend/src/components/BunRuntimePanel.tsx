@@ -1,5 +1,6 @@
+import { Button } from './Button'
+import { useState } from 'react'
 import { RefreshButton } from './RefreshButton'
-import { useStoreState } from '../store/guideStore'
 import { useBunRuntimeStatusQuery } from '../store/workspaceApi'
 import { EnvironmentFixDialog } from './EnvironmentFixDialog'
 
@@ -8,7 +9,7 @@ export function BunRuntimePanel({ onChanged }: { onChanged: () => void }) {
     undefined,
     { refetchOnMountOrArgChange: true }
   )
-  const [installMode, setInstallMode] = useStoreState<
+  const [installMode, setInstallMode] = useState<
     'install' | 'update' | null
   >(null)
   const ready = data?.check.status === 'ready'
@@ -83,9 +84,9 @@ export function BunRuntimePanel({ onChanged }: { onChanged: () => void }) {
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <Button variant="primary" size="inherit"
                 type="button"
-                className="primary-button"
+
                 disabled={isFetching}
                 onClick={() => setInstallMode(managed ? 'update' : 'install')}
               >
@@ -94,7 +95,7 @@ export function BunRuntimePanel({ onChanged }: { onChanged: () => void }) {
                   : supportsManagedInstall
                     ? '安装 Bun'
                     : '查看安装说明'}
-              </button>
+              </Button>
             </div>
           )}
         </div>

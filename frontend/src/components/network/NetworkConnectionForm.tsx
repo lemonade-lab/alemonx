@@ -1,4 +1,5 @@
-import { useStoreState } from '../../store/guideStore'
+import { NativeSelect, TextInput } from '../ui/fields'
+import { useState } from 'react'
 import {
   useTestSystemNetworkMutation,
   type SystemNetworkSettings,
@@ -24,14 +25,14 @@ export function NetworkConnectionForm({
   onClose?: () => void
 }) {
   const initial = settings.proxy.url ? new URL(settings.proxy.url) : null
-  const [mode, setMode] = useStoreState<SystemNetworkMode>(
+  const [mode, setMode] = useState<SystemNetworkMode>(
     migration ? settings.mode : 'proxy'
   )
-  const [protocol, setProtocol] = useStoreState(
+  const [protocol, setProtocol] = useState(
     initial?.protocol.replace(':', '') || 'http'
   )
-  const [host, setHost] = useStoreState(initial?.hostname || '')
-  const [port, setPort] = useStoreState(
+  const [host, setHost] = useState(initial?.hostname || '')
+  const [port, setPort] = useState(
     initial
       ? initial.port ||
           (initial.protocol === 'https:'
@@ -41,16 +42,16 @@ export function NetworkConnectionForm({
               : '80')
       : ''
   )
-  const [legacyId, setLegacyId] = useStoreState(settings.proxy.legacyId || '')
-  const [auth, setAuth] = useStoreState<'preserve' | 'replace' | 'remove'>(
+  const [legacyId, setLegacyId] = useState(settings.proxy.legacyId || '')
+  const [auth, setAuth] = useState<'preserve' | 'replace' | 'remove'>(
     'preserve'
   )
-  const [username, setUsername] = useStoreState('')
-  const [password, setPassword] = useStoreState('')
-  const [errors, setErrors] = useStoreState<Record<string, string>>({})
-  const [busy, setBusy] = useStoreState(false)
-  const [result, setResult] = useStoreState('')
-  const [saved, setSaved] = useStoreState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState('')
+  const [saved, setSaved] = useState(false)
   const [test, testState] = useTestSystemNetworkMutation()
   const draft = (): SystemNetworkSettings | null => {
     const invalid: Record<string, string> = {}
@@ -159,7 +160,7 @@ export function NetworkConnectionForm({
       {migration && (
         <label className="grid gap-1 text-sm">
           全局模式
-          <select
+          <NativeSelect
             aria-label="全局模式"
             className={networkInputClass}
             value={mode}
@@ -170,7 +171,7 @@ export function NetworkConnectionForm({
                 {networkModes[value]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       )}
       {mode === 'proxy' && (
@@ -178,7 +179,7 @@ export function NetworkConnectionForm({
           {migration && !!settings.migration?.proxies.length && (
             <label className="grid gap-1 text-sm">
               旧代理地址
-              <select
+              <NativeSelect
                 className={networkInputClass}
                 defaultValue=""
                 onChange={e => {
@@ -209,12 +210,12 @@ export function NetworkConnectionForm({
                     {item.hasCredentials ? ' · 已认证' : ''} · {item.id}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
           <label className="grid gap-1 text-sm">
             协议
-            <select
+            <NativeSelect
               aria-label="协议"
               className={networkInputClass}
               value={protocol}
@@ -225,12 +226,12 @@ export function NetworkConnectionForm({
                   {value.toUpperCase()}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="grid gap-1 text-sm sm:col-span-2">
               主机
-              <input
+              <TextInput
                 className={networkInputClass}
                 autoComplete="off"
                 value={host}
@@ -241,7 +242,7 @@ export function NetworkConnectionForm({
             </label>
             <label className="grid gap-1 text-sm">
               端口
-              <input
+              <TextInput
                 className={networkInputClass}
                 inputMode="numeric"
                 value={port}
@@ -253,7 +254,7 @@ export function NetworkConnectionForm({
           </div>
           <label className="grid gap-1 text-sm">
             认证
-            <select
+            <NativeSelect
               aria-label="认证"
               className={networkInputClass}
               value={auth}
@@ -264,13 +265,13 @@ export function NetworkConnectionForm({
               </option>
               <option value="replace">设置用户名和密码</option>
               <option value="remove">移除认证</option>
-            </select>
+            </NativeSelect>
           </label>
           {auth === 'replace' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-sm">
                 用户名
-                <input
+                <TextInput
                   className={networkInputClass}
                   autoComplete="off"
                   value={username}
@@ -280,7 +281,7 @@ export function NetworkConnectionForm({
               </label>
               <label className="grid gap-1 text-sm">
                 密码
-                <input
+                <TextInput
                   className={networkInputClass}
                   type="password"
                   autoComplete="new-password"

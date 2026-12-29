@@ -1,36 +1,26 @@
-import {
-  configureStore,
-  createListenerMiddleware,
-  isAnyOf,
-  Middleware
-} from '@reduxjs/toolkit';
-import { useDispatch, useSelector, TypedUseSelectorHook } from 'react-redux';
-
+import { createStore, useStore } from 'zustand';
+import { produce, type Draft } from 'immer';
+import type { Connect } from '@testone/typing';
 // slices
-import socketReducer from '@testone/store/slices/socketSlice';
-import userReducer, { setUserInitial } from '@testone/store/slices/userSlice';
-import channelReducer from '@testone/store/slices/channelSlice';
-import commandReducer from '@testone/store/slices/commandSlice';
-import chatReducer, {
+import { socketDefaults } from '@testone/store/slices/socketSlice';
+import { usersDefaults, setUserInitial } from '@testone/store/slices/userSlice';
+import { channelsDefaults } from '@testone/store/slices/channelSlice';
+import { commandsDefaults } from '@testone/store/slices/commandSlice';
+import {
+  chatDefaults,
   appendPrivateMessage,
   appendGroupMessage,
-  deleteGroupMessage,
-  deletePrivateMessage,
-  clearGroupMessages,
-  clearPrivateMessages,
   setGroupMessages,
   setPrivateMessages
 } from '@testone/store/slices/chatSlice';
-import {
-  deleteSelectedMessages,
-  addReaction,
-  updateMessage
-} from '@testone/store/slices/chatSlice';
+import { addReaction, updateMessage } from '@testone/store/slices/chatSlice';
 
-import notificationReducer, {
+import {
+  notificationDefaults,
   addNotification
 } from '@testone/store/slices/notificationSlice';
-import eventLogReducer, {
+import {
+  eventLogDefaults,
   addLogEntry
 } from '@testone/store/slices/eventLogSlice';
 
@@ -41,7 +31,6 @@ import {
   wsSetError,
   wsScheduleRestart,
   wsIncReconnect,
-  wsCancel,
   wsResetReconnect
 } from '@testone/store/slices/socketSlice';
 
@@ -110,7 +99,6 @@ function getLatency(recvEventType: string): number | undefined {
 }
 
 // ---------------- 工具函数 ----------------
-let _storeRef: any = null;
 
 function safeSend(obj: any) {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -123,16 +111,12 @@ function safeSend(obj: any) {
     // 记录发送事件到日志
     const eventType = obj.type || obj.name || obj.action || 'unknown';
     trackSend(eventType);
-    if (_storeRef) {
-      _storeRef.dispatch(
-        addLogEntry({
-          timestamp: Date.now(),
-          direction: 'send',
-          eventType,
-          payload: obj
-        })
-      );
-    }
+    addLogEntry({
+      timestamp: Date.now(),
+      direction: 'send',
+      eventType,
+      payload: obj
+    });
     return true;
   } catch (e) {
     console.error('发送失败', e);
@@ -141,372 +125,347 @@ function safeSend(obj: any) {
 }
 
 async function loadHistory(
+  connection: WebSocket,
   host: string,
   port: number,
-  dispatch: any,
   channelId?: string
 ) {
   try {
     const priv = await loadChatListFromServer({
-        host,
-        port,
-        type: 'private',
-        chatId: 'bot'
-      });
-    dispatch(setPrivateMessages(Array.isArray(priv) ? priv : []));
+      host,
+      port,
+      type: 'private',
+      chatId: 'bot'
+    });
+    if (ws !== connection || connection.readyState !== WebSocket.OPEN) return;
+    setPrivateMessages(Array.isArray(priv) ? priv : []);
     if (channelId) {
       const group = await loadChatListFromServer({
-          host,
-          port,
-          type: 'public',
-          chatId: channelId
-        });
-      dispatch(setGroupMessages(Array.isArray(group) ? group : []));
+        host,
+        port,
+        type: 'public',
+        chatId: channelId
+      });
+      if (
+        ws !== connection ||
+        connection.readyState !== WebSocket.OPEN ||
+        getTestoneState().channels.current?.ChannelId !== channelId
+      )
+        return;
+      setGroupMessages(Array.isArray(group) ? group : []);
     }
   } catch (e) {
     console.warn('加载历史失败', e);
   }
 }
 
-// ---------------- Listener Middleware ----------------
-export const listenerMiddleware = createListenerMiddleware();
-
-// 监听连接列表变化
-listenerMiddleware.startListening({
-  matcher: isAnyOf(
-    appendPrivateMessage,
-    appendGroupMessage,
-    deleteGroupMessage,
-    deletePrivateMessage,
-    clearGroupMessages,
-    clearPrivateMessages,
-    deleteSelectedMessages
-  ),
-  effect: async (_action, api) => {
-    // 合并多次触发：50ms 内只写一次
-    schedulePersist(api.getState as any, () => Message.error('持久化聊天失败'));
-  }
-});
-
-/**
- * 新增：监听当前群 ChannelId 变化，自动加载对应群历史消息
- * 说明：
- *  - 使用 predicate 以便拿到 previousState 和 currentState 进行对比
- *  - 当 channelId 变化且存在新的 channelId 时：读取本地缓存，否则清空
- */
-listenerMiddleware.startListening({
-  predicate: (_action, currentState, previousState) => {
-    const prevId = (previousState as any)?.channels?.current?.ChannelId;
-    const curId = (currentState as any)?.channels?.current?.ChannelId;
-    return prevId !== curId; // 允许 curId 为空时也触发，用于切换到“无群”状态
-  },
-  effect: async (_action, api) => {
-    const state: any = api.getState();
-    const cfg = state.socket?.lastConfig;
-    if (!cfg) {
+function createTestoneStore() {
+  const api = createStore(() => ({
+    socket: socketDefaults,
+    users: usersDefaults,
+    channels: channelsDefaults,
+    commands: commandsDefaults,
+    chat: chatDefaults,
+    notification: notificationDefaults,
+    eventLog: eventLogDefaults
+  }));
+  let loadId = 0;
+  api.subscribe((state, previous) => {
+    const channelId = state.channels.current?.ChannelId;
+    if (previous.channels.current?.ChannelId === channelId) return;
+    const id = ++loadId;
+    const cfg = state.socket.lastConfig;
+    if (!cfg) return;
+    if (!channelId) {
+      setGroupMessages([]);
       return;
     }
+    void loadChatListFromServer({
+      host: cfg.host,
+      port: cfg.port,
+      type: 'public',
+      chatId: channelId
+    })
+      .then(list => {
+        if (id === loadId && api.getState().socket.lastConfig === cfg)
+          setGroupMessages(Array.isArray(list) ? list : []);
+      })
+      .catch(() => Message.error('加载群聊失败'));
+  });
+  return api;
+}
+type TestoneStore = ReturnType<typeof createTestoneStore>;
+export type RootState = ReturnType<TestoneStore['getState']>;
+let instance: TestoneStore | undefined;
+function testone() {
+  return (instance ??= createTestoneStore());
+}
+export function getTestoneState() {
+  return testone().getState();
+}
+export function updateTestone(recipe: (state: Draft<RootState>) => void) {
+  testone().setState(produce<RootState>(recipe));
+}
+export function useAppSelector<T>(select: (state: RootState) => T) {
+  return useStore(testone(), select);
+}
+export function persistChat() {
+  schedulePersist(getTestoneState, () => Message.error('持久化聊天失败'));
+}
 
-    const channelId = state.channels.current?.ChannelId;
-    if (channelId) {
-      const list = await loadChatListFromServer({
-          host: cfg.host,
-          port: cfg.port,
-          type: 'public',
-          chatId: channelId
-        });
-      api.dispatch(setGroupMessages(Array.isArray(list) ? list : []));
-    } else {
-      // 没有当前群，则清空群消息
-      api.dispatch(setGroupMessages([]));
-    }
+export function connectSocket({ host, port }: Connect) {
+  const proxiedUrl = getTestoneWsUrl();
+  if (!proxiedUrl && (!host || !port)) {
+    return;
   }
-});
 
-// ---------------- WebSocket Middleware ----------------
-export const wsMiddleware: Middleware<{}, any> = store => next => action => {
-  _storeRef = store;
-  const result = next(action);
+  // 关闭旧连接
+  if (ws && ws.readyState <= WebSocket.OPEN) {
+    ws.close(RECONNECT_CODE_NORMAL);
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (stableResetTimer) {
+    clearTimeout(stableResetTimer);
+    stableResetTimer = null;
+  }
 
-  if (wsConnectRequest.match(action)) {
-    const { host, port } = action.payload;
-    const proxiedUrl = getTestoneWsUrl();
-    if (!proxiedUrl && (!host || !port)) {
-      return result;
+  let attemptWs: WebSocket;
+  try {
+    attemptWs = new WebSocket(proxiedUrl || `ws://${host}:${port}/testone`);
+    ws = attemptWs;
+  } catch (err: any) {
+    wsSetError(err.message);
+    wsDisconnected();
+    return;
+  }
+
+  // 启动连接超时（6 秒）
+  if (connectTimeoutTimer) {
+    clearTimeout(connectTimeoutTimer);
+    connectTimeoutTimer = null;
+  }
+  connectTimeoutTimer = setTimeout(() => {
+    // 仍处于连接中则判定超时
+    if (ws === attemptWs && attemptWs.readyState === WebSocket.CONNECTING) {
+      try {
+        attemptWs.close();
+      } catch {}
+      wsSetError('连接超时');
+      // 交给 onclose 逻辑决定是否重连
+      // 兜底：个别环境 close() 不触发 onclose 时，2 秒后仍卡在 CONNECTING
+      // 就强制收敛状态，避免底部永久显示“连接中”。
+      setTimeout(() => {
+        if (ws === attemptWs && attemptWs.readyState === WebSocket.CONNECTING) {
+          wsDisconnected();
+        }
+      }, 2000);
     }
+  }, 1000 * 6);
 
-    // 关闭旧连接
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.close();
+  ws.onopen = () => {
+    if (ws !== attemptWs) return;
+    if (connectTimeoutTimer) {
+      clearTimeout(connectTimeoutTimer);
+      connectTimeoutTimer = null;
     }
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
+    wsConnected();
+    // 连接能保持 5 秒以上才算稳定，届时才清零重连计数。这样服务端
+    // “握手成功后又立刻断开”（如非沙盒模式拒绝 /testone）不会导致
+    // 计数被反复清零、无限重连。
+    if (stableResetTimer) {
+      clearTimeout(stableResetTimer);
+    }
+    stableResetTimer = setTimeout(() => {
+      stableResetTimer = null;
+      const current = getTestoneState();
+      if (current.socket?.connected) {
+        wsResetReconnect();
+      }
+    }, 5000);
+    const state = getTestoneState();
+    // 请求 init
+    safeSend({ type: 'init.data' });
+    // 加载历史
+    const channelId = state.channels.current?.ChannelId;
+    void loadHistory(attemptWs, host, port, channelId);
+  };
+
+  ws.onmessage = (e: MessageEvent) => {
+    if (ws !== attemptWs || attemptWs.readyState !== WebSocket.OPEN) return;
+    try {
+      // ws的解析用 flattedJSON
+      const data = flattedJSON.parse(e.data.toString());
+      // 记录接收事件到日志
+      const eventType = data.type || data.action || 'unknown';
+      const latency = getLatency(eventType);
+      addLogEntry({
+        timestamp: Date.now(),
+        direction: 'receive',
+        eventType,
+        payload: data,
+        latency
+      });
+      handleServerPayload(data);
+    } catch (err) {
+      console.error('WS 消息解析失败', err);
+    }
+  };
+
+  ws.onerror = err => {
+    if (ws !== attemptWs) return;
+    if (connectTimeoutTimer) {
+      clearTimeout(connectTimeoutTimer);
+      connectTimeoutTimer = null;
+    }
+    console.error('WS 错误', err);
+    wsSetError('WebSocket 错误');
+  };
+
+  ws.onclose = ev => {
+    if (ws !== attemptWs) return;
+    if (connectTimeoutTimer) {
+      clearTimeout(connectTimeoutTimer);
+      connectTimeoutTimer = null;
     }
     if (stableResetTimer) {
       clearTimeout(stableResetTimer);
       stableResetTimer = null;
     }
-
-    let attemptWs: WebSocket;
-    try {
-      attemptWs = new WebSocket(proxiedUrl || `ws://${host}:${port}/testone`);
-      ws = attemptWs;
-    } catch (err: any) {
-      store.dispatch(wsSetError(err.message));
-      store.dispatch(wsDisconnected());
-      return result;
+    wsDisconnected();
+    const state = getTestoneState();
+    const socket = state.socket;
+    if (!socket.allowRestart) {
+      return;
     }
-
-    // 启动连接超时（6 秒）
-    if (connectTimeoutTimer) {
-      clearTimeout(connectTimeoutTimer);
-      connectTimeoutTimer = null;
-    }
-    connectTimeoutTimer = setTimeout(() => {
-      // 仍处于连接中则判定超时
-      if (attemptWs.readyState === WebSocket.CONNECTING) {
-        try {
-          attemptWs.close();
-        } catch {}
-        store.dispatch(wsSetError('连接超时'));
-        // 交给 onclose 逻辑决定是否重连
-        // 兜底：个别环境 close() 不触发 onclose 时，2 秒后仍卡在 CONNECTING
-        // 就强制收敛状态，避免底部永久显示“连接中”。
-        setTimeout(() => {
-          if (attemptWs.readyState === WebSocket.CONNECTING) {
-            store.dispatch(wsDisconnected());
-          }
-        }, 2000);
-      }
-    }, 1000 * 6);
-
-    ws.onopen = () => {
-      if (connectTimeoutTimer) {
-        clearTimeout(connectTimeoutTimer);
-        connectTimeoutTimer = null;
-      }
-      store.dispatch(wsConnected());
-      // 连接能保持 5 秒以上才算稳定，届时才清零重连计数。这样服务端
-      // “握手成功后又立刻断开”（如非沙盒模式拒绝 /testone）不会导致
-      // 计数被反复清零、无限重连。
-      if (stableResetTimer) {
-        clearTimeout(stableResetTimer);
-      }
-      stableResetTimer = setTimeout(() => {
-        stableResetTimer = null;
-        const current: any = store.getState();
-        if (current.socket?.connected) {
-          store.dispatch(wsResetReconnect());
+    if (ev.code !== RECONNECT_CODE_NORMAL && socket.lastConfig) {
+      // 每次异常断开都计数（而不是在重连定时器里），次数上限才能真正
+      // 限制“连接后又断开”的循环。
+      wsIncReconnect();
+      const afterInc = getTestoneState();
+      if (
+        !afterInc.socket.persistentReconnect &&
+        afterInc.socket.reconnectAttempts >= 3
+      ) {
+        // 放弃（非持久模式达到上限），并暴露最后一次断开原因
+        if (ev.reason) {
+          wsSetError(ev.reason);
         }
-      }, 5000);
-      const state: any = store.getState();
-      // 请求 init
-      safeSend({ type: 'init.data' });
-      // 加载历史
-      const channelId = state.channels.current?.ChannelId;
-      loadHistory(host, port, store.dispatch, channelId);
-    };
-
-    ws.onmessage = (e: MessageEvent) => {
-      try {
-        // ws的解析用 flattedJSON
-        const data = flattedJSON.parse(e.data.toString());
-        // 记录接收事件到日志
-        const eventType = data.type || data.action || 'unknown';
-        const latency = getLatency(eventType);
-        store.dispatch(
-          addLogEntry({
-            timestamp: Date.now(),
-            direction: 'receive',
-            eventType,
-            payload: data,
-            latency
-          })
-        );
-        handleServerPayload(store, data);
-      } catch (err) {
-        console.error('WS 消息解析失败', err);
-      }
-    };
-
-    ws.onerror = err => {
-      if (connectTimeoutTimer) {
-        clearTimeout(connectTimeoutTimer);
-        connectTimeoutTimer = null;
-      }
-      console.error('WS 错误', err);
-      store.dispatch(wsSetError('WebSocket 错误'));
-    };
-
-    ws.onclose = ev => {
-      if (connectTimeoutTimer) {
-        clearTimeout(connectTimeoutTimer);
-        connectTimeoutTimer = null;
-      }
-      if (stableResetTimer) {
-        clearTimeout(stableResetTimer);
-        stableResetTimer = null;
-      }
-      store.dispatch(wsDisconnected());
-      const state: any = store.getState();
-      const socket = state.socket;
-      if (!socket.allowRestart) {
         return;
       }
-      if (ev.code !== RECONNECT_CODE_NORMAL && socket.lastConfig) {
-        // 每次异常断开都计数（而不是在重连定时器里），次数上限才能真正
-        // 限制“连接后又断开”的循环。
-        store.dispatch(wsIncReconnect());
-        const afterInc: any = store.getState();
+      const backoff = socket.reconnectDelay || 1200; // 固定 1.2s
+      // 立即标记正在等待重连，以便 UI 显示 loading
+      wsScheduleRestart();
+      reconnectTimer = setTimeout(() => {
+        // 再次检查次数，避免 race
+        const againState = getTestoneState();
         if (
-          !afterInc.socket.persistentReconnect &&
-          afterInc.socket.reconnectAttempts >= 3
+          !againState.socket.persistentReconnect &&
+          againState.socket.reconnectAttempts >= 3
         ) {
-          // 放弃（非持久模式达到上限），并暴露最后一次断开原因
-          if (ev.reason) {
-            store.dispatch(wsSetError(ev.reason));
-          }
+          // 达到上限：确保关闭 loading
+          wsDisconnected();
           return;
         }
-        const backoff = socket.reconnectDelay || 1200; // 固定 1.2s
-        // 立即标记正在等待重连，以便 UI 显示 loading
-        store.dispatch(wsScheduleRestart());
-        reconnectTimer = setTimeout(() => {
-          // 再次检查次数，避免 race
-          const againState: any = store.getState();
-          if (
-            !againState.socket.persistentReconnect &&
-            againState.socket.reconnectAttempts >= 3
-          ) {
-            // 达到上限：确保关闭 loading
-            store.dispatch(wsDisconnected());
-            // 关闭后续自动重启
-            // 直接修改 allowRestart 需要 action，这里复用 wsSetError 不合适，可忽略或增加一个 action；简单起见保持 allowRestart 状态
-            return;
-          }
-          console.debug(
-            '[WS] attempt reconnect',
-            againState.socket.reconnectAttempts + 1,
-            'persistent=',
-            againState.socket.persistentReconnect
-          );
-          store.dispatch(wsConnectRequest(againState.socket.lastConfig!));
-        }, backoff);
-      }
-    };
+        console.debug(
+          '[WS] attempt reconnect',
+          againState.socket.reconnectAttempts + 1,
+          'persistent=',
+          againState.socket.persistentReconnect
+        );
+        wsConnectRequest(againState.socket.lastConfig!);
+      }, backoff);
+    }
+  };
+}
+export function cancelSocket() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
   }
-  // 处理取消连接
-  if (wsCancel.match(action)) {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
-    if (connectTimeoutTimer) {
-      clearTimeout(connectTimeoutTimer);
-      connectTimeoutTimer = null;
-    }
-    if (stableResetTimer) {
-      clearTimeout(stableResetTimer);
-      stableResetTimer = null;
-    }
-    try {
-      if (
-        ws &&
-        (ws.readyState === WebSocket.OPEN ||
-          ws.readyState === WebSocket.CONNECTING)
-      ) {
-        // 使用正常关闭码，避免触发重连
-        ws.close(RECONNECT_CODE_NORMAL, 'manual cancel');
-      }
-    } catch {}
+  if (connectTimeoutTimer) {
+    clearTimeout(connectTimeoutTimer);
+    connectTimeoutTimer = null;
   }
-
-  return result;
-};
-
-// ---------------- 即时裁剪中间件（追加消息后立刻同步 UI） ----------------
-const trimMiddleware: Middleware = storeAPI => next => action => {
-  const result = next(action);
+  if (stableResetTimer) {
+    clearTimeout(stableResetTimer);
+    stableResetTimer = null;
+  }
   try {
     if (
-      appendGroupMessage.match(action) ||
-      appendPrivateMessage.match(action)
+      ws &&
+      (ws.readyState === WebSocket.OPEN ||
+        ws.readyState === WebSocket.CONNECTING)
     ) {
-      const state: any = storeAPI.getState();
-      const cfg = state.socket?.lastConfig;
-      if (!cfg) {
-        return result;
-      }
-      if (appendPrivateMessage.match(action)) {
-        const current = state.chat.privateMessages;
-        const trimmed = runtimeTrimArray(current);
-        if (trimmed !== current) {
-          storeAPI.dispatch(setPrivateMessages(trimmed));
-        }
-      }
-      if (appendGroupMessage.match(action)) {
-        const current = state.chat.groupMessages;
-        const trimmed = runtimeTrimArray(current);
-        if (trimmed !== current) {
-          storeAPI.dispatch(setGroupMessages(trimmed));
-        }
-      }
+      // 使用正常关闭码，避免触发重连
+      ws.close(RECONNECT_CODE_NORMAL, 'manual cancel');
     }
-  } catch (e) {
-    console.warn('即时裁剪中间件错误', e);
-  }
-  return result;
-};
+  } catch {}
+}
 
-// ---------------- 服务器数据处理 ----------------
-function handleServerPayload(store: any, receivedData: any) {
+export function trimMessages(kind: 'private' | 'group') {
+  const state = getTestoneState();
+  if (state.socket.lastConfig) {
+    const current =
+      kind === 'private'
+        ? state.chat.privateMessages
+        : state.chat.groupMessages;
+    const trimmed = runtimeTrimArray(current);
+    if (trimmed !== current) {
+      if (kind === 'private') setPrivateMessages(trimmed);
+      else setGroupMessages(trimmed);
+    }
+  }
+  persistChat();
+}
+
+function handleServerPayload(receivedData: any) {
   switch (receivedData.type) {
     case 'init.data': {
       const { commands, users, channels, user, bot } =
         receivedData.payload || {};
 
       if (user || bot || users) {
-        store.dispatch(
-          setUserInitial({ current: user, bot, users: users || [] })
-        );
+        setUserInitial({ current: user, bot, users: users || [] });
       }
       if (channels) {
-        store.dispatch(setChannels(channels));
+        setChannels(channels);
       }
       if (commands) {
-        store.dispatch(setCommands(commands));
+        setCommands(commands);
       }
       return;
     }
     case 'users':
       if (Array.isArray(receivedData.payload)) {
-        store.dispatch(setUsers(receivedData.payload));
+        setUsers(receivedData.payload);
       }
       return;
     case 'channels':
       if (Array.isArray(receivedData.payload)) {
-        store.dispatch(setChannels(receivedData.payload));
+        setChannels(receivedData.payload);
       }
       return;
     case 'commands':
-      store.dispatch(setCommands(receivedData.payload || []));
+      setCommands(receivedData.payload || []);
       return;
     case 'bot':
-      store.dispatch(setBot(receivedData.payload));
+      setBot(receivedData.payload);
       return;
     case 'user':
-      store.dispatch(setCurrentUser(receivedData.payload));
+      setCurrentUser(receivedData.payload);
       return;
     default:
       if (receivedData.actionId) {
-        handleAction(store, receivedData);
+        handleAction(receivedData);
       }
   }
 }
 
-async function handleAction(store: any, data: any) {
-  const state: any = store.getState();
+async function handleAction(data: any) {
+  const state = getTestoneState();
   const bot = state.users.bot;
   // 当前选择的频道
   const channel = state.channels.current;
@@ -528,13 +487,13 @@ async function handleAction(store: any, data: any) {
       data: format
     };
     if (/private/.test(data.payload?.event?.name || '')) {
-      store.dispatch(appendPrivateMessage(message));
-      persistPrivate(store);
+      appendPrivateMessage(message);
+      persistPrivate();
     } else {
-      if (channel.ChannelId === data.payload?.event?.ChannelId) {
-        store.dispatch(appendGroupMessage(message));
+      if (channel && channel.ChannelId === data.payload?.event?.ChannelId) {
+        appendGroupMessage(message);
       }
-      persistGroup(store);
+      persistGroup();
     }
   } else if (data.action === 'mention.get') {
     try {
@@ -555,15 +514,13 @@ async function handleAction(store: any, data: any) {
       const targetUserId = event?.UserId;
       if (emoji && targetCreateAt && targetUserId) {
         const scope = /private/.test(event?.name || '') ? 'private' : 'group';
-        store.dispatch(
-          addReaction({
-            scope,
-            CreateAt: targetCreateAt,
-            UserId: targetUserId,
-            emoji,
-            reactUserId: bot?.UserId || 'bot'
-          })
-        );
+        addReaction({
+          scope,
+          CreateAt: targetCreateAt,
+          UserId: targetUserId,
+          emoji,
+          reactUserId: bot?.UserId || 'bot'
+        });
       }
     } catch (e) {
       console.error('处理 reaction 失败', e);
@@ -580,14 +537,12 @@ async function handleAction(store: any, data: any) {
         const scope = /private/.test(data.payload?.event?.name || '')
           ? 'private'
           : 'group';
-        store.dispatch(
-          updateMessage({
-            scope,
-            CreateAt: targetCreateAt,
-            UserId: targetUserId,
-            data: updatedFormat
-          })
-        );
+        updateMessage({
+          scope,
+          CreateAt: targetCreateAt,
+          UserId: targetUserId,
+          data: updatedFormat
+        });
       }
     } catch (e) {
       console.error('处理 message.update 失败', e);
@@ -600,13 +555,11 @@ async function handleAction(store: any, data: any) {
         data.payload?.event?.content ||
         data.payload?.params?.content ||
         JSON.stringify(data.payload);
-      store.dispatch(
-        addNotification({
-          type: 'notice',
-          title,
-          content
-        })
-      );
+      addNotification({
+        type: 'notice',
+        title,
+        content
+      });
     } catch (e) {
       console.error('处理 notice 失败', e);
     }
@@ -657,36 +610,34 @@ async function handleAction(store: any, data: any) {
         content = guildName;
       }
 
-      store.dispatch(
-        addNotification({
-          type,
-          title,
-          content
-        })
-      );
+      addNotification({
+        type,
+        title,
+        content
+      });
     } catch (e) {
       console.error('处理 event 通知失败', e);
     }
   }
 }
 
-function persistPrivate(store: any) {
-  const state: any = store.getState();
+function persistPrivate() {
+  const state = getTestoneState();
   const cfg = state.socket.lastConfig;
   if (!cfg) {
     return;
   }
-  schedulePersist(store.getState, () => Message.error('保存私聊失败'));
+  schedulePersist(getTestoneState, () => Message.error('保存私聊失败'));
 }
 
-function persistGroup(store: any) {
-  const state: any = store.getState();
+function persistGroup() {
+  const state = getTestoneState();
   const cfg = state.socket.lastConfig;
   const channelId = state.channels.current?.ChannelId;
   if (!cfg || !channelId) {
     return;
   }
-  schedulePersist(store.getState, () => Message.error('保存群聊失败'));
+  schedulePersist(getTestoneState, () => Message.error('保存群聊失败'));
 }
 
 // ---------------- 批量持久化调度 ----------------
@@ -716,9 +667,9 @@ function schedulePersist(getState: () => any, onError: () => void) {
           state.chat.privateMessages
         );
         if (privChanged) {
-          // 同步 Redux，避免 UI 保留被裁剪的旧消息
+          // 同步 Zustand，避免 UI 保留被裁剪的旧消息
           try {
-            store.dispatch(setPrivateMessages(trimmedPriv));
+            setPrivateMessages(trimmedPriv);
           } catch (e) {
             console.warn('同步裁剪私聊消息失败', e);
           }
@@ -736,7 +687,7 @@ function schedulePersist(getState: () => any, onError: () => void) {
           );
           if (groupChanged) {
             try {
-              store.dispatch(setGroupMessages(trimmedGroup));
+              setGroupMessages(trimmedGroup);
             } catch (e) {
               console.warn('同步裁剪群聊消息失败', e);
             }
@@ -754,31 +705,4 @@ function schedulePersist(getState: () => any, onError: () => void) {
   }, 50); // 50ms 节流窗口
 }
 
-// ---------------- Store ----------------
-export const store = configureStore({
-  reducer: {
-    socket: socketReducer,
-    users: userReducer,
-    channels: channelReducer,
-    commands: commandReducer,
-    chat: chatReducer,
-    notification: notificationReducer,
-    eventLog: eventLogReducer
-  },
-  middleware: getDefault =>
-    getDefault({
-      serializableCheck: false
-    }).concat(listenerMiddleware.middleware, trimMiddleware, wsMiddleware),
-  devTools: import.meta.env.DEV
-});
-
-// ---------------- 类型导出（供组件使用） ----------------
-export type RootState = ReturnType<typeof store.getState>;
-export type AppDispatch = typeof store.dispatch;
-
-// ---------------- 自定义 hooks ----------------
-export const useAppDispatch = () => useDispatch<AppDispatch>();
-export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
-
-// ---------------- 可选导出：safeSend (若外部还需要) ----------------
 export { safeSend };

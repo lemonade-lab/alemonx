@@ -1,8 +1,8 @@
+import { NativeSelect, TextArea, TextInput } from './ui/fields'
 import { createPortal } from 'react-dom'
 import { RefreshButton } from './RefreshButton'
 import { useNavigationState } from '../hooks/useNavigationState'
-import { useStoreState } from '../store/guideStore'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   Archive,
   ArrowUpDown,
@@ -15,7 +15,7 @@ import {
   Tags,
   UserRound,
   X
-} from 'lucide-react'
+} from './icons'
 import { Button } from './Button'
 import { WorkbenchTools } from './WorkbenchTools'
 import { Modal } from './Modal'
@@ -163,30 +163,27 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
   const root = project.path
   const tabsID = useId()
   const [tab, setTab] = useNavigationState<Tab>('git.tab', [root], 'commit', ['commit', 'history', 'tag'])
-  const [overlay, setOverlay] = useStoreState<Overlay | null>(null)
-  const [selecting, setSelecting] = useStoreState(false)
-  const [outputFailed, setOutputFailed] = useStoreState(false)
+  const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [outputFailed, setOutputFailed] = useState(false)
   const branchOverlay = overlay === 'branch-manage'
   const view: Tab | 'branch' | 'remote' = branchOverlay
     ? 'branch'
     : overlay === 'remote' ? 'remote' : overlay === 'stash' ? 'commit' : tab
-  const [historyOffset, setHistoryOffset] = useStoreState(0)
-  const [inspectedRemote, setInspectedRemote] = useStoreState('')
-  const [identityOpen, setIdentityOpen] = useStoreState(false)
-  const [identityError, setIdentityError] = useStoreState('')
-  const [selectedPaths, setSelectedPaths] = useStoreState<string[]>([])
-  const [diffMode, setDiffMode] = useStoreState<GitDiffMode>(
+  const [historyOffset, setHistoryOffset] = useState(0)
+  const [inspectedRemote, setInspectedRemote] = useState('')
+  const [identityOpen, setIdentityOpen] = useState(false)
+  const [identityError, setIdentityError] = useState('')
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([])
+  const [diffMode, setDiffMode] = useState<GitDiffMode>(
     'unstaged'
   )
-  const gitQueryArgs = useMemo(
-    () => ({
-      root,
-      view,
-      remote: view === 'remote' ? inspectedRemote : '',
-      offset: view === 'history' ? historyOffset : 0
-    }),
-    [root, view, inspectedRemote, historyOffset]
-  )
+  const gitQueryArgs = {
+    root,
+    view,
+    remote: view === 'remote' ? inspectedRemote : '',
+    offset: view === 'history' ? historyOffset : 0
+  }
   const {
     data,
     currentData,
@@ -211,8 +208,8 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
       setInspectedRemote('')
   }, [view, inspectedRemote, currentData, setInspectedRemote])
   const [diffPath, setDiffPath] = useState<string | null>(null)
-  const [diffOpen, setDiffOpen] = useStoreState(false)
-  const [selectedCommit, setSelectedCommit] = useStoreState<string | null>(null)
+  const [diffOpen, setDiffOpen] = useState(false)
+  const [selectedCommit, setSelectedCommit] = useState<string | null>(null)
   const diffTrigger = useRef<HTMLElement | null>(null)
   const changesBody = useRef<HTMLDivElement>(null)
   const scrollPosition = useRef(0)
@@ -253,17 +250,17 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
   const [run, { isLoading }] = useGitWorkspaceActionMutation()
   const [initializeGit, { isLoading: isInitializing }] =
     useInitializeGitMutation()
-  const [pending, setPending] = useStoreState<Pending>(null)
-  const [output, setOutput] = useStoreState('')
-  const [lastCommand, setLastCommand] = useStoreState('')
-  const [commitMessage, setCommitMessage] = useStoreState('')
-  const [branchName, setBranchName] = useStoreState('')
-  const [tagName, setTagName] = useStoreState('')
-  const [tagMessage, setTagMessage] = useStoreState('')
-  const [authorName, setAuthorName] = useStoreState('')
-  const [authorEmail, setAuthorEmail] = useStoreState('')
-  const [repository, setRepository] = useStoreState('')
-  const [initialMessage, setInitialMessage] = useStoreState(
+  const [pending, setPending] = useState<Pending>(null)
+  const [output, setOutput] = useState('')
+  const [lastCommand, setLastCommand] = useState('')
+  const [commitMessage, setCommitMessage] = useState('')
+  const [branchName, setBranchName] = useState('')
+  const [tagName, setTagName] = useState('')
+  const [tagMessage, setTagMessage] = useState('')
+  const [authorName, setAuthorName] = useState('')
+  const [authorEmail, setAuthorEmail] = useState('')
+  const [repository, setRepository] = useState('')
+  const [initialMessage, setInitialMessage] = useState(
     'chore: initialize project'
   )
   const commitTextareaRef = useRef<HTMLTextAreaElement>(null)
@@ -397,7 +394,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
   const commitPanel = (
     <section className="grid content-start gap-4">
       <div className="grid gap-2">
-        <textarea
+        <TextArea
           ref={commitTextareaRef}
           className="max-h-40 min-h-12 w-full min-w-0 resize-none rounded-md border-0 bg-(--theme-surface-input) px-3 py-2 text-sm"
           aria-label="提交说明"
@@ -536,8 +533,8 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
       <section className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong className="text-xs text-slate-700">临时保存</strong>
-          <button
-            className="secondary-button"
+          <Button variant="secondary" size="inherit"
+
             disabled={
               isLoading ||
               isFetching ||
@@ -554,7 +551,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
             }
           >
             临时保存全部改动
-          </button>
+          </Button>
         </div>
         <p className="text-xs text-slate-500">
           保存包含新增文件和暂存内容。恢复后保留记录，确认无误后可删除。
@@ -571,8 +568,8 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
             >
               {stash.ref} · {stash.subject}
             </span>
-            <button
-              className="text-button"
+            <Button variant="ghost" size="inherit"
+
               disabled={
                 isLoading ||
                 isFetching ||
@@ -582,14 +579,14 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
               onClick={() => request('stash-apply', stash.sha)}
             >
               恢复
-            </button>
-            <button
-              className="text-button text-red-700"
+            </Button>
+            <Button variant="ghost" size="inherit"
+              className="text-red-700"
               disabled={isLoading || isFetching || !atRepositoryRoot}
               onClick={() => request('stash-drop', stash.sha)}
             >
               删除记录
-            </button>
+            </Button>
           </div>
         ))}
       </section>
@@ -629,29 +626,29 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
         </small>
       </div>
       <div className="git-tag-form grid gap-2">
-        <input
+        <TextInput
           className="h-9 w-full min-w-0 rounded-md border-0 bg-(--theme-surface-input) px-2.5 text-xs"
           aria-label="标签名"
           value={tagName}
           onChange={event => setTagName(event.target.value)}
           placeholder="标签名，例如 v1.2.3"
         />
-        <input
+        <TextInput
           className="h-9 w-full min-w-0 rounded-md border-0 bg-(--theme-surface-input) px-2.5 text-xs"
           aria-label="标签说明"
           value={tagMessage}
           onChange={event => setTagMessage(event.target.value)}
           placeholder="标签说明，例如 release: v1.2.3"
         />
-        <button
-          className="secondary-button whitespace-nowrap"
+        <Button variant="secondary" size="inherit"
+          className="whitespace-nowrap"
           disabled={
             isLoading || isFetching || !tagName.trim() || !tagMessage.trim()
           }
           onClick={() => request('tag-create', tagName, tagMessage)}
         >
           创建标签
-        </button>
+        </Button>
       </div>
       {data?.tags.length ? (
         <ul className="grid gap-1">
@@ -672,20 +669,20 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
                 </small>
               </span>
               <div className="flex items-center gap-1">
-                <button
-                  className="text-button"
+                <Button variant="ghost" size="inherit"
+
                   disabled={isLoading || isFetching || !remote}
                   onClick={() => request('tag-push', item.name)}
                 >
                   推送
-                </button>
-                <button
-                  className="text-button text-red-700"
+                </Button>
+                <Button variant="ghost" size="inherit"
+                  className="text-red-700"
                   disabled={isLoading || isFetching}
                   onClick={() => request('tag-delete', item.name)}
                 >
                   删除
-                </button>
+                </Button>
               </div>
             </li>
           ))}
@@ -883,7 +880,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
           <div className="mx-auto grid w-full max-w-md gap-3 text-left">
             <label className="grid gap-1 text-xs font-semibold text-slate-600">
               提交姓名
-              <input
+              <TextInput
                 className="h-9 rounded-md border border-slate-300 px-2.5 text-sm font-normal outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 autoFocus
                 value={authorName}
@@ -893,7 +890,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
             </label>
             <label className="grid gap-1 text-xs font-semibold text-slate-600">
               提交邮箱
-              <input
+              <TextInput
                 className="h-9 rounded-md border border-slate-300 px-2.5 text-sm font-normal outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 type="email"
                 value={authorEmail}
@@ -903,7 +900,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
             </label>
             <label className="grid gap-1 text-xs font-semibold text-slate-600">
               远程仓库（可选）
-              <input
+              <TextInput
                 className="h-9 rounded-md border border-slate-300 px-2.5 text-sm font-normal outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 value={repository}
                 onChange={event => setRepository(event.target.value)}
@@ -912,21 +909,21 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
             </label>
             <label className="grid gap-1 text-xs font-semibold text-slate-600">
               首个提交说明
-              <input
+              <TextInput
                 className="h-9 rounded-md border border-slate-300 px-2.5 text-sm font-normal outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 value={initialMessage}
                 onChange={event => setInitialMessage(event.target.value)}
               />
             </label>
-            <button
-              className="primary-button justify-self-center"
+            <Button variant="primary" size="inherit"
+              className="justify-self-center"
               disabled={
                 isInitializing || !authorName.trim() || !authorEmail.trim()
               }
               onClick={() => void initialize()}
             >
               {isInitializing ? '正在初始化…' : '填写 Git 信息并初始化'}
-            </button>
+            </Button>
           </div>
           {output && (
             <pre className="mx-auto w-full max-w-md overflow-auto rounded-lg bg-slate-950 p-3 text-left text-xs leading-5 text-slate-200">
@@ -1054,7 +1051,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
           (pending.action !== 'pull' || !data?.upstream) && (
             <label className="grid gap-1 text-xs text-slate-600">
               目标仓库
-              <select
+              <NativeSelect
                 aria-label="目标仓库"
                 className="h-9 rounded-md border border-slate-300 bg-white px-2"
                 value={pending.remote ?? ''}
@@ -1072,7 +1069,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
                     {item.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
       </ConfirmDialog>

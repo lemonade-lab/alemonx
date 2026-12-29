@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { AlertTriangle, Info, X } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { AlertTriangle, Info, X } from './icons'
 import { Button } from './Button'
 import { Modal } from './Modal'
 
@@ -34,12 +34,14 @@ export function ConfirmDialog({
   onCancel,
   onConfirm
 }: Props) {
+  const descriptionID = useId()
   if (!open) return null
   return (
     <Modal
       open
       className="bg-slate-950/25 p-6"
-      onClose={onCancel}
+      descriptionID={descriptionID}
+      onClose={busy ? undefined : onCancel}
       ariaLabel={title}
     >
       <section
@@ -65,18 +67,31 @@ export function ConfirmDialog({
               </small>
             )}
           </div>
-          <Button variant="icon" onClick={onCancel} aria-label="关闭确认">
+          <Button
+            variant="icon"
+            disabled={busy}
+            onClick={onCancel}
+            aria-label="关闭确认"
+          >
             <X className="size-4" />
           </Button>
         </header>
         <div className="grid min-h-0 gap-3 overflow-y-auto">
-          <p className="m-0 whitespace-pre-line break-words text-xs leading-5 text-(--theme-text-secondary)">
+          <p
+            id={descriptionID}
+            className="m-0 whitespace-pre-line break-words text-xs leading-5 text-(--theme-text-secondary)"
+          >
             {message}
           </p>
           {children}
         </div>
         <footer className="flex shrink-0 justify-end gap-2">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button
+            variant="secondary"
+            data-initial-focus={destructive}
+            disabled={busy}
+            onClick={onCancel}
+          >
             {cancelLabel}
           </Button>
           {confirmIcon ? (
@@ -86,7 +101,9 @@ export function ConfirmDialog({
               title={confirmLabel}
               aria-busy={busy || undefined}
               disabled={busy}
-              onClick={onConfirm}
+              onClick={event => {
+                if (!busy && event.detail < 2) onConfirm()
+              }}
             >
               {confirmIcon}
             </Button>
@@ -94,7 +111,9 @@ export function ConfirmDialog({
             <Button
               variant={destructive ? 'danger' : 'primary'}
               loading={busy}
-              onClick={onConfirm}
+              onClick={event => {
+                if (!busy && event.detail < 2) onConfirm()
+              }}
             >
               {confirmLabel}
             </Button>

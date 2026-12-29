@@ -1,0 +1,50 @@
+/* Git 变更对比 */
+.git-diff-body {
+  background: var(--theme-surface-panel);
+  color: var(--theme-text-secondary);
+  font:
+    0.72rem/1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  margin: 0;
+  min-width: 0;
+  padding: 8px 0;
+}
+.git-diff-line {
+  display: grid;
+  grid-template-columns: 4ch 4ch minmax(0, 1fr);
+  min-height: 1.55em;
+  gap: 0 0.5rem;
+  padding: 1px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.git-diff-number {
+  color: var(--theme-text-muted);
+  text-align: right;
+  user-select: none;
+}
+.git-diff-add {
+  background: var(--theme-success-soft);
+  color: var(--theme-success-text);
+}
+.git-diff-del {
+  background: var(--theme-danger-soft);
+  color: var(--theme-danger-text);
+}
+.git-diff-hunk {
+  background: var(--theme-surface-raised);
+  color: var(--theme-text-secondary);
+  font-weight: 600;
+}
+.git-diff-meta {
+  color: var(--theme-text-faint);
+}
+.git-diff-hint {
+  color: var(--theme-text-muted);
+  font-size: 0.72rem;
+  margin: 0;
+  padding: 12px;
+}
+/* 设置窗口统一骨架 */

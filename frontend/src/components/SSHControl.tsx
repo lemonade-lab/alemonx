@@ -1,4 +1,4 @@
-import { useStoreState } from '../store/guideStore'
+import { TextInput } from './ui/fields'
 import {
   ChevronRight,
   Copy,
@@ -7,12 +7,12 @@ import {
   Plus,
   RefreshCw,
   X
-} from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+} from './icons'
+import { useState, useCallback, useEffect } from 'react'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Button } from './Button'
 import { SettingsCard, SettingsMessage, SettingsPage } from './SettingsCard'
-import { useWorkbenchSubmenu } from './WorkbenchTools'
+import { useWorkbenchSubmenu } from '../hooks/useWorkbenchSubmenu'
 
 type SSHKey = { name: string; value: string }
 
@@ -23,14 +23,14 @@ export function SSHControl({
   menuItem?: boolean
   embedded?: boolean
 }) {
-  const [open, setOpen] = useStoreState(false)
+  const [open, setOpen] = useState(false)
   const submenu = useWorkbenchSubmenu(menuItem, open)
-  const [loadError, setLoadError] = useStoreState('')
-  const [keys, setKeys] = useStoreState<SSHKey[]>([])
-  const [loading, setLoading] = useStoreState(false)
-  const [busy, setBusy] = useStoreState(false)
-  const [message, setMessage] = useStoreState('')
-  const [confirmGenerate, setConfirmGenerate] = useStoreState(false)
+  const [loadError, setLoadError] = useState('')
+  const [keys, setKeys] = useState<SSHKey[]>([])
+  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [confirmGenerate, setConfirmGenerate] = useState(false)
   const load = useCallback(async () => {
     setLoading(true)
     setLoadError('')
@@ -104,7 +104,7 @@ export function SSHControl({
               <strong className="text-xs text-(--theme-text-primary)">
                 {key.name}
               </strong>
-              <input
+              <TextInput
                 aria-label={`${key.name} 公钥`}
                 className="min-w-0 rounded border border-(--theme-border-default) bg-(--theme-surface-panel) p-2 font-mono text-xs"
                 value={key.value}

@@ -1,5 +1,5 @@
-import { createSelector } from '@reduxjs/toolkit';
-import { RootState } from '@testone/store';
+import { createSelector } from 'reselect';
+import type { RootState } from '@testone/store';
 
 const selectChat = (state: RootState) => state.chat;
 const selectUsersState = (state: RootState) => state.users;

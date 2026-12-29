@@ -1,5 +1,5 @@
-import { Loader2, RefreshCw } from 'lucide-react'
-import { useStoreState } from '../store/guideStore'
+import { useState } from 'react'
+import { Loader2, RefreshCw } from './icons'
 import { useLazyLocalPackageVersionsQuery } from '../store/workspaceApi'
 import type { BackpackPackageUpdateProps } from './BackpackPackageUpdate.d'
 
@@ -11,11 +11,11 @@ export function BackpackPackageUpdate({
   onReplace,
   onRefresh
 }: BackpackPackageUpdateProps) {
-  const [phase, setPhase] = useStoreState<'idle' | 'checking' | 'updating'>(
+  const [phase, setPhase] = useState<'idle' | 'checking' | 'updating'>(
     'idle'
   )
-  const [message, setMessage] = useStoreState('')
-  const [failed, setFailed] = useStoreState(false)
+  const [message, setMessage] = useState('')
+  const [failed, setFailed] = useState(false)
   const [readVersions] = useLazyLocalPackageVersionsQuery()
   const update = async () => {
     if (busy || phase !== 'idle') return

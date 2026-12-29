@@ -1,5 +1,6 @@
+import { TextInput } from './ui/fields'
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Loader2, LogOut, RotateCcw, Save } from 'lucide-react'
+import { Check, Loader2, LogOut, RotateCcw, Save } from './icons'
 import { Button } from './Button'
 import { GitHubAuthControl } from './GitHubAuthControl'
 import { GithubMark } from './GithubMark'
@@ -115,7 +116,7 @@ export function GithubSettingsPanel() {
       >
         <label className="grid gap-1.5 text-xs font-semibold text-(--theme-text-secondary)">
           Client ID
-          <input
+          <TextInput
             className="settings-input"
             value={clientId}
             onChange={event => {

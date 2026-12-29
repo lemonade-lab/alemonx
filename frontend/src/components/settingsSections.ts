@@ -8,7 +8,7 @@ import {
   Settings2,
   Terminal,
   UsersRound
-} from 'lucide-react'
+} from './icons'
 import { GithubMark } from './GithubMark'
 import type { SidebarWindowItem } from './SidebarWindow'
 

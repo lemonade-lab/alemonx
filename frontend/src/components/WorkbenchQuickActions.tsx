@@ -1,6 +1,5 @@
-import { Cable, Check, ChevronRight, Code2, Network } from 'lucide-react'
+import { Cable, Check, ChevronRight, Code2, Network } from './icons'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { useDispatch } from 'react-redux'
 import { setDeveloperMode } from '../store/workspaceStore'
 import {
   useControlSystemMcpMutation,
@@ -85,7 +84,7 @@ export function WorkbenchQuickActions({
 }
 
 function QuickActions({ developerMode, open }: { developerMode: boolean; open: boolean }) {
-  const dispatch = useDispatch()
+
   const { currentData: mcp, isError: mcpUnavailable, isFetching: checkingMcp } =
     useSystemMcpQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true })
   const [controlMcp, { isLoading: controlling }] = useControlSystemMcpMutation()
@@ -146,7 +145,7 @@ function QuickActions({ developerMode, open }: { developerMode: boolean; open: b
       <Button
         className="workbench-action-item"
         aria-pressed={developerMode}
-        onClick={() => dispatch(setDeveloperMode(!developerMode))}
+        onClick={() => setDeveloperMode(!developerMode)}
       >
         <Code2 className="size-4" aria-hidden="true" />
         开发模式

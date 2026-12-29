@@ -4,7 +4,7 @@ import {
   ClipboardList,
   Download,
   Terminal
-} from 'lucide-react'
+} from './icons'
 import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
@@ -27,15 +27,15 @@ export type TerminalPanelHandle = {
   addSession: () => Promise<void>
 }
 
-const headersFor = (item: LocalTerminal) => ({
+const headersFor = (key: string) => ({
   'Content-Type': 'application/json',
-  'X-ALX-Terminal-Key': item.key
+  'X-ALX-Terminal-Key': key
 })
 
 function deleteTerminalSession(item: LocalTerminal) {
   void fetch(`/api/v1/terminal/sessions/${item.id}`, {
     method: 'DELETE',
-    headers: headersFor(item),
+    headers: headersFor(item.key),
     keepalive: true
   }).catch(() => {})
 }
@@ -59,6 +59,7 @@ export function TerminalPanel({
 }) {
   const storageKey = `alx-terminal-sessions:${root}`
   const hostRef = useRef<HTMLDivElement>(null)
+  const browsingTab = useRef<HTMLElement | null>(null)
   const xtermRef = useRef<XTerm | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
   const writtenRef = useRef(0)
@@ -69,10 +70,13 @@ export function TerminalPanel({
   const [sessions, setSessions] = useState<LocalTerminal[]>([])
   const [activeID, setActiveID] = useState('')
   const active = sessions.find(item => item.id === activeID) ?? sessions[0]
+  const sessionID = active?.id
+  const sessionKey = active?.key
+  const output = active?.output ?? ''
   const activeOutputRef = useRef('')
   useEffect(() => {
-    activeOutputRef.current = active?.output ?? ''
-  }, [active?.output])
+    activeOutputRef.current = output
+  }, [output])
 
   const updateSession = useCallback(
     (id: string, update: (current: LocalTerminal) => LocalTerminal) =>
@@ -184,7 +188,7 @@ export function TerminalPanel({
         item =>
           void fetch(`/api/v1/terminal/sessions/${item.id}/heartbeat`, {
             method: 'POST',
-            headers: headersFor(item)
+            headers: headersFor(item.key)
           })
       )
     }, 30_000)
@@ -192,7 +196,7 @@ export function TerminalPanel({
   }, [sessions])
   useEffect(() => {
     const host = hostRef.current
-    if (!active || !host) return
+    if (!sessionID || sessionKey === undefined || !host) return
     const terminal = new XTerm({
       cursorBlink: false,
       cursorStyle: 'bar',
@@ -219,20 +223,19 @@ export function TerminalPanel({
     terminal.loadAddon(fit)
     terminal.open(host)
     fit.fit()
-    terminal.write(active.output)
-    writtenRef.current = active.output.length
+    writtenRef.current = 0
     xtermRef.current = terminal
     fitRef.current = fit
     const send = (input: string) =>
-      void fetch(`/api/v1/terminal/sessions/${active.id}/input`, {
+      void fetch(`/api/v1/terminal/sessions/${sessionID}/input`, {
         method: 'POST',
-        headers: headersFor(active),
+        headers: headersFor(sessionKey),
         body: JSON.stringify({ input })
       })
     const resize = ({ cols, rows }: { cols: number; rows: number }) =>
-      void fetch(`/api/v1/terminal/sessions/${active.id}/resize`, {
+      void fetch(`/api/v1/terminal/sessions/${sessionID}/resize`, {
         method: 'POST',
-        headers: headersFor(active),
+        headers: headersFor(sessionKey),
         body: JSON.stringify({ cols, rows })
       })
     const input = terminal.onData(send)
@@ -255,21 +258,17 @@ export function TerminalPanel({
       xtermRef.current = null
       fitRef.current = null
     }
-  }, [active?.id])
+  }, [sessionID, sessionKey])
   useEffect(() => {
-    if (
-      !active ||
-      !xtermRef.current ||
-      active.output.length <= writtenRef.current
-    )
-      return
-    xtermRef.current.write(active.output.slice(writtenRef.current))
-    writtenRef.current = active.output.length
-  }, [active?.output, active?.id])
+    const terminal = xtermRef.current
+    if (!terminal || output.length <= writtenRef.current) return
+    terminal.write(output.slice(writtenRef.current))
+    writtenRef.current = output.length
+  }, [output, sessionID, sessionKey])
   useEffect(() => {
-    if (!active) return
+    if (!sessionID || sessionKey === undefined) return
     const source = new EventSource(
-      `/api/v1/terminal/sessions/${active.id}/stream?key=${encodeURIComponent(active.key)}`
+      `/api/v1/terminal/sessions/${sessionID}/stream?key=${encodeURIComponent(sessionKey)}`
     )
     source.onmessage = event => {
       const payload = JSON.parse(event.data) as {
@@ -278,7 +277,7 @@ export function TerminalPanel({
         truncated?: boolean
       }
       if (payload.truncated)
-        updateSession(active.id, item => ({ ...item, truncated: true }))
+        updateSession(sessionID, item => ({ ...item, truncated: true }))
       if (
         payload.snapshot &&
         typeof payload.text === 'string' &&
@@ -290,7 +289,7 @@ export function TerminalPanel({
         writtenRef.current = 0
       }
       if (payload.text)
-        updateSession(active.id, item => ({
+        updateSession(sessionID, item => ({
           ...item,
           output: payload.snapshot
             ? payload.text || ''
@@ -298,14 +297,18 @@ export function TerminalPanel({
         }))
     }
     return () => source.close()
-  }, [active?.id, active?.key, updateSession])
+  }, [sessionID, sessionKey, updateSession])
   useEffect(() => {
     if (!visible) return
-    window.requestAnimationFrame(() => {
+    const frame = window.requestAnimationFrame(() => {
       fitRef.current?.fit()
-      xtermRef.current?.focus()
+      if (!browsingTab.current || browsingTab.current !== document.activeElement) {
+        xtermRef.current?.focus()
+      }
+      browsingTab.current = null
     })
-  }, [active?.id, visible])
+    return () => window.cancelAnimationFrame(frame)
+  }, [sessionID, visible])
 
   function closeAll() {
     if (closedRef.current) return
@@ -345,7 +348,9 @@ export function TerminalPanel({
     <TerminalTabBar
       tabs={sessions}
       activeID={visible ? active?.id : undefined}
-      onSelect={id => {
+      onSelect={(id, browsing) => {
+        browsingTab.current = browsing && document.activeElement instanceof HTMLElement ? document.activeElement : null
+        if (!browsing && id === active?.id && visible) xtermRef.current?.focus()
         setActiveID(id)
         onActivate?.()
       }}

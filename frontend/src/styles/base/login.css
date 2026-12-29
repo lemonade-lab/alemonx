@@ -1,0 +1,37 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button {
+  font: inherit;
+}
+.auth-gate {
+  align-items: center;
+  background: radial-gradient(
+    800px 360px at 50% 0,
+    var(--theme-accent-soft),
+    var(--theme-surface-raised) 68%
+  );
+  display: flex;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 20px;
+}
+.settings-input,
+.settings-select {
+  background: var(--theme-surface-input);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 8px;
+  color: var(--theme-text-primary);
+  font-size: 12.5px;
+  min-height: 34px;
+  padding: 0 10px;
+  width: 100%;
+}
+.settings-input:focus-visible,
+.settings-select:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 1px;
+}

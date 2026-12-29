@@ -1,7 +1,7 @@
+import { useWorkbench } from '../store/guideStore'
 import { useNavigationState } from '../hooks/useNavigationState'
 import { useEffect, useState } from 'react'
-import { Power } from 'lucide-react'
-import { useDispatch, useSelector } from 'react-redux'
+import { Power } from './icons'
 import type { RootState } from '../store/guideStore'
 import { setDeveloperMode } from '../store/workspaceStore'
 import { useCanManageAccounts } from '../hooks/useCanManageAccounts'
@@ -150,12 +150,12 @@ export function AppSettingsPanel({
 }
 
 function GeneralSettings() {
-  const dispatch = useDispatch()
-  const developerMode = useSelector(
+
+  const developerMode = useWorkbench(
     (state: RootState) => state.workspace.developerMode
   )
   return (
-    <SettingsPage title="通用">
+    <SettingsPage title="通用" description="外观和开发模式更改后立即生效。">
       <SettingsCard title="外观" actions={<ThemeToggle embedded />} />
       <SettingsCard title="工作台">
         <SettingsSwitch
@@ -163,7 +163,7 @@ function GeneralSettings() {
           label="开发模式"
           hint="显示源码、终端与发布工具。"
           checked={developerMode}
-          onChange={enabled => dispatch(setDeveloperMode(enabled))}
+          onChange={enabled => setDeveloperMode(enabled)}
         />
       </SettingsCard>
     </SettingsPage>

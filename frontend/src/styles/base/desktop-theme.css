@@ -1,0 +1,385 @@
+/* Unified desktop surface — restrained hierarchy inspired by macOS panels and
+   Codex: one canvas, one primary action per context, and quiet secondary UI. */
+:root {
+  --surface: var(--theme-surface-panel);
+  --canvas: var(--theme-surface-page);
+  --line: var(--theme-border-default);
+  --line-strong: var(--theme-border-strong);
+  --text: var(--theme-text-primary);
+  --muted: var(--theme-text-muted);
+  --accent: var(--theme-accent);
+  --accent-soft: var(--theme-accent-soft);
+  --danger: var(--theme-danger);
+  --radius-control: 7px;
+  --radius-surface: 10px;
+}
+body {
+  background: var(--canvas);
+  color: var(--text);
+}
+[data-theme='dark'] {
+  --surface: var(--theme-surface-panel);
+  --canvas: var(--theme-surface-page);
+  --line: var(--theme-border-default);
+  --line-strong: var(--theme-border-strong);
+  --text: var(--theme-text-primary);
+  --muted: var(--theme-text-muted);
+  --accent: var(--theme-accent);
+  --accent-soft: var(--theme-accent-soft);
+  --danger: var(--theme-danger);
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid rgb(194 102 10 / 0.58);
+  outline-offset: 2px;
+}
+.guide-bar,
+.primary-button,
+.secondary-button,
+.text-button,
+.icon-button {
+  border-radius: var(--radius-control);
+  font-size: 0.78rem;
+  font-weight: 650;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.primary-button {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+.primary-button:hover:not(:disabled) {
+  background: var(--theme-accent);
+  border-color: var(--theme-accent);
+}
+.secondary-button {
+  border-color: var(--line-strong);
+}
+.secondary-button,
+.icon-button {
+  color: var(--theme-text-secondary);
+}
+.secondary-button:hover:not(:disabled) {
+  border-color: var(--theme-border-strong);
+}
+.secondary-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled) {
+  background: var(--theme-surface-hover);
+  color: var(--text);
+}
+input,
+select,
+textarea,
+.config-form input,
+.config-form select,
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--theme-border-strong);
+}
+.wizard {
+  background: var(--surface);
+}
+.project-rail {
+  background: var(--theme-surface-raised);
+  border-color: var(--line);
+}
+.project-list article.active,
+.feature-catalog nav button.active,
+.control-list button.active,
+.control-sublist button.active {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.control-dock {
+  padding: 14px;
+}
+.control-card {
+  border-color: var(--line);
+  border-radius: var(--radius-surface);
+}
+.control-card > header,
+.control-card footer {
+  border-color: var(--line);
+}
+.control-card footer {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+.control-card footer .icon-button {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 var(--compact-control-height);
+  height: var(--compact-control-height);
+  justify-content: center;
+  padding: 0;
+  width: var(--compact-control-height);
+}
+.control-card footer .icon-button svg {
+  height: var(--icon-size);
+  width: var(--icon-size);
+}
+.control-list button.active > svg,
+.control-sublist button.active > svg {
+  color: var(--accent);
+}
+.operation-tasks-button > svg {
+  height: var(--icon-size);
+  stroke-width: 1.8;
+  width: var(--icon-size);
+}
+.operation-tasks-popover > header .icon-button {
+  color: var(--theme-text-muted);
+  font-size: inherit;
+}
+.console-page:not(:has(.control-dock)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.config-form,
+.git-release-panel {
+  max-width: 760px;
+}
+.release-toolbar {
+  min-height: 52px;
+}
+.environment-panel,
+.operation-tasks-popover {
+  border-color: var(--line);
+  border-radius: var(--radius-surface);
+  box-shadow: 0 18px 42px rgb(28 26 23 / 0.13);
+}
+.environment-check-list article {
+  border-color: var(--theme-border-default);
+}
+/* At tablet widths, the project rail becomes a compact row above the workspace.
+ * The robot workspace itself remains a two-column desktop layout until phone width. */
+@media (max-width: 940px) {
+  .console-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .console-layout .project-rail {
+    border-bottom: 1px solid var(--theme-border-default);
+    border-right: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 40vh;
+    min-width: 0;
+    overflow-y: overlay;
+    overflow-x: hidden;
+  }
+}
+@media (max-width: 700px) {
+  .console-page {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .console-page .control-dock {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 12px 24px 0;
+    position: static;
+  }
+  .console-page .control-card {
+    margin: 0 auto;
+    max-width: 720px;
+    width: 100%;
+  }
+  .console-page .control-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .console-page .workspace-content {
+    grid-row: 2;
+  }
+}
+@media (max-width: 640px) {
+  .config-toolbar-copy {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .config-toolbar-copy small {
+    white-space: normal;
+  }
+
+  .wizard-page {
+    overflow-y: overlay;
+    padding: 24px 20px 72px;
+  }
+  .wizard-content {
+    max-width: 100%;
+  }
+
+  .agent-composer-bar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .agent-composer-bar > .agent-composer-hint {
+    display: none;
+  }
+  .agent-composer-controls {
+    flex-wrap: wrap;
+  }
+}
+/* Desktop applications behave like floating windows: their backdrop never
+ * covers the workbench, and their own header is the drag handle. */
+.git-workspace-dialog,
+.app-embed-window {
+  pointer-events: auto;
+  position: fixed;
+}
+/* These action groups sit on raised sections, so the controls use the
+ * input tone to stay identifiable without an inset stroke. */
+.runtime-overview > article button:not([role='tab'], .primary-button, .danger-button),
+.backpack-panel > article button:not([role='tab'], .primary-button, [data-backpack-list] *),
+:is(.backpack-manager, .catalog-workspace, .catalog-detail, .npm-publish-panel, .git-release-panel)
+  > article button:not([role='tab'], .primary-button),
+.env-config-add,
+.config-field-action {
+  background: var(--theme-surface-input);
+  border-color: transparent;
+}
+.env-config-add,
+.config-field-action {
+  border: 1px solid transparent;
+}
+.runtime-overview > article button:not([role='tab'], .primary-button, .danger-button):hover:not(:disabled),
+.backpack-panel > article button:not([role='tab'], .primary-button, [data-backpack-list] *):hover:not(:disabled),
+:is(.backpack-manager, .catalog-workspace, .catalog-detail, .npm-publish-panel, .git-release-panel)
+  > article button:not([role='tab'], .primary-button):hover:not(:disabled),
+:is(.env-config-add, .config-field-action, .env-config-remove, .config-field-remove):hover:not(:disabled) {
+  background: var(--theme-surface-hover);
+  color: var(--theme-text-strong);
+}
+.runtime-overview > article button:not([role='tab'], .primary-button, .danger-button):active,
+.backpack-panel > article button:not([role='tab'], .primary-button, [data-backpack-list] *):active,
+:is(.backpack-manager, .catalog-workspace, .catalog-detail, .npm-publish-panel, .git-release-panel)
+  > article button:not([role='tab'], .primary-button):active,
+:is(.env-config-add, .config-field-action, .env-config-remove, .config-field-remove):active {
+  background: var(--theme-surface-active);
+}
+.runtime-overview > article button.primary-button {
+  background: var(--theme-accent-soft);
+  border-color: transparent;
+  color: var(--theme-accent-soft-text);
+}
+.runtime-overview > article button.primary-button:hover:not(:disabled) {
+  background: var(--theme-brand-100);
+}
+.runtime-overview > article button.primary-button:active:not(:disabled) {
+  background: var(--theme-brand-200);
+  color: var(--theme-text-strong);
+}
+:is(.backpack-panel, .backpack-manager, .catalog-detail, .npm-publish-panel) > article .primary-button,
+:is(.npm-publish-panel, .git-release-panel) > article button.bg-brand-600 {
+  background: var(--theme-accent);
+  color: var(--theme-accent-contrast);
+}
+:is(.backpack-panel, .backpack-manager, .catalog-detail, .npm-publish-panel) > article .primary-button:hover:not(:disabled),
+:is(.npm-publish-panel, .git-release-panel) > article button.bg-brand-600:hover:not(:disabled) {
+  background: var(--theme-accent-hover);
+  color: var(--theme-accent-contrast);
+}
+.runtime-overview > article .danger-button {
+  background: var(--theme-danger-soft);
+  color: var(--theme-danger-text);
+}
+.runtime-overview > header:not([data-robot-panel-header]) {
+  align-items: center;
+  min-height: 54px;
+  padding-bottom: 14px;
+}
+.runtime-overview > header p {
+  display: none;
+}
+.runtime-overview h1 {
+  font-size: 1.08rem;
+  letter-spacing: -0.02em;
+}
+.runtime-overview > header small {
+  margin-top: 4px;
+}
+.runtime-overview > header:not([data-robot-panel-header]) .secondary-button {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  width: 32px;
+}
+.runtime-overview > header:not([data-robot-panel-header]) .secondary-button svg {
+  height: 16px;
+  width: 16px;
+}
+.runtime-command-list .overview-actions .text-button {
+  margin-left: 1px;
+}
+.runtime-command-list .overview-actions:nth-child(3) .text-button {
+  border-top: 1px solid var(--line);
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  padding: 8px 0 0;
+  text-align: left;
+}
+.runtime-persistent-utilities {
+  align-items: center;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: 2px;
+  padding-left: 9px;
+}
+.runtime-persistent-utilities .text-button {
+  margin: 0;
+  padding: 6px 7px;
+}
+@media (max-width: 620px) {
+  .runtime-operation-card > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .runtime-operation-card > header button {
+    align-self: flex-end;
+  }
+  .runtime-operation-rows .overview-actions {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .runtime-operation-rows .overview-actions > button {
+    margin-left: auto;
+  }
+  .runtime-persistent-utilities {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    padding: 8px 0 0;
+  }
+}
+/* One compact platform chooser replaces a dense grid of repeated cards. */
+@media (max-width: 760px) {
+  .runtime-login-fields {
+    grid-template-columns: 1fr;
+  }
+  .runtime-login-control footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .runtime-login-control footer > div {
+    align-self: flex-end;
+  }
+}

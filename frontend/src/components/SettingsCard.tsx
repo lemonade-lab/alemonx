@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import cn from 'classnames'
 
 // 设置窗口统一的页面骨架：标题区 + 卡片列表，全部走主题 token。
@@ -13,11 +13,20 @@ export function SettingsPage({
   children: ReactNode
   className?: string
 }) {
+  const pageID = useId()
   return (
-    <div className={cn('settings-page', className)}>
+    <div
+      role={title ? 'group' : undefined}
+      aria-labelledby={title ? pageID : undefined}
+      className={cn('settings-page', className)}
+    >
       {(title || description) && (
         <header className="settings-page-head">
-          {title && <h2 className="settings-page-title">{title}</h2>}
+          {title && (
+            <h2 id={pageID} className="settings-page-title">
+              {title}
+            </h2>
+          )}
           {description && <p className="settings-page-desc">{description}</p>}
         </header>
       )}
@@ -43,18 +52,28 @@ export function SettingsCard({
   className?: string
 }) {
   const hasHead = Boolean(icon || title || description || actions)
+  const cardID = useId()
   return (
-    <section className={cn('settings-card', className)}>
+    <section
+      role="group"
+      aria-labelledby={title ? cardID : undefined}
+      aria-describedby={description ? `${cardID}-help` : undefined}
+      className={cn('settings-card', className)}
+    >
       {hasHead && (
         <header className="settings-card-head">
           {icon && <i className="settings-card-icon">{icon}</i>}
           {(title || description) && (
             <div className="settings-card-copy">
               {title && (
-                <strong className="settings-card-title">{title}</strong>
+                <strong id={cardID} className="settings-card-title">
+                  {title}
+                </strong>
               )}
               {description && (
-                <p className="settings-card-desc">{description}</p>
+                <p id={`${cardID}-help`} className="settings-card-desc">
+                  {description}
+                </p>
               )}
             </div>
           )}
@@ -74,7 +93,14 @@ export function SettingsMessage({
   tone?: 'info' | 'success' | 'error'
   children: ReactNode
 }) {
-  return <p className={cn('settings-message', `is-${tone}`)}>{children}</p>
+  return (
+    <p
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={cn('settings-message', `is-${tone}`)}
+    >
+      {children}
+    </p>
+  )
 }
 
 // 主题化开关。
@@ -94,7 +120,12 @@ export function SettingsSwitch({
   align?: 'start' | 'end'
 }) {
   return (
-    <label className={cn('settings-switch-row', align === 'end' && 'settings-switch-row-end')}>
+    <label
+      className={cn(
+        'settings-switch-row',
+        align === 'end' && 'settings-switch-row-end'
+      )}
+    >
       <span className="settings-switch">
         <input
           type="checkbox"

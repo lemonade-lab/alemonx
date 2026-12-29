@@ -1,0 +1,91 @@
+.modal-surface:not(.modal-surface-flush) {
+  padding: var(--modal-inset);
+}
+.modal-surface > :is(header, footer) {
+  min-width: 0;
+  padding: 12px var(--modal-inset);
+  border-color: var(--theme-border-default);
+}
+.modal-surface > header {
+  border-bottom: 1px solid var(--theme-border-default);
+}
+.modal-surface > footer {
+  border-top: 1px solid var(--theme-border-default);
+  flex-wrap: wrap;
+}
+.modal-surface:not(.modal-surface-flush) > :is(header, footer) {
+  margin-inline: calc(-1 * var(--modal-inset));
+}
+.modal-surface:not(.modal-surface-flush) > header:first-child {
+  margin-block-start: calc(-1 * var(--modal-inset));
+}
+.modal-surface:not(.modal-surface-flush) > footer:last-child {
+  margin-block-end: calc(-1 * var(--modal-inset));
+}
+.modal-surface :where(input:not([type]), input[type='text'], input[type='number'], input[type='password'], input[type='url'], input[type='email'], select, textarea) {
+  min-width: 0;
+  border-color: var(--theme-border-strong);
+  background-color: var(--theme-surface-input);
+  color: var(--theme-text-primary);
+}
+.modal-surface :where(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea):disabled {
+  background-color: var(--theme-surface-raised);
+  color: var(--theme-text-muted);
+}
+.modal-surface :where(input, select, textarea)[aria-invalid='true'] {
+  border-color: var(--theme-danger);
+}
+.workbench-guide .wizard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.workbench-guide .wizard-page {
+  flex: 1;
+  min-width: 0;
+}
+.workbench-guide .wizard > .wizard-flow-page {
+  --wizard-inset: clamp(0.875rem, 3.5vw, 2.25rem);
+  --wizard-action-height: 2.75rem;
+  --wizard-action-bottom: max(0.875rem, env(safe-area-inset-bottom));
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.wizard-flow-page > .wizard-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem var(--wizard-inset);
+}
+.wizard-flow-page:has(> .wizard-actions) > .wizard-scroll {
+  padding-block-end: calc(1rem + var(--wizard-action-height) + var(--wizard-action-bottom));
+  scroll-padding-block-end: calc(var(--wizard-action-height) + var(--wizard-action-bottom));
+}
+.wizard-scroll > .wizard-content {
+  flex: none;
+}
+.guide-environment-page .wizard-scroll > .wizard-content {
+  margin: 0;
+  max-width: none;
+  padding: 0.25rem;
+}
+.wizard-flow-page > .wizard-actions {
+  inset-block-end: var(--wizard-action-bottom);
+  inset-inline-end: max(var(--wizard-inset), env(safe-area-inset-right));
+  position: absolute;
+  z-index: 1;
+}
+.wizard-actions > .next-button {
+  min-height: var(--wizard-action-height);
+  min-width: 4.25rem;
+}
+.wizard-actions > .next-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+/* Header popovers can extend into the adjacent pane. The splitter's scroll
+ * container can clip that part of the menu when the panes are composited. */

@@ -1,5 +1,5 @@
+import { NativeSelect } from './ui/fields'
 import { useNavigationState } from '../hooks/useNavigationState'
-import { useStoreState } from '../store/guideStore'
 import {
   CheckCircle2,
   Download,
@@ -8,7 +8,7 @@ import {
   RefreshCw,
   Upload,
   X
-} from 'lucide-react'
+} from './icons'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { ConfirmDialog } from './ConfirmDialog'
 import { DownloadProgress } from './DownloadProgress'
@@ -40,7 +40,9 @@ const maxUpdateArchiveSize = 384 * 1024 * 1024
 
 function updateArchiveValidationError(candidate: File): string | null {
   const name = candidate.name.trim().toLowerCase()
-  if (!acceptedUpdateArchiveExtensions.some(extension => name.endsWith(extension))) {
+  if (
+    !acceptedUpdateArchiveExtensions.some(extension => name.endsWith(extension))
+  ) {
     return '请选择 GitHub Release 下载的 .zip 更新包。'
   }
   if (candidate.size === 0) {
@@ -63,19 +65,28 @@ const updatePhaseLabels: Record<string, string> = {
   failed: '更新未完成。'
 }
 
-export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) {
+export function SetupUpdateButton({
+  embedded = false
+}: {
+  embedded?: boolean
+}) {
   const [check, { data, isFetching, error }] = useLazySetupUpdateQuery()
-  const [open, setOpen] = useStoreState(embedded)
-  const [mode, setMode] = useNavigationState<'now' | 'manual'>('update.mode', [], 'now', ['now', 'manual'])
-  const [releaseURL, setReleaseURL] = useStoreState('')
-  const [file, setFile] = useStoreState<File | null>(null)
-  const [uploadProgress, setUploadProgress] = useStoreState<number | null>(null)
-  const [uploadError, setUploadError] = useStoreState('')
-  const [browserDownloadNotice, setBrowserDownloadNotice] = useStoreState('')
-  const [staged, setStaged] = useStoreState(false)
-  const [busy, setBusy] = useStoreState(false)
-  const [message, setMessage] = useStoreState('')
-  const [confirmRestart, setConfirmRestart] = useStoreState(false)
+  const [open, setOpen] = useState(embedded)
+  const [mode, setMode] = useNavigationState<'now' | 'manual'>(
+    'update.mode',
+    [],
+    'now',
+    ['now', 'manual']
+  )
+  const [releaseURL, setReleaseURL] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [uploadError, setUploadError] = useState('')
+  const [browserDownloadNotice, setBrowserDownloadNotice] = useState('')
+  const [staged, setStaged] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [confirmRestart, setConfirmRestart] = useState(false)
   const [transaction, setTransaction] = useState<UpdateTransaction | null>(null)
   const updateAvailable = Boolean(data?.available)
   const checkUpdate = useCallback(
@@ -83,7 +94,7 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
       try {
         // The response that performs a force refresh must be the one rendered
         // by this panel. A separate fetch followed by the cache-keyed query
-        // could display the previous RTK Query result instead.
+        // could display the previous TanStack Query result instead.
         await check(force ? { refresh: true } : undefined).unwrap()
       } catch {
         // The server retains the last known status; a temporary failure should
@@ -114,6 +125,7 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
     return () =>
       window.removeEventListener('alx:top-tool-open', closeWhenAnotherToolOpens)
   }, [embedded, setOpen])
+  const modeTabsID = useId()
   const uploadInputID = useId()
   const {
     data: releaseData = [],
@@ -180,9 +192,7 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
           if (Date.now() < rollbackDeadline) window.setTimeout(retry, 500)
           else {
             setBusy(false)
-            setMessage(
-              '未收到最终更新结果，请重新打开更新面板查看事务状态。'
-            )
+            setMessage('未收到最终更新结果，请重新打开更新面板查看事务状态。')
           }
         })
         .catch(() => {
@@ -244,7 +254,12 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
       request.onload = () => {
         if (request.status >= 200 && request.status < 300) {
           try {
-            resolve(JSON.parse(request.responseText) as { staged: boolean; version?: string })
+            resolve(
+              JSON.parse(request.responseText) as {
+                staged: boolean
+                version?: string
+              }
+            )
           } catch {
             resolve({ staged: true })
           }
@@ -309,34 +324,38 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
   }
 
   return (
-    <div className={embedded ? 'settings-update-panel grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4' : 'relative'}>
+    <div
+      className={
+        embedded
+          ? 'settings-update-panel grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4'
+          : 'relative'
+      }
+    >
       {!embedded && (
         <button
-        className={`inline-flex size-8 items-center justify-center rounded-md transition disabled:cursor-wait disabled:opacity-70 ${
-          updateAvailable
-            ? 'bg-brand-50 text-brand-600 hover:bg-brand-100'
-            : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-        }`}
-        onClick={openPanel}
-        disabled={isFetching}
-        aria-label="检查应用更新"
-        title={
-          isFetching
-            ? '正在检查更新'
-            : updateAvailable
-              ? '发现可用更新'
-              : '检查更新'
-        }
-      >
-        <RefreshCw className="size-4" aria-hidden="true" />
+          className={`inline-flex size-8 items-center justify-center rounded-md transition disabled:cursor-wait disabled:opacity-70 ${
+            updateAvailable
+              ? 'bg-brand-50 text-brand-600 hover:bg-brand-100'
+              : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+          }`}
+          onClick={openPanel}
+          disabled={isFetching}
+          aria-label="检查应用更新"
+          title={
+            isFetching
+              ? '正在检查更新'
+              : updateAvailable
+                ? '发现可用更新'
+                : '检查更新'
+          }
+        >
+          <RefreshCw className="size-4" aria-hidden="true" />
         </button>
       )}
       {embedded && open && (
         <header className="settings-page-head">
           <h2 className="settings-page-title">更新</h2>
-          <p className="settings-page-desc">
-            检查并安装 AlemonX 新版本。
-          </p>
+          <p className="settings-page-desc">检查并安装 AlemonX 新版本。</p>
         </header>
       )}
       {open && (
@@ -375,6 +394,7 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
             )}
           </header>
           <Tabs
+            idPrefix={modeTabsID}
             ariaLabel="更新方式"
             value={mode}
             onChange={nextMode => {
@@ -397,6 +417,8 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
           <div
             key={mode}
             role="tabpanel"
+            id={`${modeTabsID}-panel-${mode}`}
+            aria-labelledby={`${modeTabsID}-tab-${mode}`}
             aria-label={mode === 'now' ? '自动更新' : '手动安装'}
             className="grid min-h-0 min-w-0 content-start gap-2.5 overflow-y-auto overscroll-contain"
           >
@@ -466,18 +488,17 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
             {mode === 'manual' && (
               <section className="grid gap-2.5">
                 {releasesLoading ? (
-                  <SettingsMessage>
-                    正在读取可用发布版本…
-                  </SettingsMessage>
+                  <SettingsMessage>正在读取可用发布版本…</SettingsMessage>
                 ) : releasesError ? (
                   <SettingsMessage tone="error">
-                    暂时无法读取 GitHub 发布列表；你仍可直接选择已下载的本地安装包。
+                    暂时无法读取 GitHub
+                    发布列表；你仍可直接选择已下载的本地安装包。
                   </SettingsMessage>
                 ) : (
                   <>
                     <label className="grid gap-1 text-[11px] font-semibold text-slate-500">
                       版本
-                      <select
+                      <NativeSelect
                         className="min-h-9 rounded-md border border-slate-200 bg-white px-2 text-xs font-normal text-slate-700"
                         value={releaseURL || selected?.url || ''}
                         onChange={event => setReleaseURL(event.target.value)}
@@ -487,7 +508,7 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
                             {item.tag} · {item.name}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </label>
                     <div className="overflow-hidden rounded-lg border border-slate-200">
                       {selected?.assets.map(asset => (
@@ -524,7 +545,9 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
                   onDrop={event => {
                     event.preventDefault()
                     if (uploadProgress !== null) return
-                    void selectUpdateArchive(event.dataTransfer.files[0] ?? null)
+                    void selectUpdateArchive(
+                      event.dataTransfer.files[0] ?? null
+                    )
                   }}
                 >
                   <input
@@ -586,18 +609,12 @@ export function SetupUpdateButton({ embedded = false }: { embedded?: boolean }) 
                   >
                     {busy ? '正在重启…' : '确认安装并重启'}
                   </Button>
-                  {message && (
-                    <SettingsMessage>
-                      {message}
-                    </SettingsMessage>
-                  )}
+                  {message && <SettingsMessage>{message}</SettingsMessage>}
                 </section>
               </section>
             )}
             {mode === 'now' && message && (
-              <SettingsMessage>
-                {message}
-              </SettingsMessage>
+              <SettingsMessage>{message}</SettingsMessage>
             )}
             {transaction && (
               <SettingsMessage>

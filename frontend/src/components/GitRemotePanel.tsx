@@ -1,6 +1,8 @@
-import { useStoreState } from '../store/guideStore'
+import { TextInput } from './ui/fields'
+import { Button } from './Button'
+import { useState } from 'react'
 import { GitSettingsDialog } from './GitSettingsDialog'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from './icons'
 import { RefreshButton } from './RefreshButton'
 import type { GitAction, GitWorkspace } from '../store/workspaceApi'
 
@@ -27,13 +29,13 @@ export function GitRemotePanel({
   request,
   save
 }: Props) {
-  const [addName, setAddName] = useStoreState('origin')
-  const [addURL, setAddURL] = useStoreState('')
-  const [addError, setAddError] = useStoreState('')
-  const [editor, setEditor] = useStoreState<'edit' | null>(null)
-  const [name, setName] = useStoreState('')
-  const [url, setURL] = useStoreState('')
-  const [formError, setFormError] = useStoreState('')
+  const [addName, setAddName] = useState('origin')
+  const [addURL, setAddURL] = useState('')
+  const [addError, setAddError] = useState('')
+  const [editor, setEditor] = useState<'edit' | null>(null)
+  const [name, setName] = useState('')
+  const [url, setURL] = useState('')
+  const [formError, setFormError] = useState('')
   const openEditor = (remoteName: string, remoteURL: string) => {
     setFormError('')
     setName(remoteName)
@@ -67,7 +69,7 @@ export function GitRemotePanel({
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
             <label className="grid gap-1 text-xs text-slate-600 sm:w-28 sm:shrink-0">
               远程仓库名称
-              <input
+              <TextInput
                 className="h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2.5"
                 value={addName}
                 onChange={event => setAddName(event.target.value)}
@@ -78,7 +80,7 @@ export function GitRemotePanel({
             </label>
             <label className="grid min-w-0 gap-1 text-xs text-slate-600 sm:w-64">
               远程仓库地址
-              <input
+              <TextInput
                 className="h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2.5"
                 value={addURL}
                 onChange={event => setAddURL(event.target.value)}
@@ -151,21 +153,21 @@ export function GitRemotePanel({
                       onClick={() => remoteAction('fetch', item.name)}
                       title={`获取 ${item.name} 的分支和标签，不修改工作区`}
                     />
-                    <button
-                      className="text-button whitespace-nowrap"
+                    <Button variant="ghost" size="inherit"
+                      className="whitespace-nowrap"
                       disabled={busy}
                       onClick={() => openEditor(item.name, item.url)}
                     >
                       编辑
-                    </button>
-                    <button
-                      className="text-button whitespace-nowrap text-red-700"
+                    </Button>
+                    <Button variant="ghost" size="inherit"
+                      className="whitespace-nowrap text-red-700"
                       disabled={busy}
                       onClick={() => request('remote-remove', item.name)}
                     >
                       <Trash2 className="mr-1 size-3.5" />
                       移除
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}

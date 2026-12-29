@@ -50,18 +50,28 @@ export function RobotPanelHeader({
               {eyebrow}
             </div>
           )}
-          <div className="min-w-0 text-[0.84rem] leading-tight font-semibold text-(--theme-text-strong)">
+          <div
+            title={typeof title === 'string' ? title : undefined}
+            className="min-w-0 wrap-anywhere text-[0.84rem] leading-tight font-semibold text-(--theme-text-strong)"
+          >
             {title}
           </div>
           {description && (
-            <small className="min-w-0 max-w-90 truncate text-[0.7rem] leading-tight text-(--theme-text-muted)">
+            <small
+              title={typeof description === 'string' ? description : undefined}
+              className="min-w-0 max-w-90 truncate text-[0.7rem] leading-tight text-(--theme-text-muted)"
+            >
               {description}
             </small>
           )}
         </div>
       </div>
       {actions && (
-        <div className="robot-panel-actions ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 [&_.icon-button]:size-9 [&_.icon-button]:shrink-0 [&_.primary-button]:min-h-9 [&_.secondary-button]:min-h-9 [&_.text-button]:min-h-9 [&_[role=tab]]:min-h-9 @max-[420px]/robot-panel:[&>div]:max-w-full @max-[420px]/robot-panel:[&>div]:flex-wrap">
+        <div
+          role="group"
+          aria-label={typeof title === 'string' ? title + '操作' : '面板操作'}
+          className="robot-panel-actions ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 [&_.icon-button]:size-9 [&_.icon-button]:shrink-0 [&_.primary-button]:min-h-9 [&_.secondary-button]:min-h-9 [&_.text-button]:min-h-9 [&_[role=tab]]:min-h-9 @max-[420px]/robot-panel:[&>div]:max-w-full @max-[420px]/robot-panel:[&>div]:flex-wrap"
+        >
           {actions}
         </div>
       )}

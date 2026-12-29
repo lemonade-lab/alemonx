@@ -1,0 +1,41 @@
+.explorer-markdown-preview {
+  overflow-wrap: anywhere;
+}
+.explorer-markdown-preview:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: -2px;
+}
+.explorer-markdown-preview :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+}
+.explorer-markdown-preview ul {
+  list-style: disc;
+}
+.explorer-markdown-preview ol {
+  list-style: decimal;
+  margin: 10px 0;
+  padding-inline-start: 20px;
+}
+.explorer-markdown-preview blockquote {
+  border-inline-start: 3px solid var(--theme-border-strong);
+  color: var(--theme-text-secondary);
+  padding-inline-start: 14px;
+}
+.explorer-markdown-preview a[href] {
+  color: var(--theme-accent-text);
+  text-decoration: underline;
+}
+.explorer-markdown-preview pre {
+  background: var(--theme-surface-raised);
+  color: var(--theme-text-primary);
+  overflow: auto;
+}
+.explorer-markdown-preview :not(pre) > code {
+  background: var(--theme-surface-raised);
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.explorer-markdown-preview :is(th, td) {
+  border: 1px solid var(--theme-border-default);
+  padding: 5px 8px;
+}

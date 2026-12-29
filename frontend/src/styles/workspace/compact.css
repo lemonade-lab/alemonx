@@ -1,0 +1,395 @@
+/* System-plugin pages use full-width command rows instead of floating cards.
+   Their only direct action is anchored to the row's right edge. */
+.setup-plugin-manager {
+  align-content: start;
+  max-width: 900px;
+}
+.setup-plugin-manager > header {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  min-height: 42px;
+  padding: 0 0 12px;
+}
+.setup-plugin-manager > header > div {
+  display: flex;
+}
+.setup-plugin-manager > header h1 {
+  font-size: 0.96rem;
+}
+.setup-plugin-cards {
+  align-content: start;
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  display: grid;
+  overflow: hidden;
+}
+.setup-plugin-cards > article {
+  align-items: center;
+  background: var(--theme-surface-panel);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  min-height: 66px;
+  padding: 8px 10px 8px 12px;
+}
+.setup-plugin-cards > article:last-child {
+  border-bottom: 0;
+}
+.setup-plugin-cards > article.disabled {
+  background: var(--theme-surface-panel);
+}
+.setup-plugin-cards > article > .setup-plugin-open {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: none;
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0;
+  text-align: left;
+}
+.setup-plugin-cards > article > .setup-plugin-open:hover:not(:disabled) {
+  background: var(--theme-surface-hover);
+  box-shadow: none;
+  transform: none;
+}
+.setup-plugin-open > div {
+  min-width: 0;
+}
+.setup-plugin-open > svg {
+  color: var(--theme-text-muted);
+  height: 16px;
+  margin-left: auto;
+  stroke-width: 1.8;
+  width: 16px;
+}
+.setup-plugin-cards > article > .setup-plugin-toggle {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-self: end;
+  min-width: 58px;
+  width: auto;
+}
+.setup-plugin-cards > article.disabled .setup-plugin-toggle {
+  opacity: 1;
+}
+.setup-plugin-page {
+  container-name: setup-plugin;
+  container-type: inline-size;
+  align-content: start;
+  max-width: 900px;
+}
+.setup-plugin-page > header {
+  border-bottom: 1px solid var(--line);
+  min-height: 42px;
+  padding-bottom: 12px;
+}
+.setup-plugin-layout {
+  gap: 12px;
+}
+.setup-plugin-layout nav {
+  background: var(--theme-surface-raised);
+  border: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  justify-self: start;
+  padding: 3px;
+}
+.setup-plugin-layout nav button {
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+}
+.setup-plugin-layout nav button.active {
+  background: var(--theme-surface-panel);
+  box-shadow:
+    0 1px 2px rgb(28 26 23 / 0.08),
+    inset 0 -2px var(--accent);
+}
+.setup-plugin-workspace {
+  border-top: 1px solid var(--line);
+  max-width: 760px;
+  padding-top: 14px;
+}
+.setup-plugin-context {
+  min-height: 28px;
+}
+.setup-plugin-actions {
+  border-color: var(--line);
+}
+.setup-plugin-action-row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 10px 12px;
+}
+.setup-plugin-action-row > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.setup-plugin-action-row strong {
+  color: var(--theme-text-strong);
+  font-size: 0.82rem;
+}
+.setup-plugin-action-row small {
+  color: var(--theme-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+.setup-plugin-action-row .primary-button {
+  flex: 0 0 auto;
+}
+/* Desktop resilience pass: content is sized inside its grid cell, and the
+   toolbar sheds labels before it ever clips an action off-screen. */
+@media (max-width: 1180px) {
+  .dashboard-toolbar {
+    gap: 8px;
+  }
+  .dashboard-toolbar .header-global-actions {
+    gap: 6px;
+  }
+  .dashboard-toolbar .developer-mode-toggle span,
+  .dashboard-toolbar .environment-control span {
+    display: none;
+  }
+  .dashboard-toolbar .developer-mode-toggle,
+  .dashboard-toolbar .environment-control {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+}
+@media (max-width: 760px) {
+  .invalid-workspace {
+    align-content: start;
+    grid-template-columns: auto minmax(0, 1fr);
+    margin-top: 18px;
+  }
+  .invalid-workspace footer {
+    flex-wrap: wrap;
+  }
+  .invalid-workspace footer .primary-button {
+    flex: 1 1 150px;
+  }
+}
+/* Header controls are one visual family: application identity stays left;
+   global tools live right at a shared desktop control size. */
+.dashboard-toolbar .operation-tasks-button,
+.dashboard-toolbar .operation-tasks-button svg {
+  height: 15px;
+  width: 15px;
+}
+/* Icon alignment contract: SVGs never participate in text baselines. Each
+   navigation slot has a fixed box, so mixed glyphs remain centred together. */
+button > svg,
+.icon-button svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.icon-button,
+.finder-navigation .icon-button,
+.dashboard-toolbar .operation-tasks-button,
+.setup-plugin-open > svg {
+  align-self: center;
+  flex: 0 0 auto;
+}
+.finder-picker .directory-picker-list button > svg {
+  align-self: center;
+  justify-self: center;
+}
+/* Git is a decision flow: inspect/sync is secondary; reviewing and committing
+   the current work is the only primary task when the workspace is dirty. */
+.git-workspace-dialog {
+  max-width: 900px;
+}
+.git-workspace-dialog {
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(720px, calc(100dvh - 48px));
+  min-height: 0;
+}
+.git-workspace-content {
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow: overlay;
+  padding: 14px 16px 18px;
+}
+.git-tab-panel {
+  align-self: start;
+}
+.git-workspace-summary .has-changes {
+  background: var(--theme-warning-soft);
+  border-color: var(--theme-accent-soft-border);
+}
+.git-workspace-summary .has-changes strong {
+  color: var(--theme-warning-text);
+}
+.git-workspace-summary .has-changes span {
+  color: var(--theme-warning-text);
+}
+.git-sync-row .secondary-button {
+  min-height: 30px;
+  padding: 0 10px;
+}
+.git-commit-panel .primary-button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 11px;
+}
+.git-tags-panel .text-button {
+  color: var(--accent);
+  font-size: 0.72rem;
+  padding: 2px 0;
+}
+.git-commit-actions .primary-button {
+  flex: 0 0 auto;
+  min-height: 33px;
+  white-space: nowrap;
+}
+.git-workspace-tabs button.active {
+  border-bottom-color: var(--theme-accent);
+  color: var(--theme-accent-text);
+  font-weight: 700;
+}
+.git-tab-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+.git-tab-heading {
+  align-items: center;
+  background: var(--theme-surface-raised);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+.git-tab-heading > div {
+  display: grid;
+  gap: 3px;
+}
+.git-tab-heading strong {
+  color: var(--theme-text-strong);
+  font-size: 0.83rem;
+}
+.git-tab-heading span,
+.git-tab-heading small {
+  color: var(--theme-text-secondary);
+  font-size: 0.72rem;
+}
+.git-history-list code.current {
+  background: var(--theme-accent-soft);
+}
+.git-row-actions .danger {
+  color: var(--theme-warning-text);
+}
+.git-branch-guide .secondary-button {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+.git-remote-editor .primary-button {
+  min-height: 32px;
+}
+.git-remote-editor .secondary-button {
+  min-height: 32px;
+  padding: 0 9px;
+}
+@media (max-width: 700px) {
+  .git-remote-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .git-remote-heading > .git-sync-actions {
+    justify-content: flex-end;
+  }
+  .git-remote-content {
+    grid-template-columns: 1fr;
+  }
+  .git-remote-editor {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .git-remote-editor > div {
+    justify-content: flex-end;
+  }
+}
+/* Shared shell for system features opened from the workspace sidebar. Keep
+ * these pages quiet and border-light so they read as one robot control center. */
+.system-feature-page {
+  container-name: system-feature;
+  container-type: inline-size;
+  max-width: 860px;
+}
+.system-feature-header {
+  align-items: center;
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px var(--theme-shadow-soft);
+  display: flex;
+  gap: 10px;
+  margin: 10px 10px 16px;
+  min-height: 52px;
+  padding: 10px 16px;
+}
+.system-feature-header-icon {
+  align-items: center;
+  border-radius: 9px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+.system-feature-row {
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  min-height: 56px;
+  padding: 10px 12px;
+}
+.system-feature-row:hover {
+  background: var(--theme-surface-hover);
+}
+.system-feature-row-active {
+  background: var(--theme-accent-soft);
+}
+.system-feature-row-active:hover {
+  background: var(--theme-accent-soft);
+}
+.system-feature-status-success {
+  background: color-mix(in srgb, var(--theme-success) 14%, transparent);
+  color: var(--theme-success);
+}
+.system-feature-status-danger {
+  background: color-mix(in srgb, var(--theme-danger) 14%, transparent);
+  color: var(--theme-danger);
+}
+.system-feature-status-running {
+  background: color-mix(in srgb, var(--theme-accent) 14%, transparent);
+  color: var(--theme-accent-text);
+}
+.system-feature-card {
+  border: 0;
+  border-radius: 9px;
+  padding: 11px 12px;
+}
+.system-feature-card:hover {
+  background: var(--theme-surface-hover);
+}
+.system-feature-empty {
+  background: var(--theme-surface-hover);
+  border-radius: 10px;
+  min-height: 180px;
+  padding: 32px 20px;
+}

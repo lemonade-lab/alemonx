@@ -1,25 +1,14 @@
+import { createStore, useStore } from 'zustand'
+import { produce, type Draft } from 'immer'
 import { preferenceStorage } from '../lib/desktopPreferences'
-import { persistedNavigation } from './navigationStore'
-import { persistedBrowserRecent } from './browserRecentStore'
+import { navigationDefaults, migrateNavigationValues } from './navigationStore'
+import { browserRecentDefaults, restoreRecent } from './browserRecentStore'
 import {
-  configureStore,
-  createSlice,
-  type PayloadAction
-} from '@reduxjs/toolkit'
-import { persistReducer, persistStore } from 'redux-persist'
-import { useCallback, useEffect, useId, useMemo } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { workspaceApi } from './workspaceApi'
-import { migrateWorkspaceStorage, persistedWorkspace } from './workspaceStore'
-import { persistedDataPreferences } from './dataStore'
-
-const storage = {
-  getItem: (key: string) => Promise.resolve(preferenceStorage.getItem(key)),
-  setItem: (key: string, value: string) =>
-    Promise.resolve(preferenceStorage.setItem(key, value)),
-  removeItem: (key: string) =>
-    Promise.resolve(preferenceStorage.removeItem(key))
-}
+  migrateWorkspaceStorage,
+  workspaceDefaults,
+  publicWorkspace
+} from './workspaceStore'
+import { dataPreferencesDefaults, restoreData } from './dataStore'
 
 export type DeveloperConfig = {
   language: string
@@ -39,31 +28,6 @@ export type ProjectDraft = {
 }
 type GuideState = { developer: DeveloperConfig; project: ProjectDraft }
 
-/**
- * Transient UI state intentionally stays out of redux-persist. This gives
- * every screen a single Redux-backed source of truth without retaining form
- * inputs, credentials, or dialog state after the browser closes.
- */
-type UIState = { values: Record<string, unknown> }
-type UIValue = { key: string; value: unknown }
-const uiSlice = createSlice({
-  name: 'ui',
-  initialState: {
-    values: {}
-  } as UIState,
-  reducers: {
-    setUIValue(state, action: PayloadAction<UIValue>) {
-      if (Object.is(state.values[action.payload.key], action.payload.value))
-        return
-      state.values[action.payload.key] = action.payload.value
-    },
-    clearUIValue(state, action: PayloadAction<string>) {
-      if (!(action.payload in state.values)) return
-      delete state.values[action.payload]
-    }
-  }
-})
-
 const initialState: GuideState = {
   developer: {
     language: 'js',
@@ -79,97 +43,129 @@ const initialState: GuideState = {
   project: { name: 'alemonb', destinationMode: 'current', destination: '' }
 }
 
-const guideSlice = createSlice({
-  name: 'guide',
-  initialState,
-  reducers: {
-    setDeveloper(state, action: PayloadAction<Partial<DeveloperConfig>>) {
-      Object.assign(state.developer, action.payload)
-    },
-    setProject(state, action: PayloadAction<Partial<ProjectDraft>>) {
-      Object.assign(state.project, action.payload)
-    },
-    toggleCapability(state, action: PayloadAction<string>) {
-      const current = state.developer.capabilities ?? []
-      state.developer.capabilities = current.includes(action.payload)
-        ? current.filter(item => item !== action.payload)
-        : [...current, action.payload]
-    }
-  }
-})
+export const guideDefaults = initialState
 
-const persistedGuide = persistReducer(
-  { key: 'alemonx-guide', storage, whitelist: ['developer', 'project'] },
-  guideSlice.reducer
-)
-export const store = configureStore({
-  reducer: {
-    guide: persistedGuide,
-    workspace: persistedWorkspace,
-    dataPreferences: persistedDataPreferences,
-    ui: uiSlice.reducer,
-    navigation: persistedNavigation,
-    browserRecent: persistedBrowserRecent,
-    [workspaceApi.reducerPath]: workspaceApi.reducer
-  },
-  middleware: getDefault =>
-    getDefault({ serializableCheck: false }).concat(workspaceApi.middleware)
-})
-let storeRestored: Promise<void> | undefined
-
-export function restoreStore() {
-  return storeRestored ??= new Promise<void>(resolve => {
-    migrateWorkspaceStorage()
-    persistStore(store, undefined, resolve)
+export function setDeveloper(payload: Partial<DeveloperConfig>) {
+  updateWorkbench(root => {
+    const state = root.guide
+    Object.assign(state.developer, payload)
   })
 }
-export const { setDeveloper, setProject, toggleCapability } = guideSlice.actions
-const { setUIValue, clearUIValue } = uiSlice.actions
-export type RootState = ReturnType<typeof store.getState>
 
-type StateInitializer<T> = T | (() => T)
-type StoreStateSetter<T> = (value: T | ((previous: T) => T)) => void
+export function setProject(payload: Partial<ProjectDraft>) {
+  updateWorkbench(root => {
+    const state = root.guide
+    Object.assign(state.project, payload)
+  })
+}
 
-/** Redux-backed replacement for component-local React state.
- *
- * The generated React id scopes each hook instance, so identical components
- * do not share state accidentally. Values are ephemeral by design.
- */
-export function useStoreState<T>(
-  initializer: StateInitializer<T>
-): [T, StoreStateSetter<T>] {
-  const key = useId()
-  const dispatch = useDispatch()
-  const initialValue = useMemo(
-    () =>
-      typeof initializer === 'function'
-        ? (initializer as () => T)()
-        : initializer,
-    // Match React's one-time initializer semantics.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+export function toggleCapability(payload: string) {
+  updateWorkbench(root => {
+    const state = root.guide
+    const current = state.developer.capabilities ?? []
+    state.developer.capabilities = current.includes(payload)
+      ? current.filter(item => item !== payload)
+      : [...current, payload]
+  })
+}
+
+function initialWorkbench() {
+  return {
+    guide: guideDefaults,
+    workspace: workspaceDefaults,
+    dataPreferences: dataPreferencesDefaults,
+    navigation: navigationDefaults,
+    browserRecent: browserRecentDefaults
+  }
+}
+export type RootState = ReturnType<typeof initialWorkbench>
+let instance: ReturnType<typeof createWorkbench> | undefined
+function createWorkbench() {
+  return createStore<RootState>()(initialWorkbench)
+}
+function workbench() {
+  return (instance ??= createWorkbench())
+}
+export function getWorkbenchState() {
+  return workbench().getState()
+}
+export function updateWorkbench(recipe: (state: Draft<RootState>) => void) {
+  workbench().setState(produce<RootState>(recipe))
+}
+export function useWorkbench<T>(select: (state: RootState) => T) {
+  return useStore(workbench(), select)
+}
+
+// Keep the existing per-field JSON format for desktop preferences and rollback.
+function bindPreferences<K extends keyof RootState>(
+  key: K,
+  suffix: string,
+  version: number,
+  restore: (saved: Partial<RootState[K]>) => Partial<RootState[K]>,
+  select: (state: RootState[K]) => Partial<RootState[K]> = state => state
+) {
+  const storageKey = 'persist:alemonx-' + suffix
+  const api = workbench()
+  let lastSaved: string | null = null
+  try {
+    lastSaved = preferenceStorage.getItem(storageKey)
+    const saved = JSON.parse(lastSaved ?? '{}') as Record<string, string>
+    const fields = Object.fromEntries(
+      Object.keys(select(api.getState()[key])).flatMap(field => {
+        try {
+          return saved[field] === undefined
+            ? []
+            : [[field, JSON.parse(saved[field])]]
+        } catch {
+          return []
+        }
+      })
+    )
+    const next = restore(fields as Partial<RootState[K]>)
+    api.setState(state => ({ ...state, [key]: { ...state[key], ...next } }))
+  } catch {
+    /* Invalid legacy preferences leave this domain at defaults. */
+  }
+  const save = (state: RootState) => {
+    const data = select(state[key])
+    const fields = Object.fromEntries(
+      Object.entries({ ...data, _persist: { version, rehydrated: true } }).map(
+        ([field, value]) => [field, JSON.stringify(value)]
+      )
+    )
+    try {
+      const value = JSON.stringify(fields)
+      if (value === lastSaved) return
+      preferenceStorage.setItem(storageKey, value)
+      lastSaved = value
+    } catch {
+      /* Quota limits must not prevent UI updates. */
+    }
+  }
+  save(api.getState())
+  api.subscribe((state, previous) => {
+    if (state[key] !== previous[key]) save(state)
+  })
+}
+let restored = false
+export async function restoreStore() {
+  if (restored) return
+  migrateWorkspaceStorage()
+  bindPreferences('guide', 'guide', -1, saved => ({
+    developer: { ...guideDefaults.developer, ...saved.developer },
+    project: { ...guideDefaults.project, ...saved.project }
+  }))
+  bindPreferences(
+    'workspace',
+    'workspace',
+    -1,
+    publicWorkspace,
+    publicWorkspace
   )
-  const value = useSelector(
-    (state: RootState) =>
-      (state.ui.values[key] as T | undefined) ?? initialValue
-  )
-
-  useEffect(() => () => {
-    if (key in store.getState().ui.values) dispatch(clearUIValue(key))
-  }, [dispatch, key])
-
-  const setValue = useCallback<StoreStateSetter<T>>(
-    next => {
-      const current =
-        (store.getState().ui.values[key] as T | undefined) ?? initialValue
-      const value =
-        typeof next === 'function'
-          ? (next as (previous: T) => T)(current)
-          : next
-      if (!Object.is(current, value)) dispatch(setUIValue({ key, value }))
-    },
-    [dispatch, initialValue, key]
-  )
-
-  return [value, setValue]
+  bindPreferences('navigation', 'navigation', 3, saved => ({
+    values: migrateNavigationValues(saved.values)
+  }))
+  bindPreferences('browserRecent', 'browser-recent', 1, restoreRecent)
+  bindPreferences('dataPreferences', 'data', 5, restoreData)
+  restored = true
 }

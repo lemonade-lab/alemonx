@@ -1,7 +1,6 @@
-import { useStoreState } from '../store/guideStore'
-import { type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import Markdown from 'markdown-to-jsx'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy } from './icons'
 import { highlightCode } from './highlight'
 
 // 从代码块内容提取语言标签（```tsx 等第一行）。
@@ -20,7 +19,7 @@ function CodeBlock({
   children: ReactNode
   streaming?: boolean
 }) {
-  const [copied, setCopied] = useStoreState(false)
+  const [copied, setCopied] = useState(false)
   // markdown-to-jsx 的 pre 里是 <code>，其文本即代码。
   let codeText = ''
   const extract = (node: ReactNode) => {

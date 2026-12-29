@@ -1,4 +1,4 @@
-import { Check, ChevronRight, LoaderCircle } from 'lucide-react'
+import { Check, ChevronRight, LoaderCircle } from './icons'
 import cn from 'classnames'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'

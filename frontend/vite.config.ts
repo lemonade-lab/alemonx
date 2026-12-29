@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react-swc'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
@@ -7,6 +8,7 @@ import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 export default defineConfig({
   plugins: [
     react(),
+    babel({ presets: [reactCompilerPreset({ target: '19' })] }),
     tailwindcss(),
     {
       name: 'alemonx-compressed-assets',
@@ -63,8 +65,12 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [{
+            name: 'slate',
+            test: /\/node_modules\/slate(?:-dom|-react|-history)?\//,
+            includeDependenciesRecursively: false
+          }, {
             name: 'icons',
-            test: /\/node_modules\/lucide-react\//,
+            test: /\/src\/components\/icons\/index\.tsx$/,
             includeDependenciesRecursively: false
           }]
         }

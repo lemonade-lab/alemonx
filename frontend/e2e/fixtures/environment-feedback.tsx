@@ -1,12 +1,11 @@
+import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Provider } from 'react-redux'
-import { useStoreState, store } from '../../src/store/guideStore'
 import { EnvironmentFixDialog } from '../../src/components/EnvironmentFixDialog'
 import { DownloadProgress } from '../../src/components/DownloadProgress'
 import '../../src/styles.css'
 
 export function Fixture() {
-  const [open, setOpen] = useStoreState(true)
+  const [open, setOpen] = useState(true)
   return (
     <>
       {open ? (
@@ -28,7 +27,7 @@ export function Fixture() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <Provider store={store}>
+  <>
     <Fixture />
-  </Provider>
+  </>
 )

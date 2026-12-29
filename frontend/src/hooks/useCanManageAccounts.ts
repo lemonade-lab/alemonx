@@ -1,3 +1,4 @@
+import { authRequest } from '../lib/workbenchAuth'
 import { useEffect, useState } from 'react'
 
 export function useCanManageAccounts(active = true) {
@@ -11,18 +12,7 @@ export function useCanManageAccounts(active = true) {
       const controller = new AbortController()
       pending = controller
       setCanManage(false)
-      void fetch('/api/v1/auth/status', {
-        credentials: 'same-origin',
-        signal: controller.signal
-      })
-        .then(async response => {
-          if (!response.ok) return null
-          return (await response.json()) as {
-            enabled?: boolean
-            authenticated?: boolean
-            superAdmin?: boolean
-          }
-        })
+      void authRequest('status', { signal: controller.signal })
         .then(status => {
           if (!controller.signal.aborted) {
             setCanManage(

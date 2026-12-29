@@ -1,7 +1,8 @@
+import { NativeSelect, TextInput } from './ui/fields'
+import { Button } from './Button'
 import { RefreshButton } from './RefreshButton'
-import { useStoreState } from '../store/guideStore'
 import cn from 'classnames'
-import { useEffect, type ReactNode } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import {
   ChevronDown,
   Check,
@@ -13,7 +14,7 @@ import {
   RefreshCw,
   Upload,
   X
-} from 'lucide-react'
+} from './icons'
 import { useNpmStatusQuery, useLazyNpmPackQuery } from '../store/workspaceApi'
 import { ErrorNotice } from './ErrorNotice'
 import { RobotPanel } from './RobotPanel'
@@ -127,14 +128,14 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
   } = useNpmStatusQuery(root, { skip: !root })
   const status = rawStatus as NPMStatus | undefined
   const [getPreview] = useLazyNpmPackQuery()
-  const [tag, setTag] = useStoreState('latest')
-  const [confirming, setConfirming] = useStoreState(false)
-  const [tokenMode, setTokenMode] = useStoreState(false)
-  const [token, setToken] = useStoreState('')
-  const [sourceCommit, setSourceCommit] = useStoreState('')
-  const [preview, setPreview] = useStoreState<PackPreview | null>(null)
-  const [previewing, setPreviewing] = useStoreState(false)
-  const [previewError, setPreviewError] = useStoreState('')
+  const [tag, setTag] = useState('latest')
+  const [confirming, setConfirming] = useState(false)
+  const [tokenMode, setTokenMode] = useState(false)
+  const [token, setToken] = useState('')
+  const [sourceCommit, setSourceCommit] = useState('')
+  const [preview, setPreview] = useState<PackPreview | null>(null)
+  const [previewing, setPreviewing] = useState(false)
+  const [previewError, setPreviewError] = useState('')
   const refresh = async () => {
     await refetch()
   }
@@ -232,7 +233,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
       actions={
         <div className="flex flex-wrap items-end justify-end gap-2">
           <label className="grid gap-1 text-[11px] font-semibold text-slate-500">
-            <select
+            <NativeSelect
               className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-brand-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
               value={tag}
               onChange={event => {
@@ -243,7 +244,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
               <option value="latest">latest</option>
               <option value="beta">beta</option>
               <option value="next">next</option>
-            </select>
+            </NativeSelect>
           </label>
           {confirming && (
             <button
@@ -316,7 +317,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
         </div>
         <label className="grid min-w-[min(100%,16.25rem)] max-w-full gap-1 text-[11px] font-semibold text-slate-500">
           {status.branch || '当前分支'}
-          <select
+          <NativeSelect
             className="h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
             value={sourceCommit}
             onChange={event => {
@@ -335,7 +336,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
             ) : (
               <option value="">暂无可选提交</option>
             )}
-          </select>
+          </NativeSelect>
         </label>
       </section>
       {status.suggestedVersion &&
@@ -344,13 +345,13 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
             <strong className="text-sm font-semibold text-brand-700">
               建议 v{status.suggestedVersion}
             </strong>
-            <button
-              className="secondary-button gap-1.5"
+            <Button variant="secondary" size="inherit"
+              className="gap-1.5"
               disabled={busy}
               onClick={() => void applySuggestedVersion()}
             >
               <Check className="size-4" />采用
-            </button>
+            </Button>
           </section>
         )}
       {loginRequired && (
@@ -377,13 +378,13 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
             >
               打开登录页
             </a>
-            <button
-              className="text-button gap-1.5"
+            <Button variant="ghost" size="inherit"
+              className="gap-1.5"
               onClick={() => setTokenMode(value => !value)}
             >
               <KeyRound className="size-4" />
               {tokenMode ? '改用网页登录' : '使用发布令牌'}
-            </button>
+            </Button>
             <a
               className="text-button"
               href="https://www.npmjs.com/settings/tokens"
@@ -396,7 +397,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
           {tokenMode && (
             <label className="grid gap-1 text-xs font-semibold text-amber-900">
               发布令牌
-              <input
+              <TextInput
                 className="h-9 rounded-md border border-amber-300 bg-white px-2.5 text-sm font-normal text-slate-800 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 type="password"
                 value={token}
@@ -440,8 +441,8 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
               onClick={() => void createPreview()}
             />
           ) : (
-            <button
-              className="secondary-button gap-1.5"
+            <Button variant="secondary" size="inherit"
+              className="gap-1.5"
               disabled={busy || previewing}
               onClick={() => void createPreview()}
             >
@@ -451,7 +452,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
                 <Eye className="size-4" />
               )}
               {previewing ? '预览中…' : '查看打包内容'}
-            </button>
+            </Button>
           )}
         </header>
         {previewError && (

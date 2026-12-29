@@ -1,5 +1,6 @@
+import { TextInput } from '../ui/fields'
 import { RefreshButton } from '../RefreshButton'
-import { useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Check,
   Copy,
@@ -8,13 +9,12 @@ import {
   RotateCcw,
   Save,
   Settings2
-} from 'lucide-react'
+} from '../icons'
 import {
   useControlSystemRedisMutation,
   useSaveSystemRedisConfigMutation,
   useSystemRedisQuery
 } from '../../store/workspaceApi'
-import { useStoreState } from '../../store/guideStore'
 import { Button } from '../Button'
 import { useDataConfirmation } from './useDataConfirmation'
 import { DataDialog } from './DataDialog'
@@ -38,13 +38,13 @@ export function RedisServicePanel() {
   const { data, isLoading, isError, refetch } = useSystemRedisQuery()
   const [control, { isLoading: controlling }] = useControlSystemRedisMutation()
   const [saveConfig, { isLoading: saving }] = useSaveSystemRedisConfigMutation()
-  const [advanced, setAdvanced] = useStoreState(false)
-  const [port, setPort] = useStoreState('6379')
-  const [autoStart, setAutoStart] = useStoreState(true)
-  const [disabled, setDisabled] = useStoreState(false)
-  const [changed, setChanged] = useStoreState(false)
-  const [message, setMessage] = useStoreState('')
-  const [copied, setCopied] = useStoreState(false)
+  const [advanced, setAdvanced] = useState(false)
+  const [port, setPort] = useState('6379')
+  const [autoStart, setAutoStart] = useState(true)
+  const [disabled, setDisabled] = useState(false)
+  const [changed, setChanged] = useState(false)
+  const [message, setMessage] = useState('')
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!data || changed) return
@@ -170,9 +170,9 @@ export function RedisServicePanel() {
         <div className="settings-redis-address">
           <span>连接信息</span>
           <code>{data.address}</code>
-          <button
+          <Button variant="ghost" size="inherit"
             type="button"
-            className="text-button"
+
             onClick={() => void copy()}
             disabled={!data.running}
           >
@@ -182,7 +182,7 @@ export function RedisServicePanel() {
               <Copy className="size-3.5" />
             )}
             {copied ? '已复制' : '复制连接串'}
-          </button>
+          </Button>
         </div>
         {!data.external && (
           <div className="settings-card-actions settings-card-actions-end">
@@ -230,7 +230,7 @@ export function RedisServicePanel() {
             <div className="settings-redis-form">
               <label className="settings-redis-field">
                 <span>端口</span>
-                <input
+                <TextInput
                   type="number"
                   min={1}
                   max={65535}

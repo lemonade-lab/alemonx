@@ -1,0 +1,66 @@
+/* ---------------------------------------------------------------------------
+ * Semantic state mapping.
+ *
+ * Status colours (success / warning / danger / info) are mostly composed with
+ * Tailwind's 50-level soft fills and 200-level borders.  Those stay readable
+ * on the warm neutral surfaces by mapping them to the semantic tokens.
+ * ------------------------------------------------------------------------- */
+[data-theme='dark'] :is(.bg-amber-50, .bg-amber-50\/45, .bg-amber-100) {
+  background-color: var(--theme-warning-soft) !important;
+}
+[data-theme='dark']
+  :is(.border-amber-200, .border-amber-300, .border-amber-800) {
+  border-color: var(--theme-warning) !important;
+}
+[data-theme='dark'] :is(.text-amber-800, .text-amber-700, .text-amber-900) {
+  color: var(--theme-warning-text) !important;
+}
+[data-theme='dark'] :is(.bg-red-50, .bg-red-100, .bg-rose-50) {
+  background-color: var(--theme-danger-soft) !important;
+}
+[data-theme='dark']
+  :is(.border-red-200, .border-rose-200, .border-rose-300, .border-rose-800) {
+  border-color: var(--theme-danger) !important;
+}
+[data-theme='dark']
+  :is(.text-red-700, .text-red-800, .text-rose-700, .text-rose-800) {
+  color: var(--theme-danger-text) !important;
+}
+[data-theme='dark'] :is(.bg-emerald-50, .bg-emerald-50\/45, .bg-emerald-100) {
+  background-color: var(--theme-success-soft) !important;
+}
+[data-theme='dark'] :is(.border-emerald-100, .border-emerald-200) {
+  border-color: var(--theme-success) !important;
+}
+[data-theme='dark'] :is(.text-emerald-700) {
+  color: var(--theme-success-text) !important;
+}
+[data-theme='dark'] :is(.bg-blue-50, .bg-blue-100) {
+  background-color: var(--theme-info-soft) !important;
+}
+[data-theme='dark'] :is(.border-blue-100, .border-blue-200) {
+  border-color: var(--theme-info) !important;
+}
+[data-theme='dark'] :is(.text-blue-600, .text-blue-700) {
+  color: var(--theme-info-text) !important;
+}
+/* Amber buttons use a dark ink in dark mode so the white label stays
+ * readable on the lighter amber fill. */
+[data-theme='dark']
+  :is(
+    .bg-brand-600.text-white,
+    .bg-brand-700.text-white,
+    .bg-brand-600.text-white:hover,
+    .bg-brand-700.text-white:hover
+  ) {
+  color: var(--theme-accent-contrast) !important;
+}
+/* Login gate and other full-viewport backdrops use a warm radial gradient
+ * that flips with the theme. */
+.auth-gate {
+  background-image: radial-gradient(
+    800px 360px at 50% 0,
+    var(--theme-accent-soft) 0%,
+    var(--theme-surface-page) 68%
+  );
+}

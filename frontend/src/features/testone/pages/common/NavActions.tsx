@@ -1,12 +1,12 @@
-import { useCallback } from 'react';
-import { useAppDispatch, useAppSelector } from '@testone/store';
-import { setTab } from '@testone/store/slices/chatSlice';
+import {
+  QuestionCircleIcon,
+  SettingIcon,
+  TagIcon,
+  TagsIcon
+} from '../../../../components/icons'
+import { setTab } from '@testone/store/slices/chatSlice'
 
-import TagOutlined from '@ant-design/icons/TagOutlined';
-import TagsOutlined from '@ant-design/icons/TagsOutlined';
-import QuestionCircleOutlined from '@ant-design/icons/QuestionCircleOutlined';
-import SettingOutlined from '@ant-design/icons/SettingOutlined';
-import { Tooltip } from '@testone/ui/Tooltip';
+import { Tooltip } from '@testone/ui/Tooltip'
 
 interface NavActionsProps {
   autoTooltipPlacement?:
@@ -17,25 +17,15 @@ interface NavActionsProps {
     | 'topright'
     | 'topleft'
     | 'bottomright'
-    | 'bottomleft';
-  className?: string;
+    | 'bottomleft'
+  className?: string
 }
 
 export const NavActions = ({
   autoTooltipPlacement = 'top',
   className
 }: NavActionsProps) => {
-  const dispatch = useAppDispatch();
-  const { tab } = useAppSelector(s => s.chat);
-
-  const onGotab = useCallback(
-    (t: typeof tab) => {
-      // 页面切换不依赖连接状态：未连接时也能在群聊/私聊/帮助/设置之间浏览，
-      // 发送消息时才需要连接（safeSend 会静默忽略）。
-      dispatch(setTab(t));
-    },
-    [dispatch, tab]
-  );
+  const onGotab = setTab
 
   const vt = (txt: string) => (
     <span
@@ -48,38 +38,52 @@ export const NavActions = ({
     >
       {txt}
     </span>
-  );
+  )
 
   return (
     <div className={'flex gap-3 justify-end items-center ' + (className || '')}>
-      <Tooltip placement={autoTooltipPlacement} content={vt('群聊')} portal>
-        <div className="cursor-pointer" onClick={() => onGotab('group')}>
-          <TagsOutlined />
-        </div>
-      </Tooltip>
-      <Tooltip placement={autoTooltipPlacement} content={vt('私聊')} portal>
-        <div className="cursor-pointer" onClick={() => onGotab('private')}>
-          <TagOutlined />
-        </div>
-      </Tooltip>
-      <Tooltip placement={autoTooltipPlacement} content={vt('配置')} portal>
-        <div
+      <Tooltip placement={autoTooltipPlacement} content={vt('群聊')}>
+        <button
+          type="button"
+          aria-label="群聊"
           className="cursor-pointer"
-          onClick={() => dispatch(setTab('config'))}
+          onClick={() => onGotab('group')}
         >
-          <SettingOutlined />
-        </div>
+          <TagsIcon />
+        </button>
       </Tooltip>
-      <Tooltip placement={autoTooltipPlacement} content={vt('帮助')} portal>
-        <div
+      <Tooltip placement={autoTooltipPlacement} content={vt('私聊')}>
+        <button
+          type="button"
+          aria-label="私聊"
           className="cursor-pointer"
-          onClick={() => dispatch(setTab('help'))}
+          onClick={() => onGotab('private')}
         >
-          <QuestionCircleOutlined />
-        </div>
+          <TagIcon />
+        </button>
+      </Tooltip>
+      <Tooltip placement={autoTooltipPlacement} content={vt('配置')}>
+        <button
+          type="button"
+          aria-label="配置"
+          className="cursor-pointer"
+          onClick={() => setTab('config')}
+        >
+          <SettingIcon />
+        </button>
+      </Tooltip>
+      <Tooltip placement={autoTooltipPlacement} content={vt('帮助')}>
+        <button
+          type="button"
+          aria-label="帮助"
+          className="cursor-pointer"
+          onClick={() => setTab('help')}
+        >
+          <QuestionCircleIcon />
+        </button>
       </Tooltip>
     </div>
-  );
-};
+  )
+}
 
-export default NavActions;
+export default NavActions

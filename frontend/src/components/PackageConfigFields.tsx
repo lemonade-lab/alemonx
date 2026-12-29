@@ -1,4 +1,7 @@
-import { ChevronDown, Plus, X } from 'lucide-react'
+import { NativeSelect } from './ui/fields'
+import { useId, useRef } from 'react'
+import { Button } from './Button'
+import { ChevronDown, Plus, X } from './icons'
 import type { PackageConfigField } from '../store/workspaceApi'
 import { validateFieldValue } from './configFieldUtils'
 
@@ -21,11 +24,13 @@ function inputClass(invalid = false) {
 }
 
 function FieldLabel({
+  errorID,
   field,
   messages = []
 }: {
   field: PackageConfigField
   messages?: string[]
+  errorID?: string
 }) {
   const defaultValue =
     field.default !== undefined && field.default !== null
@@ -47,7 +52,10 @@ function FieldLabel({
         </span>
       )}
       {messages.length > 0 && (
-        <span className="text-xs font-normal leading-relaxed text-(--theme-danger-text)">
+        <span
+          id={errorID}
+          className="text-xs font-normal leading-relaxed text-(--theme-danger-text)"
+        >
           {messages.join('；')}
         </span>
       )}
@@ -64,6 +72,7 @@ function FieldControl({
   value: unknown
   onChange: (value: unknown) => void
 }) {
+  const errorID = useId()
   const type = field.type
 
   if (type === 'object') {
@@ -84,6 +93,7 @@ function FieldControl({
         {children.length ? (
           <div className="min-w-0 border-t border-(--theme-border-default) p-3 sm:p-4">
             <ConfigFieldsEditor
+              nested
               fields={children}
               values={objectValue}
               onChange={(name, childValue) => {
@@ -104,19 +114,23 @@ function FieldControl({
   if (type === 'array<string>' || type === 'array<number>') {
     const items = Array.isArray(value) ? (value as unknown[]) : []
     const isNumber = type === 'array<number>'
-    const messages = validateFieldValue(field, items)
+    const errors = items.map(item => validateFieldValue(field, [item]))
+    const messages = errors.flatMap((list, index) =>
+      list.map(text => `第 ${index + 1} 项，${text}`)
+    )
     return (
       <fieldset className={fieldClass}>
         <legend className="mb-2 w-full">
-          <FieldLabel field={field} messages={messages} />
+          <FieldLabel field={field} messages={messages} errorID={errorID} />
         </legend>
         <div className="grid min-w-0 gap-2">
           {items.map((item, index) => (
             <div className="flex gap-1.5" key={index}>
               <input
-                className={inputClass(messages.length > 0)}
+                className={inputClass(errors[index].length > 0)}
                 aria-label={`${field.description || field.name}，第 ${index + 1} 项`}
-                aria-invalid={messages.length > 0}
+                aria-invalid={errors[index].length > 0}
+                aria-describedby={errors[index].length ? errorID : undefined}
                 type={isNumber ? 'number' : 'text'}
                 value={String(item ?? '')}
                 onChange={event => {
@@ -162,10 +176,11 @@ function FieldControl({
     const messages = validateFieldValue(field, value)
     return (
       <label className={fieldClass}>
-        <FieldLabel field={field} messages={messages} />
-        <select
+        <FieldLabel field={field} messages={messages} errorID={errorID} />
+        <NativeSelect
           className={`${inputClass(messages.length > 0)} sm:max-w-48`}
           aria-invalid={messages.length > 0}
+          aria-describedby={messages.length ? errorID : undefined}
           value={current}
           onChange={event => {
             const next = event.target.value
@@ -175,7 +190,7 @@ function FieldControl({
           <option value="">不设置</option>
           <option value="true">开启</option>
           <option value="false">关闭</option>
-        </select>
+        </NativeSelect>
       </label>
     )
   }
@@ -185,10 +200,11 @@ function FieldControl({
   const messages = validateFieldValue(field, value)
   return (
     <label className={fieldClass}>
-      <FieldLabel field={field} messages={messages} />
+      <FieldLabel field={field} messages={messages} errorID={errorID} />
       <input
         className={inputClass(messages.length > 0)}
         aria-invalid={messages.length > 0}
+        aria-describedby={messages.length ? errorID : undefined}
         type={isNumber ? 'number' : 'text'}
         value={textValue}
         onChange={event => {
@@ -206,19 +222,58 @@ function FieldControl({
   )
 }
 
+function hasFieldError(
+  fields: PackageConfigField[],
+  values: Record<string, unknown>
+): boolean {
+  return fields.some(field => {
+    const value = values[field.name]
+    if (field.type === 'object' && value && typeof value === 'object') {
+      return hasFieldError(field.config ?? [], value as Record<string, unknown>)
+    }
+    return validateFieldValue(field, value).length > 0
+  })
+}
+
 export function ConfigFieldsEditor({
+  nested = false,
   fields,
   values,
   onChange,
   className = 'grid min-w-0 gap-5'
 }: {
+  nested?: boolean
   fields: PackageConfigField[]
   values: Record<string, unknown>
   onChange: (name: string, value: unknown) => void
   className?: string
 }) {
+  const root = useRef<HTMLDivElement>(null)
+  function goToError() {
+    const control = root.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]'
+    )
+    if (!control) return
+    for (
+      let parent = control.parentElement;
+      parent && parent !== root.current;
+      parent = parent.parentElement
+    ) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true
+    }
+    control.focus()
+    control.scrollIntoView({ block: 'nearest' })
+  }
   return (
-    <div className={className}>
+    <div ref={root} className={className}>
+      {!nested && hasFieldError(fields, values) && (
+        <div className="col-span-full flex flex-wrap items-center gap-2 text-xs text-(--theme-danger-text)">
+          <span role="status">配置中有格式错误</span>
+          <Button variant="ghost" onClick={goToError}>
+            定位首个错误
+          </Button>
+        </div>
+      )}
       {fields.map(field => (
         <FieldControl
           key={field.name}

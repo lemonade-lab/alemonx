@@ -1,0 +1,303 @@
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgb(194 102 10 / 0.28);
+  outline-offset: 2px;
+}
+.guide-bar {
+  background: var(--theme-surface-panel);
+}
+/* Guide entry points use the same quiet, task-first hierarchy as the main
+ * workspace: one clear question, a short explanation, and compact command
+ * cards instead of a marketing-style landing screen. */
+.guide-choice-screen {
+  max-width: 34rem;
+}
+.guide-choice-eyebrow {
+  color: var(--theme-accent-text);
+  font-size: 0.69rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+  margin: 0 0 12px;
+  text-transform: uppercase;
+}
+.guide-choice-description {
+  color: var(--theme-text-muted);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  margin: 0 auto;
+  max-width: 28rem;
+}
+.guide-choice-screen .question-options {
+  gap: 6px;
+  margin-top: 26px;
+}
+.guide-choice-screen .guide-choice-card {
+  align-items: flex-start;
+  border-color: var(--theme-border-default);
+  border-radius: 10px;
+  gap: 13px;
+  min-height: 64px;
+  padding: 11px 12px;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+}
+.guide-choice-screen .guide-choice-card:hover {
+  background: var(--theme-surface-hover);
+  border-color: var(--theme-accent-soft-border);
+  box-shadow: 0 5px 16px var(--theme-shadow-soft);
+  transform: translateY(-1px);
+}
+.guide-choice-screen .guide-choice-card:focus-visible {
+  border-color: var(--theme-accent);
+  outline: 3px solid color-mix(in srgb, var(--theme-accent) 25%, transparent);
+  outline-offset: 2px;
+}
+.guide-choice-screen .guide-choice-card i {
+  background: var(--theme-surface-raised);
+  border-color: var(--theme-border-default);
+  color: var(--theme-accent-text);
+  height: 34px;
+  margin-top: 1px;
+  width: 34px;
+}
+.guide-choice-screen .guide-choice-card:hover i {
+  background: var(--theme-accent-soft);
+  border-color: var(--theme-accent-soft-border);
+}
+.guide-choice-screen .guide-choice-card span {
+  align-content: start;
+  flex: 1;
+  gap: 2px;
+}
+.guide-choice-screen .guide-choice-card strong {
+  font-size: 0.86rem;
+}
+.guide-choice-screen .guide-choice-card small {
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.guide-choice-screen .guide-choice-card b {
+  align-items: center;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--theme-text-faint);
+  display: inline-flex;
+  font-size: 1.1rem;
+  height: 28px;
+  justify-content: center;
+  line-height: 1;
+  margin-left: auto;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+  width: 28px;
+}
+.guide-choice-screen .guide-choice-card:hover b {
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent-text);
+  transform: translateX(2px);
+}
+.guide-choice-screen .guide-choice-card b svg {
+  height: 16px;
+  width: 16px;
+}
+@media (max-width: 700px) {
+  .wizard:has(.guide-question) .wizard-page,
+  .purpose-group .wizard-page {
+    padding: 28px 20px 34px;
+  }
+
+  .guide-choice-screen .guide-choice-card {
+    min-height: 62px;
+  }
+}
+@keyframes content-enter {
+  from {
+    opacity: 0.01;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.dashboard-shell {
+  margin: 0 auto;
+  max-width: 1180px;
+  min-height: 100dvh;
+  padding: 0 34px 65px;
+}
+.dashboard-heading {
+  border-bottom: 1px solid var(--theme-border-default);
+  padding: 54px 0 35px;
+}
+.dashboard-heading > div {
+  max-width: 680px;
+}
+.dashboard-heading h1 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+}
+.dashboard-heading > div > p:last-child {
+  margin-left: 0;
+  text-align: left;
+}
+.console-goals {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 24px 0;
+}
+.console-goal {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 11px;
+  color: var(--theme-text-primary);
+  cursor: pointer;
+  min-height: 116px;
+  padding: 16px;
+  text-align: left;
+}
+.console-goal:hover,
+.console-goal.active {
+  border-color: var(--theme-accent-soft-border);
+}
+.console-goal.active {
+  background: var(--theme-accent-soft);
+}
+.console-goal i {
+  color: var(--theme-accent-text);
+  display: block;
+  font-size: 1.1rem;
+  font-style: normal;
+  font-weight: 800;
+  margin-bottom: 9px;
+}
+.console-goal strong,
+.console-goal small {
+  display: block;
+}
+.console-goal small {
+  color: var(--theme-text-muted);
+  font-size: 0.73rem;
+  line-height: 1.4;
+  margin-top: 5px;
+}
+.dashboard-detail {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 14px;
+  padding: 28px;
+}
+.detail-heading {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+}
+.detail-heading h2,
+.content-card h2 {
+  color: var(--theme-text-strong);
+  font-size: 1.25rem;
+  margin: 0 0 7px;
+}
+.detail-heading p:not(.eyebrow) {
+  color: var(--theme-text-muted);
+  margin: 0;
+}
+.summary-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 26px 0;
+}
+.summary-grid article,
+.content-card {
+  background: var(--theme-surface-raised);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 10px;
+}
+.summary-grid article {
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+}
+.summary-grid span,
+.summary-grid small {
+  color: var(--theme-text-muted);
+  font-size: 0.8rem;
+}
+.summary-grid strong {
+  color: var(--theme-text-strong);
+  font-size: 1.25rem;
+  margin: 9px 0 5px;
+}
+.summary-grid strong.success {
+  color: var(--theme-success-text);
+}
+.content-card {
+  background: var(--theme-surface-panel);
+  padding: 24px;
+}
+.check-list {
+  margin-top: 16px;
+}
+.check-row {
+  align-items: center;
+  border-top: 1px solid var(--theme-border-default);
+  display: flex;
+  gap: 14px;
+  padding: 15px 4px;
+}
+.check-state {
+  align-items: center;
+  background: var(--theme-accent-soft);
+  border-radius: 50%;
+  color: var(--theme-success-text);
+  display: inline-flex;
+  font-size: 0.8rem;
+  font-weight: 800;
+  height: 25px;
+  justify-content: center;
+  width: 25px;
+}
+.check-row.missing .check-state,
+.check-row.warning .check-state {
+  background: var(--theme-warning-soft);
+  color: var(--theme-warning-text);
+}
+.check-row strong {
+  color: var(--theme-text-primary);
+  font-size: 0.92rem;
+}
+.check-row p {
+  color: var(--theme-text-muted);
+  font-size: 0.82rem;
+  margin: 4px 0 0;
+}
+.check-row small {
+  color: var(--theme-warning-text);
+  font-size: 0.8rem;
+  margin-left: auto;
+  max-width: 340px;
+}
+.empty-state {
+  color: var(--theme-text-muted);
+  padding: 48px 20px;
+  text-align: center;
+}

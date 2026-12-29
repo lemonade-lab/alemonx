@@ -1,0 +1,220 @@
+.auth-control-button.enabled {
+  background: var(--theme-accent-soft);
+  border-color: var(--theme-accent-soft-border);
+  color: var(--theme-accent-text);
+}
+.auth-popover .primary-button,
+.auth-popover .secondary-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+}
+.auth-popover .primary-button svg,
+.auth-popover .secondary-button svg {
+  height: 14px;
+  width: 14px;
+}
+.ssh-keys .secondary-button,
+.ssh-empty .primary-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 5px;
+  justify-content: center;
+  justify-self: end;
+}
+.environment-control.warning {
+  background: var(--theme-warning-soft);
+  border-color: var(--theme-accent-soft-border);
+  color: var(--theme-warning-text);
+}
+.developer-mode-toggle.active {
+  background: var(--theme-info-soft);
+  border-color: var(--theme-info);
+  color: var(--theme-info-text);
+}
+.git-dialog {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 12px;
+  box-shadow: 0 22px 58px rgb(28 26 23 / 0.25);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  width: 500px;
+}
+.git-dialog > header,
+.git-dialog > footer {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+.git-dialog > header {
+  border-bottom: 1px solid var(--theme-border-default);
+}
+.git-dialog > header div {
+  display: grid;
+  gap: 4px;
+}
+.git-dialog > header strong {
+  color: var(--theme-text-strong);
+  font-size: 0.95rem;
+}
+.git-dialog > header span,
+.git-dialog small {
+  color: var(--theme-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.git-dialog > footer {
+  border-top: 1px solid var(--theme-border-default);
+  gap: 8px;
+  justify-content: flex-end;
+}
+.git-clone-dialog {
+  width: min(38rem, 100%);
+  max-width: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.git-clone-dialog > header,
+.git-clone-dialog footer {
+  background: var(--theme-surface-raised);
+  padding: 12px 20px;
+}
+.git-clone-dialog > header > span {
+  color: var(--theme-accent-text);
+}
+.git-clone-form {
+  padding: 16px 20px;
+}
+.git-clone-group {
+  border: 1px solid var(--theme-border-default);
+  border-radius: 8px;
+  padding: 8px 12px 12px;
+}
+.git-clone-group legend {
+  padding-inline: 4px;
+  color: var(--theme-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.git-clone-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.git-clone-input {
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding-inline: 10px;
+  border: 1px solid var(--theme-border-strong);
+  border-radius: 6px;
+  background: var(--theme-surface-panel);
+  color: var(--theme-text-primary);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+select.git-clone-input {
+  padding-inline-end: 28px;
+  background: var(--theme-surface-panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23838893' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center;
+}
+.git-clone-input:disabled {
+  background-color: var(--theme-surface-raised);
+  color: var(--theme-text-muted);
+}
+.git-clone-input[aria-invalid='true'] {
+  border-color: var(--theme-danger);
+}
+.git-clone-dialog form > footer {
+  margin: 0 -20px -16px;
+  border-top: 1px solid var(--theme-border-default);
+}
+@media (max-width: 540px) {
+  .git-clone-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.environment-panel {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 12px;
+  box-shadow: 0 16px 38px rgb(28 26 23 / 0.16);
+  display: grid;
+  overflow: hidden;
+  position: absolute;
+  right: 16px;
+  top: 60px;
+  width: min(400px, calc(100% - 32px));
+  z-index: 12;
+}
+.environment-panel > header,
+.environment-panel > footer {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 14px;
+}
+.environment-panel > header {
+  border-bottom: 1px solid var(--theme-border-default);
+}
+.environment-panel > header strong {
+  color: var(--theme-text-primary);
+  font-size: 0.84rem;
+}
+.environment-panel > header button {
+  background: transparent;
+  border: 0;
+  color: var(--theme-text-muted);
+  cursor: pointer;
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 2px 4px;
+}
+.environment-panel > footer {
+  border-top: 1px solid var(--theme-border-default);
+  justify-content: flex-end;
+}
+.environment-panel-state {
+  color: var(--theme-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin: 0;
+  padding: 16px 14px;
+}
+.environment-check-list {
+  display: grid;
+  max-height: min(390px, calc(100dvh - 190px));
+  overflow-y: overlay;
+}
+.environment-check-list article {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--theme-border-default);
+  display: flex;
+  gap: 9px;
+  padding: 11px 14px;
+}
+.environment-check-list article:last-child {
+  border-bottom: 0;
+}
+.environment-check-list i {
+  align-items: center;
+  background: var(--theme-accent-soft);
+  border-radius: 50%;
+  color: var(--theme-success-text);
+  display: inline-flex;
+  flex: 0 0 20px;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 800;
+  height: 20px;
+  justify-content: center;
+  margin-top: 1px;
+  width: 20px;
+}
+.environment-check-list article.missing i,
+.environment-check-list article.warning i {
+  background: var(--theme-warning-soft);
+  color: var(--theme-warning-text);
+}

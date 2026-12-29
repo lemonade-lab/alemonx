@@ -1,0 +1,180 @@
+[data-native-desktop],
+[data-native-desktop] :is(body, #root, .app-shell) {
+  height: 100%;
+  overflow: clip;
+  overscroll-behavior: none;
+}
+[data-native-desktop] :is(.console-page, .guide-window, .wizard-page, .project-rail, .native-auxiliary-content) {
+  overscroll-behavior: none;
+}
+[data-native-desktop] {
+  --native-header-height: 44px;
+}
+[data-native-desktop] .workbench-stage {
+  height: 100dvh;
+  overflow: clip;
+  padding-top: var(--native-header-height);
+}
+[data-native-desktop='mac'] .workbench-stage:has(.dashboard-window) {
+  padding-top: 0;
+}
+[data-native-desktop='mac'] .dashboard-window :is(.workbench-tool-rail, .robot-workspace-list) {
+  padding-block-start: var(--native-header-height);
+}
+[data-native-desktop='mac'] .dashboard-window .robot-workspace-list {
+  background: var(--theme-surface-raised);
+}
+[data-native-desktop='mac'] .dashboard-window:not(:has(.robot-workspace-list:not(.robot-workspace-hidden))) .workbench-content-header:not([data-floating]) {
+  padding-inline-start: 2.375rem;
+}
+.native-workbench-header {
+  align-items: center;
+  background: var(--theme-surface-panel);
+  display: flex;
+  gap: 8px;
+  height: var(--native-header-height);
+  inset: 0 0 auto;
+  padding: 0 8px;
+  position: fixed;
+  user-select: none;
+  z-index: 10002;
+}
+.native-workbench-header[data-platform='mac'] {
+  padding-left: 86px;
+}
+body:has(.native-workbench-header:not([data-fallback]), .workbench-content-drag)
+  .native-workbench-header[data-fallback] {
+  display: none;
+}
+.native-workbench-drag {
+  align-self: stretch;
+  flex: 1;
+  min-width: 32px;
+  order: 1;
+}
+.native-workbench-header > :first-child:not(.native-workbench-drag) {
+  flex: 0 1 auto;
+}
+.native-workbench-header > :nth-child(2):not(.native-workbench-drag) {
+  order: 2;
+}
+.native-window-controls {
+  align-self: stretch;
+  display: flex;
+  flex-shrink: 0;
+  order: 3;
+}
+.native-window-controls button {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  width: 40px;
+}
+.native-window-controls button:hover {
+  background: var(--theme-accent-soft);
+}
+.native-window-controls button:last-child:hover {
+  background: #c42b1c;
+  color: white;
+}
+[data-native-desktop] .auth-gate {
+  min-height: calc(100dvh - var(--native-header-height));
+  margin-top: var(--native-header-height);
+}
+.native-resize-edge {
+  position: fixed;
+}
+.native-resize-n,
+.native-resize-s {
+  height: 5px;
+  left: 12px;
+  right: 12px;
+  cursor: ns-resize;
+}
+.native-resize-e,
+.native-resize-w {
+  width: 5px;
+  top: 12px;
+  bottom: 12px;
+  cursor: ew-resize;
+}
+.native-resize-nw,
+.native-resize-ne,
+.native-resize-sw,
+.native-resize-se {
+  width: 12px;
+  height: 12px;
+}
+.native-resize-n,
+.native-resize-nw,
+.native-resize-ne {
+  top: 0;
+}
+.native-resize-s,
+.native-resize-sw,
+.native-resize-se {
+  bottom: 0;
+}
+.native-resize-w,
+.native-resize-nw,
+.native-resize-sw {
+  left: 0;
+}
+.native-resize-e,
+.native-resize-ne,
+.native-resize-se {
+  right: 0;
+}
+.native-resize-nw,
+.native-resize-se {
+  cursor: nwse-resize;
+}
+.native-resize-ne,
+.native-resize-sw {
+  cursor: nesw-resize;
+}
+.native-auxiliary-content {
+  container-name: desktop-window;
+  container-type: inline-size;
+  height: calc(100dvh - var(--native-header-height));
+  margin-top: var(--native-header-height);
+  overflow: hidden;
+}
+.native-auxiliary-content[data-native-window='mini-browser'] {
+  position: fixed;
+  inset: var(--native-header-height) 0 0;
+  height: auto;
+  margin: 0;
+}
+/* Dialogs and tool windows share the same theme palette. */
+.modal-surface,
+.floating-window {
+  background: var(--theme-surface-panel);
+  color: var(--theme-text-primary);
+}
+.modal-surface,
+.floating-window {
+  border-color: var(--theme-border-default);
+  box-shadow: var(--theme-shadow-pop);
+}
+.modal-surface > :is(header, footer),
+.floating-window-header {
+  background: var(--theme-surface-raised);
+}
+.modal-surface > header,
+.floating-window-header {
+  color: var(--theme-text-strong);
+}
+.modal-surface {
+  --modal-inset: 16px;
+  min-width: 0;
+  max-height: min(calc(100dvh - 24px), 100%);
+  margin-inline: 12px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+.modal-surface:where(:not(.overflow-hidden, .overflow-y-auto)) {
+  overflow: auto;
+}

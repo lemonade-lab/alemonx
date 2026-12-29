@@ -1,4 +1,5 @@
-import { ArrowRight, FolderOpen, GitBranch, Plus } from 'lucide-react'
+import { Button } from './Button'
+import { ArrowRight, FolderOpen, GitBranch, Plus } from './icons'
 
 type Props = {
   onImport?: () => void
@@ -83,9 +84,9 @@ export function WorkspaceWelcome({
         )}
       </div>
       {onImport && (
-        <button type="button" className="secondary-button" onClick={onImport}>
+        <Button variant="secondary" size="inherit" type="button"  onClick={onImport}>
           导入此浏览器以前的机器人列表
-        </button>
+        </Button>
       )}
     </section>
   )

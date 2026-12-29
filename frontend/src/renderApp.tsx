@@ -1,13 +1,12 @@
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Provider } from 'react-redux'
-import { BrowserRouter } from 'react-router-dom'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './store/queryClient'
 import { DeferredPanel } from './components/DeferredPanel'
 import type { AuthStatus } from './lib/workbenchAuth'
 import { AuthGate } from './components/AuthControl'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { restoreStore, store } from './store/guideStore'
-import { connectDesktopTrayNetwork } from './lib/desktopTrayNetwork'
+import { restoreStore } from './store/guideStore'
 import { WorkbenchHeader } from './components/WorkbenchHeader'
 import { desktopPlatform } from './components/nativeWindow'
 import {
@@ -17,6 +16,9 @@ import {
   type prepareWorkbenchRoute
 } from './lib/workbenchRoutes'
 
+const LazyRouter = lazy(() =>
+  import('./lib/router').then(m => ({ default: m.WorkbenchRouter }))
+)
 const LazyWorkbench = lazy(loadWorkbench)
 const LazyAuxiliaryWindow = lazy(loadAuxiliaryWindow)
 
@@ -37,42 +39,53 @@ export async function renderApp(
   ready: Awaited<ReturnType<typeof prepareWorkbenchRoute>>
 ) {
   await restoreStore()
+  const WorkbenchRouter = ready?.router ?? LazyRouter
   const Workbench = ready?.workbench ?? LazyWorkbench
   const AuxiliaryWindow = ready?.auxiliary ?? LazyAuxiliaryWindow
-  if (desktopPlatform === 'mac') connectDesktopTrayNetwork(!auxiliaryName)
+  if (desktopPlatform === 'mac') {
+    const { connectDesktopTrayNetwork } =
+      await import('./lib/desktopTrayNetwork')
+    connectDesktopTrayNetwork(!auxiliaryName)
+  }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>
-        <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
           {desktopPlatform && <WorkbenchHeader fallback />}
           <AuthGate initialStatus={initialStatus}>
             {status => (
-              <BrowserRouter>
-                {auxiliaryName ? (
-                  <Suspense
-                    fallback={
-                      <p className="native-auxiliary-content p-4" role="status">
-                        正在加载…
-                      </p>
-                    }
-                  >
-                    <AuxiliaryWindow name={auxiliaryName} />
-                  </Suspense>
-                ) : (
-                  <DeferredPanel label="工作台">
-                    <Workbench
-                      initialRobots={
-                        ready?.status === status
-                          ? ready.initialRobots
-                          : undefined
+              <Suspense fallback={<p role="status">正在启动工作台…</p>}>
+                <WorkbenchRouter mainContent={!auxiliaryName}>
+                  {auxiliaryName ? (
+                    <Suspense
+                      fallback={
+                        <p
+                          className="native-auxiliary-content p-4"
+                          role="status"
+                        >
+                          正在加载…
+                        </p>
                       }
-                    />
-                  </DeferredPanel>
-                )}
-              </BrowserRouter>
+                    >
+                      <AuxiliaryWindow name={auxiliaryName} />
+                    </Suspense>
+                  ) : (
+                    <DeferredPanel label="工作台">
+                      <Workbench
+                        initialGuide={ready?.guide}
+                        initialRobots={
+                          ready?.status === status
+                            ? ready.initialRobots
+                            : undefined
+                        }
+                      />
+                    </DeferredPanel>
+                  )}
+                </WorkbenchRouter>
+              </Suspense>
             )}
           </AuthGate>
-        </Provider>
+        </QueryClientProvider>
       </ErrorBoundary>
     </StrictMode>
   )

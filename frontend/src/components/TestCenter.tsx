@@ -1,8 +1,6 @@
 import '@testone/testone.scss'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Provider } from 'react-redux'
-import { App as AntApp, ConfigProvider, theme as antdTheme } from 'antd'
-import { store as testoneStore } from '@testone/store'
+import { Toaster } from './ui/sonner'
 import { setTestoneWsUrl } from '@testone/config'
 import { wsConnectRequest, wsCancel } from '@testone/store/slices/socketSlice'
 import {
@@ -11,7 +9,6 @@ import {
   setGroupMessages
 } from '@testone/store/slices/chatSlice'
 import TestoneApp from '@testone/pages/App'
-import { MessageBridge } from '@testone/component/MessageBridge'
 import { useLazyTestPortQuery } from '../store/workspaceApi'
 import {
   clearServerRecords,
@@ -25,19 +22,7 @@ import {
   flushChatListServerSync
 } from '@testone/core/chatlist'
 
-// robotAppToken base64url-encodes a robot directory path without padding so it
-// can sit in a URL path segment, matching the backend's robotAppToken and the
-// existing application proxy mount.
-function robotAppToken(root: string) {
-  return btoa(
-    Array.from(new TextEncoder().encode(root), byte =>
-      String.fromCharCode(byte)
-    ).join('')
-  )
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/g, '')
-}
+import { robotAppToken } from '../lib/robotPaths'
 
 /**
  * TestCenter hosts the migrated AlemonJS sandbox (testone) as a core workbench
@@ -78,7 +63,7 @@ export function TestCenter({ root }: { root: string }) {
     }
   }, [root])
 
-  const clearRecords = useCallback(async () => {
+  const clearRecords = async () => {
     if (
       !window.confirm(
         '确认清空该机器人在服务端保存的测试中心聊天记录与图片吗？本机缓存也会一并清除。不会影响沙盒进程与 QQ 平台消息。'
@@ -89,8 +74,8 @@ export function TestCenter({ root }: { root: string }) {
     try {
       await clearServerRecords(root)
       clearAllLocalChatLists()
-      testoneStore.dispatch(setPrivateMessages([]))
-      testoneStore.dispatch(setGroupMessages([]))
+      setPrivateMessages([])
+      setGroupMessages([])
       await refreshRecordSummary()
     } catch (reason) {
       setConnectionError(
@@ -99,7 +84,7 @@ export function TestCenter({ root }: { root: string }) {
     } finally {
       setRecordsBusy(false)
     }
-  }, [refreshRecordSummary, root])
+  }
 
   // 跟随当前项目主题：文档根 [data-theme] 由工作台主题切换维护，这里用
   // MutationObserver 即时同步，避免在 testone 内再维护一份主题状态。
@@ -123,31 +108,31 @@ export function TestCenter({ root }: { root: string }) {
     setTestoneWsUrl(wsUrl)
     // 打开即进入群聊：testone 的 tab 路由在单例 store 中跨会话保留，这里
     // 每次打开都重置到初始页，避免重新打开时停留在上一次的页面。
-    testoneStore.dispatch(setTab('group'))
+    setTab('group')
     // testone store 是单例：切换到另一个机器人时清掉上一个机器人的内存
     // 消息，避免打开瞬间看到旧的聊天缓存（连接后会按 host:port 重新加载）。
-    testoneStore.dispatch(setPrivateMessages([]))
-    testoneStore.dispatch(setGroupMessages([]))
+    setPrivateMessages([])
+    setGroupMessages([])
     void loadTestPort(root, false).then(result => {
       const info = result.data
       if (!info?.configured || !Number.isInteger(info.port)) {
-        testoneStore.dispatch(wsCancel())
-        setConnectionError('服务端口未配置或配置已失效，请关闭后重新打开测试并确认端口。')
+        wsCancel()
+        setConnectionError(
+          '服务端口未配置或配置已失效，请关闭后重新打开测试并确认端口。'
+        )
         return
       }
-      testoneStore.dispatch(
-        wsConnectRequest({
-          name: '本机测试服务',
-          // 打开即固定连接本机地址；实际 socket 经后端同源代理转发。
-          host: '127.0.0.1',
-          port: info.port
-        })
-      )
+      wsConnectRequest({
+        name: '本机测试服务',
+        // 打开即固定连接本机地址；实际 socket 经后端同源代理转发。
+        host: '127.0.0.1',
+        port: info.port
+      })
     })
     return () => {
       void flushChatListServerSync().then(() => setTestoneRoot(null))
       setTestoneWsUrl(null)
-      testoneStore.dispatch(wsCancel())
+      wsCancel()
     }
   }, [loadTestPort, root, wsUrl])
 
@@ -201,21 +186,11 @@ export function TestCenter({ root }: { root: string }) {
           {connectionError}
         </div>
       ) : null}
-      <Provider store={testoneStore}>
-        <ConfigProvider
-          theme={{
-            algorithm:
-              projectTheme === 'dark'
-                ? antdTheme.darkAlgorithm
-                : antdTheme.defaultAlgorithm
-          }}
-        >
-          <AntApp className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <MessageBridge />
-            <TestoneApp theme={projectTheme} />
-          </AntApp>
-        </ConfigProvider>
-      </Provider>
+
+      <Toaster theme={projectTheme} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col text-sm">
+        <TestoneApp theme={projectTheme} />
+      </div>
     </div>
   )
 }

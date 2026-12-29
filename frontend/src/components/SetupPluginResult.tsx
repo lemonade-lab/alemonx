@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { Skeleton as Placeholder } from './ui/Skeleton'
 import cn from 'classnames'
-import { Loader2 } from 'lucide-react'
+import { Loader2 } from './icons'
 
 export type StatusLineKind = 'ok' | 'fail' | 'warn' | 'plain'
 export type StatusLine = { kind: StatusLineKind; text: string }
@@ -18,8 +18,7 @@ function parseStatusLine(raw: string): StatusLine {
   if (escape) return { kind: 'plain', text: line.slice(1) }
   const match = STATUS_PREFIX.exec(line)
   if (match) {
-    const kind =
-      match[1] === '✓' ? 'ok' : match[1] === '!' ? 'fail' : 'warn'
+    const kind = match[1] === '✓' ? 'ok' : match[1] === '!' ? 'fail' : 'warn'
     return { kind, text: line.slice(2) }
   }
   return { kind: 'plain', text: line }
@@ -63,6 +62,11 @@ function StatusRow({ line }: { line: StatusLine }) {
           line.kind === 'plain' ? 'whitespace-pre-wrap font-mono' : undefined
         }
       >
+        {line.kind !== 'plain' && (
+          <span className="sr-only">
+            {{ ok: '成功', fail: '失败', warn: '注意' }[line.kind]}，
+          </span>
+        )}
         {line.text || ' '}
       </span>
     </p>
@@ -71,10 +75,14 @@ function StatusRow({ line }: { line: StatusLine }) {
 
 function Skeleton() {
   return (
-    <div className="grid gap-2 py-1">
-      <div className="h-3 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-      <div className="h-3 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-      <div className="h-3 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+    <div
+      className="grid gap-2 py-1"
+      role="status"
+      aria-label="正在读取安装结果"
+    >
+      <Placeholder className="h-3 w-2/3" />
+      <Placeholder className="h-3 w-1/2" />
+      <Placeholder className="h-3 w-3/4" />
     </div>
   )
 }
@@ -90,7 +98,7 @@ export function SetupPluginResult({
   error?: string
   onDismiss?: () => void
 }) {
-  const lines = useMemo(() => splitStatusLines(output ?? ''), [output])
+  const lines = splitStatusLines(output ?? '')
   // Plugins that emit no status markers keep the legacy plain-text card,
   // byte-for-byte identical to the previous <pre> rendering.
   const hasStructured = lines.some(line => line.kind !== 'plain')
@@ -138,7 +146,9 @@ export function SetupPluginResult({
       {!hasStructured ? (
         <pre className="m-0 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-white/70 p-2 text-[11px] leading-5 text-slate-700 dark:bg-slate-950/50 dark:text-slate-200">
           {output ||
-            (status === 'running' ? '正在等待插件返回结果…' : '插件未返回结果。')}
+            (status === 'running'
+              ? '正在等待插件返回结果…'
+              : '插件未返回结果。')}
         </pre>
       ) : status === 'running' && !output ? (
         <Skeleton />
@@ -148,9 +158,7 @@ export function SetupPluginResult({
             <StatusRow key={index} line={line} />
           ))}
           {status === 'running' && output && (
-            <p className="py-1 text-slate-500 dark:text-slate-400">
-              仍在执行…
-            </p>
+            <p className="py-1 text-slate-500 dark:text-slate-400">仍在执行…</p>
           )}
         </div>
       )}

@@ -1,8 +1,10 @@
+import { Button } from './Button'
+import { useState } from 'react'
 import { RefreshButton } from './RefreshButton'
-import { useStoreState } from '../store/guideStore'
 import {
   useApplyRobotRuntimeSwitchMutation,
   useLazyRobotRuntimeSwitchQuery,
+  type RuntimeSwitchPlan,
   type ProjectRuntime
 } from '../store/workspaceApi'
 import { EnvironmentFixDialog } from './EnvironmentFixDialog'
@@ -26,28 +28,47 @@ export function RobotRuntimeSwitch({
   onChanged: () => void
   disabled: boolean
 }) {
-  const [open, setOpen] = useStoreState(false)
-  const [repair, setRepair] = useStoreState(false)
-  const [message, setMessage] = useStoreState('')
-  const [failure, setFailure] = useStoreState('')
-  const [load, { data: plan, isFetching }] = useLazyRobotRuntimeSwitchQuery()
+  const [open, setOpen] = useState(false)
+  const [repair, setRepair] = useState(false)
+  const [message, setMessage] = useState('')
+  const [failure, setFailure] = useState('')
+  const [checked, setChecked] = useState<{
+    root: string
+    plan: RuntimeSwitchPlan
+  } | null>(null)
+  const plan = checked?.root === root ? checked.plan : undefined
+  const [load, { isFetching }] = useLazyRobotRuntimeSwitchQuery()
   const [apply, { isLoading: applying }] = useApplyRobotRuntimeSwitchMutation()
   const target = current === 'bun' ? 'node' : 'bun'
-  const preview = plan?.target === target ? plan : undefined
+  const preview =
+    plan?.target === target && plan.current === current && plan.revision
+      ? plan
+      : undefined
   const missing =
     preview?.check.status === 'missing' || preview?.check.status === 'warning'
 
   async function check() {
     setFailure('')
     try {
-      await load({ root, target }, false).unwrap()
+      setChecked(null)
+      const result = await load({ root, target }, false).unwrap()
+      if (
+        result.current !== current ||
+        result.target !== target ||
+        !result.revision
+      ) {
+        setFailure('项目状态已变化，请重新检查运行时。')
+        return
+      }
+      setChecked({ root, plan: result })
     } catch (reason) {
       setFailure(requestError(reason))
     }
   }
 
   async function confirm() {
-    if (!preview || preview.blocked.length || applying) return
+    if (!preview || preview.blocked.length || applying || isFetching || failure)
+      return
     setFailure('')
     try {
       await apply({ root, target, revision: preview.revision }).unwrap()
@@ -61,8 +82,8 @@ export function RobotRuntimeSwitch({
 
   return (
     <>
-      <button
-        className="secondary-button whitespace-nowrap"
+      <Button variant="secondary" size="inherit"
+        className="whitespace-nowrap"
         disabled={disabled || applying}
         onClick={() => {
           setMessage('')
@@ -71,7 +92,7 @@ export function RobotRuntimeSwitch({
         }}
       >
         切换运行时
-      </button>
+      </Button>
       {message && (
         <span role="status" className="text-xs">
           {message}
@@ -127,13 +148,13 @@ export function RobotRuntimeSwitch({
             </p>
           )}
           <footer className="flex flex-wrap justify-end gap-2">
-            <button
-              className="secondary-button"
+            <Button variant="secondary" size="inherit"
+
               disabled={applying}
               onClick={() => setOpen(false)}
             >
               取消
-            </button>
+            </Button>
             <RefreshButton
               label="重新检查"
               disabled={isFetching || applying}
@@ -141,16 +162,16 @@ export function RobotRuntimeSwitch({
               busy={isFetching}
             />
             {missing && preview && (
-              <button
-                className="secondary-button"
+              <Button variant="secondary" size="inherit"
+
                 disabled={isFetching || applying}
                 onClick={() => setRepair(true)}
               >
                 安装 {labels[target]}
-              </button>
+              </Button>
             )}
-            <button
-              className="primary-button"
+            <Button variant="primary" size="inherit"
+
               disabled={
                 isFetching ||
                 applying ||
@@ -161,7 +182,7 @@ export function RobotRuntimeSwitch({
               onClick={() => void confirm()}
             >
               {applying ? '正在切换…' : '确认切换'}
-            </button>
+            </Button>
           </footer>
         </section>
       </Modal>

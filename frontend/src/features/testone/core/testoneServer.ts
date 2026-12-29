@@ -106,7 +106,8 @@ export async function fetchImageBlob(hash: string): Promise<Blob | null> {
   if (!root) return null
   const query = new URLSearchParams({ root, hash })
   const response = await fetch(`/api/v1/robot/testone/image?${query.toString()}`)
-  if (!response.ok) return null
+  if (response.status === 404 || response.status === 410) return null
+  if (!response.ok) throw new Error('图片读取失败')
   return response.blob()
 }
 

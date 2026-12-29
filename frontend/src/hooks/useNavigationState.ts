@@ -1,6 +1,6 @@
+import { useWorkbench } from '../store/guideStore'
 import { useCallback } from 'react'
-import { useSelector } from 'react-redux'
-import { store, type RootState } from '../store/guideStore'
+import { getWorkbenchState, type RootState } from '../store/guideStore'
 import {
   navigationKey,
   setNavigationValue,
@@ -25,18 +25,16 @@ export function useNavigationState<T extends NavigationValue>(
         : initial,
     [allowedKey, initial]
   )
-  const value = useSelector((state: RootState) =>
+  const value = useWorkbench((state: RootState) =>
     valid(state.navigation.values[key])
   )
   const setValue = useCallback(
     (next: T | ((previous: T) => T)) => {
-      const previous = valid(store.getState().navigation.values[key])
-      store.dispatch(
-        setNavigationValue({
+      const previous = valid(getWorkbenchState().navigation.values[key])
+      setNavigationValue({
           key,
           value: typeof next === 'function' ? next(previous) : next
         })
-      )
     },
     [key, valid]
   )

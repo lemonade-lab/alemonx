@@ -5,7 +5,7 @@ import {
   ListTree,
   Terminal,
   Server
-} from 'lucide-react'
+} from '../icons'
 import type { SidebarWindowItem } from '../SidebarWindow'
 import type { DataTab } from '../../lib/dataNavigation'
 export const dataNavigation: SidebarWindowItem<DataTab>[] = [

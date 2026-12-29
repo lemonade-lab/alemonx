@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, X } from 'lucide-react'
+import { ArrowLeft, X } from './icons'
 import { Button } from './Button'
 
 export function GitDiffPane({

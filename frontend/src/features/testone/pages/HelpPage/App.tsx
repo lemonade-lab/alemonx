@@ -1,4 +1,5 @@
-import React from 'react';
+import { shortcutTabs, viewLabels } from '@testone/core/viewShortcuts'
+import React from 'react'
 
 /* ────────── 纯 React 帮助页 ────────── */
 
@@ -71,13 +72,17 @@ const S: Record<string, React.CSSProperties> = {
     borderRadius: '0 4px 4px 0',
     fontSize: 12
   }
-};
+}
 
 const Kbd = ({ children }: { children: React.ReactNode }) => (
-  <span style={S.kbd}>{children}</span>
-);
+  <kbd style={S.kbd}>{children}</kbd>
+)
 
-export default function HelpPage({ shortcutModifier }: { shortcutModifier?: string }) {
+export default function HelpPage({
+  shortcutModifier
+}: {
+  shortcutModifier?: string
+}) {
   return (
     <div className="scrollbar" style={S.wrapper}>
       {/* ===== 标题 ===== */}
@@ -86,8 +91,41 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
         阿柠檬框架沙盒测试平台 · VS Code 扩展 · alemonjs &gt;= 2.1
       </span>
 
+      <label className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+        快速定位
+        <select
+          className="max-w-full rounded border border-[var(--panel-border)] bg-[var(--editor-background)] p-1"
+          value=""
+          onChange={event => {
+            const title = event.currentTarget.value
+            const target = Array.from(
+              event.currentTarget
+                .closest('.scrollbar')
+                ?.querySelectorAll('h2') ?? []
+            ).find(node => node.textContent === title)
+            if (target) {
+              target.focus({ preventScroll: true })
+              target.scrollIntoView({ block: 'start' })
+            }
+          }}
+        >
+          <option value="">选择帮助章节</option>
+          <option>这是什么？</option>
+          <option>界面总览</option>
+          <option>连接管理</option>
+          <option>聊天窗口</option>
+          <option>消息操作</option>
+          <option>指令系统</option>
+          <option>开发者工具</option>
+          <option>键盘快捷键</option>
+          <option>自定义配置</option>
+          <option>常见问题</option>
+        </select>
+      </label>
       {/* ===== 简介 ===== */}
-      <h2 style={S.h2}>这是什么？</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        这是什么？
+      </h2>
       <p style={S.p}>
         ALemonTestOne 是一个运行在 VS Code 中的沙盒聊天测试平台，用来调试和测试
         AlemonJS 机器人的指令与消息处理逻辑。
@@ -104,7 +142,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </div>
 
       {/* ===== 界面总览 ===== */}
-      <h2 style={S.h2}>界面总览</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        界面总览
+      </h2>
       <p style={S.p}>底部导航栏可切换四个标签页：</p>
       <table style={S.table}>
         <thead>
@@ -138,7 +178,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </table>
 
       {/* ===== 连接管理 ===== */}
-      <h2 style={S.h2}>连接管理</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        连接管理
+      </h2>
       <h3 style={S.h3}>添加连接</h3>
       <ol style={S.ul}>
         <li>进入「连接」标签页，点击「新增」</li>
@@ -160,7 +202,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </p>
 
       {/* ===== 聊天窗口 ===== */}
-      <h2 style={S.h2}>聊天窗口</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        聊天窗口
+      </h2>
 
       <h3 style={S.h3}>发送消息</h3>
       <p style={S.p}>
@@ -215,7 +259,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </p>
 
       {/* ===== 消息操作 ===== */}
-      <h2 style={S.h2}>消息操作</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        消息操作
+      </h2>
       <p style={S.p}>右键点击消息气泡，弹出操作菜单：</p>
       <table style={S.table}>
         <thead>
@@ -248,7 +294,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       <p style={S.p}>还可以进入「批量选择」模式，勾选多条消息后一键删除。</p>
 
       {/* ===== 指令系统 ===== */}
-      <h2 style={S.h2}>指令系统</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        指令系统
+      </h2>
 
       <h3 style={S.h3}>指令列表</h3>
       <p style={S.p}>
@@ -290,7 +338,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </p>
 
       {/* ===== 开发者工具 ===== */}
-      <h2 style={S.h2}>开发者工具</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        开发者工具
+      </h2>
 
       <h3 style={S.h3}>事件日志</h3>
       <p style={S.p}>
@@ -306,7 +356,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </p>
 
       {/* ===== 快捷键 ===== */}
-      <h2 style={S.h2}>键盘快捷键</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        键盘快捷键
+      </h2>
       <table style={S.table}>
         <thead>
           <tr>
@@ -319,17 +371,21 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
             [
               ...(shortcutModifier
                 ? [
-                    [`${shortcutModifier}+1`, '切换群聊'],
-                    [`${shortcutModifier}+2`, '切换私聊'],
-                    [`${shortcutModifier}+3`, '切换配置页'],
-                    [`${shortcutModifier}+4`, '切换帮助页'],
-                    [`${shortcutModifier}+K`, '清空当前聊天的消息（焦点在输入框外时）']
+                    ...Object.entries(shortcutTabs).map(([key, view]) => [
+                      `${shortcutModifier}+${key}`,
+                      `切换${viewLabels[view]}${view === 'config' || view === 'help' ? '页' : ''}`
+                    ]),
+                    [
+                      `${shortcutModifier}+K`,
+                      '清空当前聊天的消息（焦点在输入框外时）'
+                    ]
                   ]
                 : []),
               ['Enter', '发送消息'],
               ['Shift+Enter / Ctrl+Enter', '换行'],
               ['↑ / ↓', '输入历史回溯 / 前进'],
-              ['Escape', '关闭弹窗'],
+              ['Escape', '关闭弹窗或消息操作菜单'],
+              ['Shift+F10', '打开已聚焦消息的操作菜单'],
               ['@', '触发用户提及补全'],
               ['#', '触发频道提及补全']
             ] as const
@@ -345,7 +401,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </table>
 
       {/* ===== 配置 ===== */}
-      <h2 style={S.h2}>自定义配置</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        自定义配置
+      </h2>
       <div style={S.tip}>
         <b>💡 推荐：</b>点击底部导航栏的 ⚙️
         按钮打开「配置编辑器」，可视化编辑后导出 JSON 文件，放入{' '}
@@ -399,7 +457,9 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
       </table>
 
       {/* ===== FAQ ===== */}
-      <h2 style={S.h2}>常见问题</h2>
+      <h2 tabIndex={-1} style={S.h2}>
+        常见问题
+      </h2>
       <div style={S.tip}>
         <b>连接不上？</b>
         <br />
@@ -434,5 +494,5 @@ export default function HelpPage({ shortcutModifier }: { shortcutModifier?: stri
         ALemonTestOne · Made with ❤️
       </div>
     </div>
-  );
+  )
 }

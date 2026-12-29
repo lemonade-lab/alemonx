@@ -1,5 +1,5 @@
-import { Tooltip } from 'antd';
-import { useEffect, useMemo } from 'react';
+import { Tooltip, TooltipTrigger, TooltipContent } from '../../../../components/ui/tooltip';
+import { useEffect } from 'react';
 import dayjs from 'dayjs';
 import BaseModal from './BaseModal';
 
@@ -17,7 +17,7 @@ export default function ModalStopAllConfirm({
   onConfirm
 }: ModalStopAllConfirmProps) {
   // 统计信息（如果调用方传的是运行中列表，则 running = tasks.length）
-  const stats = useMemo(() => {
+  function getStats() {
     const running = tasks.filter(t => t.isRunning).length;
     const lastExec = tasks
       .map(t => t.lastExecutionTime)
@@ -29,7 +29,8 @@ export default function ModalStopAllConfirm({
       total: tasks.length,
       latestTime
     };
-  }, [tasks]);
+  }
+  const stats = getStats();
 
   useEffect(() => {
     if (!tasks.length) {
@@ -114,11 +115,14 @@ export default function ModalStopAllConfirm({
                   className="group rounded-md border border-[var(--panel-border)] bg-[var(--editor-inactiveSelection)]/50 hover:bg-[var(--editor-inactiveSelection)] transition-colors p-3 text-xs flex flex-col gap-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <Tooltip title={t.name} mouseEnterDelay={0.3}>
-                      <div className="font-medium truncate max-w-[200px] flex items-center gap-1">
-                        <span>🔁</span>
-                        <span>{t.name}</span>
-                      </div>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div tabIndex={0} className="font-medium truncate max-w-[200px] flex items-center gap-1">
+                          <span>🔁</span>
+                          <span>{t.name}</span>
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent>{t.name}</TooltipContent>
                     </Tooltip>
                     <div className="flex items-center gap-1">
                       {t.isRunning ? (

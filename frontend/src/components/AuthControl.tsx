@@ -1,7 +1,8 @@
+import { TextInput } from './ui/fields'
 import { RefreshButton } from './RefreshButton'
 import { authRequest, readAuthStatus, watchSession, type AuthStatus } from '../lib/workbenchAuth'
-import { useStoreState } from '../store/guideStore'
 import {
+  useState,
   Fragment,
   useCallback,
   useEffect,
@@ -9,7 +10,7 @@ import {
   type FormEvent,
   type ReactNode
 } from 'react'
-import { LockKeyhole, LogOut, UserRound, X } from 'lucide-react'
+import { LockKeyhole, LogOut, UserRound, X } from './icons/core'
 import { Button } from './Button'
 import { desktopPlatform } from './nativeWindow'
 import { SettingsCard, SettingsMessage, SettingsPage } from './SettingsCard'
@@ -39,16 +40,16 @@ export function AuthGate({
   children: (status: AuthStatus) => ReactNode
   initialStatus: Promise<AuthStatus>
 }) {
-  const [status, setStatus] = useStoreState<AuthStatus | null>(null)
-  const [loading, setLoading] = useStoreState(true)
-  const [loadError, setLoadError] = useStoreState('')
-  const [account, setAccount] = useStoreState('')
-  const [remember, setRemember] = useStoreState(false)
-  const [githubPending, setGitHubPending] = useStoreState(false)
+  const [status, setStatus] = useState<AuthStatus | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [account, setAccount] = useState('')
+  const [remember, setRemember] = useState(false)
+  const [githubPending, setGitHubPending] = useState(false)
   const passwordChanged = useRef(false)
-  const [password, setPassword] = useStoreState('')
-  const [error, setError] = useStoreState('')
-  const [busy, setBusy] = useStoreState(false)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const requestID = useRef(0)
   const loadStatus = useCallback((request: Promise<AuthStatus>) => {
     const id = ++requestID.current
@@ -207,7 +208,7 @@ export function AuthGate({
         <form className="grid gap-3" onSubmit={event => void login(event)}>
           <label className="grid gap-1 text-xs font-semibold text-(--theme-text-secondary)">
             账户
-            <input
+            <TextInput
               className="settings-input"
               name="username"
               autoComplete="username"
@@ -224,7 +225,7 @@ export function AuthGate({
           </label>
           <label className="grid gap-1 text-xs font-semibold text-(--theme-text-secondary)">
             密码
-            <input
+            <TextInput
               className="settings-input"
               name="password"
               autoComplete="current-password"
@@ -280,13 +281,13 @@ export function AuthGate({
 }
 
 export function AuthControl({ embedded = false }: { embedded?: boolean }) {
-  const [status, setStatus] = useStoreState<AuthStatus | null>(null)
-  const [open, setOpen] = useStoreState(embedded)
-  const [account, setAccount] = useStoreState('')
-  const [password, setPassword] = useStoreState('')
-  const [confirmation, setConfirmation] = useStoreState('')
-  const [error, setError] = useStoreState('')
-  const [busy, setBusy] = useStoreState(false)
+  const [status, setStatus] = useState<AuthStatus | null>(null)
+  const [open, setOpen] = useState(embedded)
+  const [account, setAccount] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const refresh = useCallback(() => {
     void readAuthStatus()
       .then(setStatus)
@@ -392,7 +393,7 @@ export function AuthControl({ embedded = false }: { embedded?: boolean }) {
       </p>
       <label className="grid gap-1.5 text-xs font-semibold text-(--theme-text-secondary)">
         账户
-        <input
+        <TextInput
           className="settings-input"
           autoComplete="username"
           value={account}
@@ -401,7 +402,7 @@ export function AuthControl({ embedded = false }: { embedded?: boolean }) {
       </label>
       <label className="grid gap-1.5 text-xs font-semibold text-(--theme-text-secondary)">
         密码
-        <input
+        <TextInput
           className="settings-input"
           autoComplete="new-password"
           type="password"
@@ -411,7 +412,7 @@ export function AuthControl({ embedded = false }: { embedded?: boolean }) {
       </label>
       <label className="grid gap-1.5 text-xs font-semibold text-(--theme-text-secondary)">
         确认密码
-        <input
+        <TextInput
           className="settings-input"
           autoComplete="new-password"
           type="password"

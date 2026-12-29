@@ -6,7 +6,7 @@ import {
   ChevronDown,
   Loader2,
   Terminal
-} from 'lucide-react'
+} from '../../components/icons'
 import { Button } from '../../components/Button'
 import type { Check as EnvironmentCheck, Report } from './types'
 

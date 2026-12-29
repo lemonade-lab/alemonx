@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { preferenceStorage } from '../lib/desktopPreferences'
 import { WorkbenchHeader } from './WorkbenchHeader'
 import {
@@ -9,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode
 } from 'react'
-import { Maximize2, Minimize2, Minus, X } from 'lucide-react'
+import { Maximize2, Minimize2, Minus, X } from './icons'
 import { Modal } from './Modal'
 import { isWindowHeaderInteractiveTarget } from './desktopWindowInteraction'
 import { useIsPadViewport, useIsPhoneViewport } from '../hooks/useIsPadViewport'
@@ -298,7 +299,7 @@ export function DesktopWindow({
     windowRef.current?.style.removeProperty('top')
     resizeStart.current = null
   }
-  const toggleMaximize = useCallback(() => {
+  const toggleMaximize = () => {
     if (isPadView) return
     if (maximized) {
       setWindowRect(
@@ -317,7 +318,7 @@ export function DesktopWindow({
       height: Math.max(320, window.innerHeight - 32)
     })
     setMaximized(true)
-  }, [isPadView, maximized])
+  }
 
   // A persisted window must not paint at its fallback coordinates first. Read
   // its saved geometry before the browser paints, otherwise users see a brief
@@ -416,8 +417,8 @@ export function DesktopWindow({
               <>
                 {icon}
                 <span className="grid min-w-0 gap-0.5">
-                  <strong className="truncate text-sm font-semibold">{title}</strong>
-                  {subtitle && <small className="truncate text-xs text-(--theme-text-muted)">{subtitle}</small>}
+                  <strong title={title} className="truncate text-sm font-semibold">{title}</strong>
+                  {subtitle && <small title={subtitle} className="truncate text-xs text-(--theme-text-muted)">{subtitle}</small>}
                 </span>
               </>
             )}
@@ -427,13 +428,13 @@ export function DesktopWindow({
             {!showMacControls && (
               <>
                 {!isPhoneView && (
-                  <button className="icon-button size-8 p-0" onClick={onMinimize} aria-label={`最小化${title}`} title="最小化">
+                  <Button variant="icon" size="inherit" className="size-8 p-0" onClick={onMinimize} aria-label={`最小化${title}`} title="最小化">
                     <Minus className="size-4" />
-                  </button>
+                  </Button>
                 )}
-                <button className="icon-button size-8 p-0" onClick={onClose} aria-label={`关闭${title}`} title="关闭">
+                <Button variant="icon" size="inherit" className="size-8 p-0" onClick={onClose} aria-label={`关闭${title}`} title="关闭">
                   <X className="size-4" />
-                </button>
+                </Button>
               </>
             )}
           </div>

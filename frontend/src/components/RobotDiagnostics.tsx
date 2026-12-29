@@ -1,7 +1,6 @@
 import { RefreshButton } from './RefreshButton'
-import { Fragment, useEffect, useId } from 'react'
-import { Activity, X } from 'lucide-react'
-import { useStoreState } from '../store/guideStore'
+import { useState, Fragment, useEffect, useId } from 'react'
+import { Activity, X } from './icons'
 import { Tabs } from './Tabs'
 import {
   useRobotDiagnosticLogsQuery,
@@ -52,12 +51,12 @@ const timestamp = (value: string) => new Date(value).toLocaleString()
 
 export function RobotDiagnostics({ root }: { root: string }) {
   const prefix = useId()
-  const [tab, setTab] = useStoreState<
+  const [tab, setTab] = useState<
     'overview' | 'monitor' | 'logs' | 'history'
   >('overview')
-  const [open, setOpen] = useStoreState(false)
-  const [taskId, setTaskId] = useStoreState('')
-  const [logSource, setLogSource] = useStoreState<'all' | 'err'>('all')
+  const [open, setOpen] = useState(false)
+  const [taskId, setTaskId] = useState('')
+  const [logSource, setLogSource] = useState<'all' | 'err'>('all')
   const {
     currentData: report,
     isFetching,
@@ -89,7 +88,7 @@ export function RobotDiagnostics({ root }: { root: string }) {
 
   const [setMonitoring, monitoringChange] = useSetRobotMonitoringMutation()
   const monitoring = report?.monitoring
-  const [copyResult, setCopyResult] = useStoreState('')
+  const [copyResult, setCopyResult] = useState('')
   useEffect(() => {
     if (!open) return
     const refresh = () => void refetch()
@@ -434,10 +433,10 @@ export function RobotDiagnostics({ root }: { root: string }) {
                     )}
                     {report.recentOperations.map(operation => (
                       <Fragment key={operation.id}>
-                        <button
+                        <Button variant="secondary" size="inherit"
                           type="button"
                           aria-expanded={taskId === operation.id}
-                          className="secondary-button justify-start whitespace-normal text-left"
+                          className="justify-start whitespace-normal text-left"
                           onClick={() =>
                             setTaskId(current =>
                               current === operation.id ? '' : operation.id
@@ -448,7 +447,7 @@ export function RobotDiagnostics({ root }: { root: string }) {
                           {taskStatus[operation.status] || operation.status}
                           {' · '}
                           {timestamp(operation.createdAt)}
-                        </button>
+                        </Button>
                         {taskId === operation.id && (
                           <>
                             {loadingTask && (

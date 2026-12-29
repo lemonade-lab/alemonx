@@ -1,0 +1,215 @@
+.setup-plugin-panel {
+  align-self: stretch;
+  display: flex;
+  flex: 1;
+  grid-column: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+.setup-plugin-panel-frame {
+  border: 0;
+  display: block;
+  flex: 1;
+  height: 100%;
+  min-height: 520px;
+  min-width: 0;
+  width: 100%;
+}
+.setup-plugin-panel .setup-plugin-panel-missing {
+  align-content: center;
+  border: 0;
+  background: var(--theme-surface-hover);
+  border-radius: 10px;
+  box-sizing: border-box;
+  margin: 24px auto;
+  max-width: 560px;
+  min-height: 180px;
+  padding: 32px 20px;
+  text-align: center;
+  width: calc(100% - 48px);
+}
+@media (max-width: 680px) {
+  .git-workspace-summary,
+  .git-workspace-secondary {
+    grid-template-columns: 1fr;
+  }
+  .git-workspace-secondary .git-tags-panel {
+    grid-column: auto;
+  }
+  .git-sync-row,
+  .git-commit-panel > footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .git-sync-row > div:last-child {
+    justify-content: flex-end;
+  }
+  .git-commit-panel .primary-button {
+    width: 100%;
+  }
+  .git-commit-heading,
+  .git-commit-heading > .git-commit-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .git-commit-heading > .git-commit-actions {
+    max-width: none;
+    width: 100%;
+  }
+  .git-commit-actions .primary-button {
+    width: 100%;
+  }
+  .git-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .git-form-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .git-form-row .primary-button,
+  .git-form-row .secondary-button {
+    width: 100%;
+  }
+  .git-remote-form > div {
+    justify-content: flex-end;
+  }
+}
+.pm2-log-panel {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.update-modes button.active {
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent-text);
+}
+.update-version-status.is-current {
+  background: var(--theme-surface-raised);
+  border-color: var(--theme-border-default);
+}
+.update-version-status.is-current > i {
+  color: var(--theme-text-muted);
+}
+.update-version-status.is-current strong {
+  color: var(--theme-text-primary);
+}
+.update-automatic > .primary-button {
+  justify-self: end;
+}
+.update-load > .primary-button {
+  justify-self: end;
+}
+.ai-chat-page .ai-messages {
+  min-height: 0;
+  padding: 28px max(24px, 10%);
+}
+.ai-chat-page footer .primary-button {
+  align-self: flex-end;
+  padding: 10px;
+}
+.ai-chat-page > .ai-composer {
+  border: 0;
+  display: block;
+  padding: 16px 22px 20px;
+  width: 100%;
+}
+.ai-chat-page .ai-composer textarea {
+  border: 0;
+  color: var(--theme-text-primary);
+  min-height: 68px;
+  outline: 0;
+  padding: 8px 4px;
+  width: 100%;
+}
+.ai-chat-page .ai-composer textarea::placeholder {
+  color: var(--theme-text-faint);
+}
+.ai-composer-tools .icon-button {
+  color: var(--theme-text-secondary);
+  height: 28px;
+  width: 28px;
+}
+.ai-access-menu button.active {
+  background: var(--theme-accent-soft);
+  color: var(--theme-accent-text);
+}
+.ai-provider-tabs button.active {
+  background: var(--theme-accent-soft);
+  border-color: var(--theme-accent-soft-border);
+  color: var(--theme-accent-text);
+}
+.ai-workspace {
+  grid-template-columns: 1fr;
+}
+.ai-workspace > header {
+  grid-column: auto;
+}
+.ai-workspace > aside {
+  display: none;
+}
+.ai-workspace > header span {
+  display: grid;
+  gap: 2px;
+}
+.ai-config-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ai-config-tabs button {
+  background: var(--theme-surface-raised);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 7px;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+  display: grid;
+  font-size: 0.74rem;
+  gap: 2px;
+  padding: 7px 10px;
+}
+.ai-config-tabs button.active {
+  background: var(--theme-accent-soft);
+  border-color: var(--theme-accent-soft-border);
+  color: var(--theme-accent-text);
+}
+.ai-config-tabs small {
+  font-size: 0.65rem;
+}
+.ai-chat-head {
+  align-items: center;
+  border-bottom: 1px solid var(--theme-border-default);
+  display: flex;
+  gap: 9px;
+  padding: 10px max(20px, 10%);
+}
+.ai-chat-head select {
+  border: 1px solid var(--theme-border-default);
+  border-radius: 7px;
+  color: var(--theme-text-primary);
+  font: inherit;
+  padding: 5px 8px;
+}
+.ai-chat-head span {
+  color: var(--theme-text-muted);
+  font-size: 0.72rem;
+}
+.bot-app-page-error .secondary-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+.bot-app-page-api-error .icon-button {
+  color: var(--theme-warning-text);
+  flex: 0 0 auto;
+  height: 23px;
+  width: 23px;
+}
+/* The application theme is controlled by ThemeToggle, not by the OS setting. */
+/* ---------------------------------------------------------------------------
+ * Agent Workbench
+ *
+ * A dedicated coding-agent surface that follows the same warm-neutral,
+ * accent-driven tokens as the rest of the workspace. The tool activity is
+ * rendered as a timeline (left rail + step nodes) so a run reads as a story,
+ * not a pile of log lines.
+ * ------------------------------------------------------------------------- */

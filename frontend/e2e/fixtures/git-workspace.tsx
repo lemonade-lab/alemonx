@@ -1,6 +1,4 @@
 import { createRoot } from 'react-dom/client'
-import { Provider } from 'react-redux'
-import { store } from '../../src/store/guideStore'
 import { RobotGitControl } from '../../src/components/RobotGitControl'
 import '../../src/styles.css'
 
@@ -16,7 +14,7 @@ export function Fixture() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <Provider store={store}>
+  <>
     <Fixture />
-  </Provider>
+  </>
 )

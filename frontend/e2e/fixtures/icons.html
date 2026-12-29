@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <title>工作台图标</title>
+    <style>
+      main { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); color: rgb(142,75,19); }
+      div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; padding: 6px; }
+      span { width: 100%; text-align: center; font: 11px system-ui; }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script type="module">
+      import { createElement as h } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import * as icons from '../../src/components/icons/index.tsx'
+
+      createRoot(document.querySelector('main')).render(
+        Object.entries(icons).map(([name, Icon]) =>
+          h('div', { key: name },
+            h(Icon, { size: 16 }),
+            h(Icon, { size: 24, role: 'img', 'aria-label': name }),
+            h('span', {}, name)
+          )
+        )
+      )
+    </script>
+  </body>
+</html>

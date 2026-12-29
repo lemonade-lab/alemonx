@@ -1,7 +1,8 @@
+import { NativeSelect, TextArea, TextInput } from '../ui/fields'
+import { useWorkbench } from '../../store/guideStore'
 import { RefreshButton } from '../RefreshButton'
-import { useEffect, useRef } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { useStoreState, type RootState } from '../../store/guideStore'
+import { useState, useEffect, useRef } from 'react'
+import { type RootState } from '../../store/guideStore'
 import { saveConnection, forgetConnection } from '../../store/dataStore'
 import {
   newConnection,
@@ -29,39 +30,39 @@ type Navigation =
   | { kind: 'connect' | 'disconnect' }
   | { kind: 'database' | 'schema'; value: string }
 export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
-  const profiles = useSelector((s: RootState) => s.dataPreferences.connections)
-  const dispatch = useDispatch()
-  const [connectionDialog, setConnectionDialog] = useStoreState(false)
+  const profiles = useWorkbench((s: RootState) => s.dataPreferences.connections)
+
+  const [connectionDialog, setConnectionDialog] = useState(false)
   const { confirm: confirmForget, dialog: forgetDialog } =
     useDataConfirmation('忘记数据库连接')
-  const [draft, setDraft] = useStoreState(newConnection())
-  const [name, setName] = useStoreState('')
-  const [profileId, setProfileId] = useStoreState('')
-  const [active, setActive] = useStoreState<SQLConnection | null>(null)
-  const [tested, setTested] = useStoreState(false)
-  const [busy, setBusy] = useStoreState(false)
-  const [error, setError] = useStoreState('')
-  const [message, setMessage] = useStoreState('')
-  const [databases, setDatabases] = useStoreState<string[]>([])
-  const [schemas, setSchemas] = useStoreState<string[]>([])
-  const [schema, setSchema] = useStoreState('')
-  const [objects, setObjects] = useStoreState<
+  const [draft, setDraft] = useState(newConnection())
+  const [name, setName] = useState('')
+  const [profileId, setProfileId] = useState('')
+  const [active, setActive] = useState<SQLConnection | null>(null)
+  const [tested, setTested] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [databases, setDatabases] = useState<string[]>([])
+  const [schemas, setSchemas] = useState<string[]>([])
+  const [schema, setSchema] = useState('')
+  const [objects, setObjects] = useState<
     Array<{ name: string; type: string }>
   >([])
-  const [object, setObject] = useStoreState('')
-  const [filter, setFilter] = useStoreState('')
-  const [offset, setOffset] = useStoreState(0)
-  const [browsing, setBrowsing] = useStoreState(false)
-  const [result, setResult] = useStoreState<SQLResult | null>(null)
-  const [systemDatabase, setSystemDatabase] = useStoreState(false)
-  const [write, setWrite] = useStoreState(false)
-  const [tabs, setTabs] = useStoreState<QueryTab[]>([
+  const [object, setObject] = useState('')
+  const [filter, setFilter] = useState('')
+  const [offset, setOffset] = useState(0)
+  const [browsing, setBrowsing] = useState(false)
+  const [result, setResult] = useState<SQLResult | null>(null)
+  const [systemDatabase, setSystemDatabase] = useState(false)
+  const [write, setWrite] = useState(false)
+  const [tabs, setTabs] = useState<QueryTab[]>([
     { id: 1, sql: 'SELECT 1;' }
   ])
-  const [tab, setTab] = useStoreState(1)
-  const [confirmSQL, setConfirmSQL] = useStoreState<string | null>(null)
-  const [dirty, setDirty] = useStoreState(false)
-  const [navigation, setNavigation] = useStoreState<Navigation | null>(null)
+  const [tab, setTab] = useState(1)
+  const [confirmSQL, setConfirmSQL] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [navigation, setNavigation] = useState<Navigation | null>(null)
   const [run, mutation] = useConnectSQLMutation()
   const pending = useRef<ReturnType<typeof run> | null>(null)
   const alive = useRef(true)
@@ -316,7 +317,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
                   `仅移除“${name}”的连接记录，不会删除数据库或数据。是否继续？`
                 )
               ) {
-                dispatch(forgetConnection(profileId))
+                forgetConnection(profileId)
                 setProfileId('')
                 setMessage('已忘记连接，没有删除数据库。')
               }
@@ -348,7 +349,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
           />
           <label className="text-xs">
             连接名称
-            <input
+            <TextInput
               className={dataInputClass}
               disabled={busy}
               maxLength={80}
@@ -381,9 +382,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
               disabled={busy || !tested || !name.trim()}
               onClick={() => {
                 const id = profileId || crypto.randomUUID()
-                dispatch(
-                  saveConnection(connectionProfile(id, name.trim(), draft))
-                )
+                saveConnection(connectionProfile(id, name.trim(), draft))
                 setProfileId(id)
                 setMessage('连接已保存，不保存密码。')
                 setConnectionDialog(false)
@@ -423,7 +422,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
           {active.engine !== 'sqlite' && (
             <label className="text-xs">
               数据库
-              <select
+              <NativeSelect
                 className={dataInputClass}
                 disabled={busy}
                 value={active.database}
@@ -436,13 +435,13 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
                 {databases.map(d => (
                   <option key={d}>{d}</option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
           {(active.engine === 'postgres' || active.engine === 'sqlite') && (
             <label className="text-xs">
               Schema / 对象分组
-              <select
+              <NativeSelect
                 className={dataInputClass}
                 disabled={busy}
                 value={schema}
@@ -454,7 +453,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
                 {schemas.map(s => (
                   <option key={s}>{s}</option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
           <RefreshButton
@@ -481,7 +480,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
         >
           <label className="text-xs">
             搜索表或视图
-            <input
+            <TextInput
               className={dataInputClass}
               value={filter}
               onChange={e => setFilter(e.target.value)}
@@ -568,7 +567,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
           </div>
           <label className="text-xs">
             SQL 编辑器
-            <textarea
+            <TextArea
               ref={editor}
               className={`${dataInputClass} min-h-32 font-mono`}
               value={sql}

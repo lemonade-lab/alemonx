@@ -1,3 +1,5 @@
+import { TextInput } from './ui/fields'
+import { Button } from './Button'
 import type { GitAction, GitWorkspace } from '../store/workspaceApi'
 
 type Props = {
@@ -34,7 +36,7 @@ export function GitBranchPanel({
           if (!busy && branchName.trim()) request('branch-create', branchName)
         }}
       >
-        <input
+        <TextInput
           className="h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 sm:w-64"
           aria-label="新分支名称"
           value={branchName}
@@ -75,37 +77,37 @@ export function GitBranchPanel({
               <div className="flex shrink-0 flex-wrap items-center gap-1">
                 {item.current ? (
                   data?.mergeInProgress && (
-                    <button
-                      className="text-button whitespace-nowrap"
+                    <Button variant="ghost" size="inherit"
+                      className="whitespace-nowrap"
                       disabled={busy}
                       onClick={() => request('merge-abort', item.name)}
                     >
                       中止合并
-                    </button>
+                    </Button>
                   )
                 ) : (
                   <>
-                    <button
-                      className="text-button whitespace-nowrap"
+                    <Button variant="ghost" size="inherit"
+                      className="whitespace-nowrap"
                       disabled={busy}
                       onClick={() => request('branch-switch', item.name)}
                     >
                       切换
-                    </button>
-                    <button
-                      className="text-button whitespace-nowrap"
+                    </Button>
+                    <Button variant="ghost" size="inherit"
+                      className="whitespace-nowrap"
                       disabled={busy || !data?.branch}
                       onClick={() => request('merge', item.name)}
                     >
                       合并到当前分支
-                    </button>
-                    <button
-                      className="text-button whitespace-nowrap text-red-700"
+                    </Button>
+                    <Button variant="ghost" size="inherit"
+                      className="whitespace-nowrap text-red-700"
                       disabled={busy}
                       onClick={() => request('branch-delete', item.name)}
                     >
                       删除
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
@@ -125,21 +127,21 @@ export function GitBranchPanel({
               </span>
               <div className="flex shrink-0 flex-wrap items-center gap-1">
                 {!branches.some(branch => branch.name === item.branch) && (
-                  <button
-                    className="text-button whitespace-nowrap"
+                  <Button variant="ghost" size="inherit"
+                    className="whitespace-nowrap"
                     disabled={busy}
                     onClick={() => request('branch-track', item.name)}
                   >
                     在本机打开
-                  </button>
+                  </Button>
                 )}
-                <button
-                  className="text-button whitespace-nowrap"
+                <Button variant="ghost" size="inherit"
+                  className="whitespace-nowrap"
                   disabled={busy || !data?.branch}
                   onClick={() => request('merge', `refs/remotes/${item.name}`)}
                 >
                   合并到当前分支
-                </button>
+                </Button>
               </div>
             </li>
           ))}

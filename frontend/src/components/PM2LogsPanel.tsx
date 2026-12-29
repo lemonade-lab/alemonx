@@ -1,3 +1,7 @@
+import { LiveBuffer, appendLatest } from '../lib/liveBuffer'
+import { NativeSelect, TextInput } from './ui/fields'
+import '../styles/features/process-logs.css'
+import { Button } from './Button'
 import { RefreshButton } from './RefreshButton'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import cn from 'classnames'
@@ -13,7 +17,7 @@ import {
   RefreshCw,
   Terminal,
   Trash2
-} from 'lucide-react'
+} from './icons'
 import { DesktopWindow } from './DesktopWindow'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -23,10 +27,20 @@ function operationErrorMessage(reason: unknown, fallback: string) {
 
 const PM2_LIVE_MAX_LINES = 2000
 
-type PM2AuditLine = { source: string; text: string }
+type PM2AuditLine = { source: string; text: string; timestamp?: string }
 type PM2LiveLine = PM2AuditLine & { id: number }
 
-const PM2LogLine = memo(function PM2LogLine({ line }: { line: PM2AuditLine }) {
+const PM2LogLine = memo(function PM2LogLine({
+  line,
+  query
+}: {
+  line: PM2AuditLine
+  query: string
+}) {
+  const match = query.trim()
+  const offset = match
+    ? line.text.toLowerCase().indexOf(match.toLowerCase())
+    : -1
   const isStderr = line.source === 'err'
   return (
     <div className={cn('pm2-audit-line', isStderr && 'pm2-audit-line-err')}>
@@ -36,7 +50,20 @@ const PM2LogLine = memo(function PM2LogLine({ line }: { line: PM2AuditLine }) {
       >
         {isStderr ? 'ERR' : 'OUT'}
       </span>
-      <span>{line.text}</span>
+      <span className="select-text">
+        {line.timestamp && !line.text.startsWith(line.timestamp) && (
+          <time className="mr-2 opacity-75">{line.timestamp}</time>
+        )}
+        {offset < 0 ? (
+          line.text
+        ) : (
+          <>
+            {line.text.slice(0, offset)}
+            <mark>{line.text.slice(offset, offset + match.length)}</mark>
+            {line.text.slice(offset + match.length)}
+          </>
+        )}
+      </span>
     </div>
   )
 })
@@ -97,7 +124,11 @@ export function PM2LogsPanel({
   const [source, setSource] = useState('all')
   const [query, setQuery] = useState('')
   const [committedQuery, setCommittedQuery] = useState('')
-  const [response, setResponse] = useState<{ root: string; key: string; page: PM2AuditPage } | null>(null)
+  const [response, setResponse] = useState<{
+    root: string
+    key: string
+    page: PM2AuditPage
+  } | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [days, setDays] = useState<PM2LogDay[]>([])
@@ -119,7 +150,16 @@ export function PM2LogsPanel({
   const [following, setFollowing] = useState(true)
   const [daysError, setDaysError] = useState('')
   const daysRequest = useRef({ id: 0 })
-  const requestKey = JSON.stringify([root, live, date, source, page, perPage, committedQuery, revision])
+  const requestKey = JSON.stringify([
+    root,
+    live,
+    date,
+    source,
+    page,
+    perPage,
+    committedQuery,
+    revision
+  ])
   const data =
     response?.root === root && (frozen || response.key === requestKey)
       ? response.page
@@ -227,14 +267,13 @@ export function PM2LogsPanel({
     params.set('snapshot', '1')
     params.set('page', '1')
     const stream = new EventSource(`/api/v1/robot/pm2-logs/stream?${params}`)
-    let pending: PM2LiveLine[] = []
+    const pending = new LiveBuffer<PM2LiveLine>(PM2_LIVE_MAX_LINES)
     let timer: number | undefined
     const flush = () => {
       timer = undefined
       if (!active || pending.length === 0) return
-      const batch = pending
-      pending = []
-      setLiveLines(current => [...current, ...batch].slice(-PM2_LIVE_MAX_LINES))
+      const batch = pending.drain()
+      setLiveLines(current => appendLatest(current, batch, PM2_LIVE_MAX_LINES))
     }
     const normalizedQuery = committedQuery.trim().toLowerCase()
     stream.onopen = () => {
@@ -264,7 +303,7 @@ export function PM2LogsPanel({
           return
         }
         if (payload.snapshot) {
-          pending = []
+          pending.clear()
           setResponse({ root, key: requestKey, page: payload.snapshot })
           setLiveLines([])
           setLoading(false)
@@ -274,15 +313,16 @@ export function PM2LogsPanel({
         }
         if (typeof payload.text !== 'string') return
         if (source !== 'all' && payload.source !== source) return
-        if (normalizedQuery && !payload.text.toLowerCase().includes(normalizedQuery))
+        if (
+          normalizedQuery &&
+          !payload.text.toLowerCase().includes(normalizedQuery)
+        )
           return
         pending.push({
           id: nextLineID.current++,
           source: payload.source ?? 'out',
           text: payload.text
         })
-        if (pending.length > PM2_LIVE_MAX_LINES)
-          pending = pending.slice(-PM2_LIVE_MAX_LINES)
         timer ??= window.setTimeout(flush, 100)
       } catch {
         /* Ignore malformed frames. */
@@ -332,22 +372,29 @@ export function PM2LogsPanel({
     const q = committedQuery.trim().toLowerCase()
     return (data?.lines ?? [])
       .map((line, index) => ({ line, index }))
-      .filter(({ line }) =>
-        (source === 'all' || line.source === source) &&
-        (!q || line.text.toLowerCase().includes(q))
+      .filter(
+        ({ line }) =>
+          (source === 'all' || line.source === source) &&
+          (!q || line.text.toLowerCase().includes(q))
       )
   }, [committedQuery, data?.lines, source])
   const visibleLines = useMemo(() => {
     const q = committedQuery.trim().toLowerCase()
     const liveUpdates = data && (live || frozen) ? liveLines : []
-    const updates = source === 'all' && !q ? liveUpdates : liveUpdates.filter(
-      line =>
-        (source === 'all' || line.source === source) &&
-        (!q || line.text.toLowerCase().includes(q))
-    )
+    const updates =
+      source === 'all' && !q
+        ? liveUpdates
+        : liveUpdates.filter(
+            line =>
+              (source === 'all' || line.source === source) &&
+              (!q || line.text.toLowerCase().includes(q))
+          )
     const count = Math.min(PM2_LIVE_MAX_LINES, history.length + updates.length)
     return {
-      history: history.slice(history.length + updates.length - count),
+      history:
+        count === history.length + updates.length
+          ? history
+          : history.slice(history.length + updates.length - count),
       updates,
       count
     }
@@ -479,15 +526,17 @@ export function PM2LogsPanel({
       width={1000}
       height={680}
       actions={
-        <button
-          className="icon-button size-8 p-0"
+        <Button
+          variant="icon"
+          size="inherit"
+          className="size-8 p-0"
           disabled={loading}
           onClick={refresh}
           aria-label="刷新 PM2 日志"
           title="刷新"
         >
           <RefreshCw className="size-4" />
-        </button>
+        </Button>
       }
     >
       <div className="pm2-audit">
@@ -536,7 +585,7 @@ export function PM2LogsPanel({
               </button>
             ))}
           </div>
-          <input
+          <TextInput
             className="pm2-audit-field pm2-audit-search"
             value={query}
             onChange={event => setQuery(event.target.value)}
@@ -561,7 +610,7 @@ export function PM2LogsPanel({
           </button>
         </div>
         <div className="pm2-audit-toolbar">
-          <select
+          <NativeSelect
             className="pm2-audit-field"
             value={date}
             onChange={event => selectDay(event.target.value)}
@@ -574,7 +623,7 @@ export function PM2LogsPanel({
                 {day.date}（{day.count} 条 · 标准错误 {day.err} 条）
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <button
             className="pm2-audit-tool-btn"
             disabled={!olderDay}
@@ -601,7 +650,7 @@ export function PM2LogsPanel({
           >
             最新
           </button>
-          <select
+          <NativeSelect
             className="pm2-audit-field"
             value={perPage}
             onChange={event => {
@@ -617,7 +666,7 @@ export function PM2LogsPanel({
                 {size} 行/页
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <button
             className="pm2-audit-tool-btn"
             disabled={loading || live || !data?.hasNewer}
@@ -729,7 +778,8 @@ export function PM2LogsPanel({
         )}
         {!!data?.undatedExcluded && (
           <div className="pm2-audit-notice" role="status">
-            {data.undatedExcluded} 行没有可识别的时间戳，可在「历史 · 全部日期」中查找。
+            {data.undatedExcluded} 行没有可识别的时间戳，可在「历史 ·
+            全部日期」中查找。
           </div>
         )}
         <div
@@ -759,10 +809,10 @@ export function PM2LogsPanel({
           ) : (
             <>
               {visibleLines.history.map(({ line, index }) => (
-                <PM2LogLine key={index} line={line} />
+                <PM2LogLine query={committedQuery} key={index} line={line} />
               ))}
               {visibleLines.updates.map(line => (
-                <PM2LogLine key={line.id} line={line} />
+                <PM2LogLine query={committedQuery} key={line.id} line={line} />
               ))}
             </>
           )}

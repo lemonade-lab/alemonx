@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+@theme {
+  --color-brand-50: var(--theme-brand-50);
+  --color-brand-100: var(--theme-brand-100);
+  --color-brand-200: var(--theme-brand-200);
+  --color-brand-300: var(--theme-brand-300);
+  --color-brand-600: var(--theme-brand-600);
+  --color-brand-700: var(--theme-brand-700);
+  --color-ink-950: var(--theme-ink-950);
+  --color-ink-700: var(--theme-ink-700);
+  --color-ink-500: var(--theme-ink-500);
+  --radius-panel: 0.75rem;
+  --radius-control: 0.375rem;
+  --animate-agent-pulse: agent-pulse 1.2s ease-in-out infinite;
+}
+@keyframes agent-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+@utility primary-button {
+  @apply inline-flex min-h-9 items-center justify-center rounded-control border border-brand-600 bg-brand-600 px-3.5 text-xs font-semibold text-white transition hover:border-brand-700 hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility secondary-button {
+  @apply inline-flex min-h-8 items-center justify-center rounded-control border border-(--theme-border-strong) bg-(--theme-surface-panel) px-3 text-xs font-semibold text-(--theme-text-secondary) transition hover:border-(--theme-border-strong) hover:bg-(--theme-surface-hover) hover:text-(--theme-text-strong) disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility text-button {
+  @apply inline-flex min-h-8 items-center justify-center rounded-control px-2.5 text-xs font-semibold text-(--theme-text-muted) transition hover:bg-(--theme-surface-hover) hover:text-(--theme-text-strong) disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility icon-button {
+  @apply inline-flex size-8 items-center justify-center rounded-control border-0 bg-transparent text-(--theme-text-secondary) transition hover:bg-(--theme-surface-hover) hover:text-(--theme-text-strong) disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility danger-button {
+  @apply inline-flex min-h-9 items-center justify-center rounded-control border border-(--theme-danger) bg-(--theme-danger) px-3.5 text-xs font-semibold text-white transition hover:border-(--theme-danger-text) hover:bg-(--theme-danger-text) disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility next-button {
+  @apply inline-flex min-h-9 items-center justify-center rounded-control border border-brand-600 bg-brand-600 px-3.5 text-xs font-semibold text-white no-underline transition hover:border-brand-700 hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50;
+  margin-left: auto;
+}

@@ -1,0 +1,30 @@
+/* First-run guidance: clarify the next action and make the current place in
+ * longer flows visible without relying on the sidebar alone. */
+.pack-preview .secondary-button {
+  justify-self: start;
+}
+.manifest-fields .wide {
+  grid-column: 1 / -1;
+}
+.guide-bar,
+.dashboard-bar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: 52px;
+}
+.ai-control {
+  position: relative;
+}
+.ai-control-button {
+  align-items: center;
+  background: var(--theme-info-soft);
+  border: 1px solid var(--theme-info);
+  border-radius: 6px;
+  color: var(--theme-info-text);
+  cursor: pointer;
+  display: inline-flex;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}

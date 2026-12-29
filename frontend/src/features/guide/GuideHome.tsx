@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, Check, Code2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Code2 } from '../../components/icons'
 import cn from 'classnames'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Button } from '../../components/Button'
@@ -60,7 +60,7 @@ export function GuideProgress({ target, text }: {
   text: string
 }) {
   return target && createPortal(
-    <p className="m-0 truncate text-sm font-semibold text-(--theme-text-secondary)" aria-live="polite" title={text}>
+    <p className="m-0 truncate text-sm font-semibold text-(--theme-text-secondary)" aria-live="polite" aria-atomic="true" title={text}>
       {text}
     </p>,
     target

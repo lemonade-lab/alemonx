@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.error) {
       return (
         <main className="grid min-h-screen place-items-center p-6">
-          <section className="grid w-full max-w-md gap-4 rounded-xl border border-red-200 bg-red-50 p-6 text-left shadow-[0_18px_48px_rgb(28_26_23/0.10)] dark:border-red-900 dark:bg-red-950/40">
+          <section role="alert" className="grid w-full max-w-md gap-4 rounded-xl border border-red-200 bg-red-50 p-6 text-left shadow-[0_18px_48px_rgb(28_26_23/0.10)] dark:border-red-900 dark:bg-red-950/40">
             <div className="grid gap-1">
               <strong className="text-base font-semibold text-red-800 dark:text-red-200">
                 界面遇到问题
@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 出现了一次未预期的错误。刷新后如仍复现，请把下方信息反馈给开发者。
               </p>
             </div>
-            <pre className="max-h-40 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-red-200 bg-white/60 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/60 dark:text-red-100">
+            <pre tabIndex={0} className="max-h-40 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-red-200 bg-white/60 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/60 dark:text-red-100">
               {this.state.error.message}
             </pre>
             <footer className="flex justify-end gap-2">

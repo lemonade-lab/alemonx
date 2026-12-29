@@ -1,6 +1,6 @@
 import { RefreshButton } from './RefreshButton'
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from './icons'
 import { frontendBuildID } from '../buildInfo'
 import { bridge, markNativeRuntimeReady } from './nativeWindow'
 import { Button } from './Button'
@@ -88,7 +88,7 @@ export function DesktopUpdatePanel() {
           />
         }
       >
-        <div role={error && !busy ? 'alert' : 'status'}>
+        <div>
           {busy ? (
             <SettingsMessage>{actionMessages[busy]}</SettingsMessage>
           ) : error ? (

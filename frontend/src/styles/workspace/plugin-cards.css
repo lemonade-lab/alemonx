@@ -1,0 +1,44 @@
+/* ---------------------------------------------------------------------------
+ * Legacy plugin-manager rules set their own card fill, so they need the same
+ * token mapping as utility-composed panels.
+ * ------------------------------------------------------------------------- */
+[data-theme='dark'] .setup-plugin-cards > article {
+  background-color: var(--theme-surface-panel) !important;
+  border-color: var(--theme-border-default) !important;
+}
+[data-theme='dark'] .setup-plugin-cards > article.disabled {
+  background-color: var(--theme-surface-raised) !important;
+}
+[data-theme='dark']
+  .setup-plugin-cards
+  > article
+  > .setup-plugin-open:hover:not(:disabled) {
+  background-color: var(--theme-surface-hover) !important;
+}
+/* The card has one flexible navigation target and one fixed action target.
+ * Keep this explicit so older broad `.setup-plugin-cards button` rules cannot
+ * turn the action into a full-width row and collapse the navigation content. */
+.setup-plugin-cards > article > .setup-plugin-open {
+  min-width: 0 !important;
+  width: auto !important;
+}
+.setup-plugin-cards > article > .setup-plugin-toggle {
+  align-self: center;
+  flex: 0 0 auto;
+  min-height: 2rem !important;
+  min-width: 4rem;
+  padding: 0 0.75rem !important;
+  width: auto !important;
+}
+[data-theme='dark'] .setup-plugin-cards > article > .setup-plugin-toggle {
+  border-color: var(--theme-border-strong);
+  background: var(--theme-surface-input);
+  color: var(--theme-text-primary);
+}
+[data-theme='dark']
+  .setup-plugin-cards
+  > article
+  > .setup-plugin-toggle:hover:not(:disabled) {
+  border-color: var(--theme-border-strong);
+  background: var(--theme-surface-hover);
+}

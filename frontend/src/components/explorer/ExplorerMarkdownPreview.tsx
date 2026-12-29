@@ -1,3 +1,4 @@
+import '../../styles/features/markdown-preview.css'
 import Markdown, { sanitizer } from 'markdown-to-jsx'
 import type { ReactNode } from 'react'
 

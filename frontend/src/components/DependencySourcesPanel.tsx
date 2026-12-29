@@ -1,4 +1,4 @@
-import { AlertTriangle, Archive, CheckCircle2, Database, Trash2, Wifi } from 'lucide-react'
+import { AlertTriangle, Archive, CheckCircle2, Database, Trash2, Wifi } from './icons'
 import { useEffect, useState } from 'react'
 import {
   useDeleteDependencySourceBackupMutation,

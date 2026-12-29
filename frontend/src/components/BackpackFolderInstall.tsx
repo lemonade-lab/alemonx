@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react'
-import { Check, FolderOpen, LoaderCircle, Upload, X } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { Check, FolderOpen, LoaderCircle, Upload, X } from './icons'
 import { Modal } from './Modal'
 import { Button } from './Button'
-import { useStoreState } from '../store/guideStore'
 import {
   useInstallRobotPackageFolderMutation,
   useUploadRobotPackageMutation
@@ -23,15 +22,15 @@ export function BackpackFolderInstall({
   disabled?: boolean
   onInstalled: () => void
 }) {
-  const [open, setOpen] = useStoreState(false)
-  const [reading, setReading] = useStoreState(false)
-  const [dragging, setDragging] = useStoreState(false)
-  const [summary, setSummary] = useStoreState<{
+  const [open, setOpen] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [summary, setSummary] = useState<{
     name: string
     count?: number
   } | null>(null)
-  const [error, setError] = useStoreState('')
-  const [success, setSuccess] = useStoreState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState(false)
   const files = useRef<PackageFolderFile[]>([])
   const archive = useRef<File | null>(null)
   const input = useRef<HTMLInputElement>(null)

@@ -1,6 +1,7 @@
+import { NativeSelect, TextInput } from './ui/fields'
 import { RefreshButton } from './RefreshButton'
 import { useEffect, useRef, useState } from 'react'
-import { Cable } from 'lucide-react'
+import { Cable } from './icons'
 import {
   type McpGrant,
   useControlSystemMcpMutation,
@@ -199,13 +200,13 @@ export function McpSettingsPanel() {
                 <fieldset disabled={locked} className="grid min-w-0 gap-2 border-0 p-0">
                   <label className="flex flex-wrap items-center gap-2">
                     {data.hasToken ? '重新生成时的权限' : '连接权限'}
-                    <select
+                    <NativeSelect
                       className="max-w-full rounded border border-(--theme-border-default) bg-(--theme-surface-panel) px-2 py-1"
                       value={grant.profile}
                       onChange={event => setDraft({ profile: event.target.value, roots: event.target.value === 'full' ? [] : roots })}
                     >
                       {Object.entries(profiles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                    </select>
+                    </NativeSelect>
                   </label>
                   {grant.profile !== 'full' && (
                     <details>
@@ -257,7 +258,7 @@ export function McpSettingsPanel() {
             {data.canIssueToken && token && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <p className="basis-full">密钥只显示一次。</p>
-                <input
+                <TextInput
                   aria-label="连接密钥"
                   className="min-w-0 flex-1 rounded border border-(--theme-border-default) bg-(--theme-surface-panel) p-2 font-mono"
                   readOnly

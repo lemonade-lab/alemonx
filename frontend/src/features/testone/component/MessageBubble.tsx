@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { Buffer } from 'buffer';
-import { memo, useEffect, useMemo, useState } from 'react';
-import { Image as Zoom } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { ImagePreview } from '../../../components/ImagePreview';
 import { Button } from '@testone/ui/Button';
 import { type DataEnums } from '@testone/typing';
 import {
@@ -36,7 +36,7 @@ interface DataItemLike {
 // ---------------- Utils ----------------
 const MAX_BASE64_LENGTH = 2 * 1024 * 1024; // 2MB
 
-function isPlainObject(v: any) {
+function isPlainObject(v: unknown): v is DataItemLike {
   return Object.prototype.toString.call(v) === '[object Object]';
 }
 
@@ -148,7 +148,7 @@ const MARKDOWN_RENDERERS: Record<string, (mdItem: any) => React.ReactNode> = {
     const h = Number(md.options?.height) || 100;
     return (
       <>
-        <Zoom
+        <ImagePreview
           style={{ width: `${w}px`, height: `${h}px` }}
           className="testone-media rounded-md"
           src={url}
@@ -315,7 +315,7 @@ const renderImage = (item: any): React.ReactNode => {
     const base64String = buffer.toString('base64');
     const url = `data:image/png;base64,${base64String}`;
     return (
-      <Zoom
+      <ImagePreview
         className="testone-media rounded-md"
         src={url}
         alt="Image"
@@ -335,7 +335,7 @@ const renderImageURL = (item: any): React.ReactNode => {
       const mime = safeString(item?.options?.mime) || 'image/png';
       const src = `data:${mime};base64,${raw.replace('base64://', '')}`;
       return (
-        <Zoom
+        <ImagePreview
           className="testone-media rounded-md"
           src={src}
           alt="ImageURL"
@@ -344,7 +344,7 @@ const renderImageURL = (item: any): React.ReactNode => {
     }
     if (!isHttpUrl(raw)) return null;
     return (
-      <Zoom
+      <ImagePreview
         className="testone-media rounded-md"
         src={raw}
         alt="ImageURL"
@@ -357,21 +357,23 @@ const renderImageURL = (item: any): React.ReactNode => {
 };
 
 const ImageRefView = ({ hash }: { hash: string }) => {
-  const [url, setUrl] = useState<string | undefined>(() =>
-    getImageObjectUrl(hash)
-  );
-  useEffect(() => {
-    if (url) return;
-    let cancelled = false;
-    void fetchImageObjectUrl(hash).then(found => {
-      if (!cancelled && found) setUrl(found);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [hash, url]);
-  if (!url) return <span>图片已释放</span>;
-  return <Zoom className="testone-media rounded-md" src={url} alt="ImageRef" />;
+  const [url,setUrl] = useState(()=>getImageObjectUrl(hash));
+  const [status,setStatus] = useState<'loading'|'released'|'error'>('loading');
+  useEffect(()=>{
+    if(url || status!=='loading')return;
+    let cancelled=false;
+    void fetchImageObjectUrl(hash).then(found=>{
+      if(cancelled)return;
+      if(found)setUrl(found);
+      else setStatus('released');
+    }).catch(()=>{if(!cancelled)setStatus('error')});
+    return ()=>{cancelled=true};
+  },[hash,status,url]);
+  if(!url) return <span role="status" className="inline-flex min-h-8 items-center gap-2 text-xs">
+    {status==='loading'?'正在读取图片…':status==='released'?'图片已释放':'图片读取失败'}
+    {status==='error' && <button type="button" className="underline" onClick={()=>setStatus('loading')}>重试</button>}
+  </span>;
+  return <ImagePreview className="testone-media rounded-md" src={url} alt="消息图片" />;
 };
 
 const renderText = (item: any): React.ReactNode => {
@@ -680,44 +682,47 @@ const MessageBubble = ({
     return dayjs(ts).format('YYYY-MM-DD HH:mm:ss');
   }, [createAt]);
 
-  const renderedItems = useMemo(() => {
-    if (!Array.isArray(data)) return null;
-    return data.map((raw: any, index: number) => {
-      const item: DataItemLike = isPlainObject(raw)
-        ? raw
-        : { type: 'Text', value: safeString(raw) };
-      const type = safeString(item.type).trim();
-      if (!type) return null;
-      try {
-        if (type === 'BT.group') {
-          return (
-            <div key={index}>
-              {renderButtonGroupWithInteraction(
-                item,
-                _onSend,
-                _onInput,
-                _onButtonClick
-              )}
-            </div>
-          );
-        }
-        if (type === 'Markdown') {
-          return (
-            <div key={index}>{renderMarkdown(item, _onSend, _onInput)}</div>
-          );
-        }
-        const renderer = COMPONENT_RENDERERS[type];
-        if (!renderer) {
-          const unsupported = UNSUPPORTED_COMPONENTS[type];
-          return unsupported ? <div key={index}>{unsupported()}</div> : null;
-        }
-        return <div key={index}>{renderer(item)}</div>;
-      } catch (e) {
-        console.warn('render item error', type, e);
-        return null;
-      }
-    });
-  }, [data, _onSend, _onInput, _onButtonClick]);
+  const renderItem = (item: DataItemLike, type: string, index: number) => {
+    if (type === 'BT.group') {
+      return (
+        <div key={index}>
+          {renderButtonGroupWithInteraction(
+            item,
+            _onSend,
+            _onInput,
+            _onButtonClick
+          )}
+        </div>
+      );
+    }
+    if (type === 'Markdown') {
+      return (
+        <div key={index}>{renderMarkdown(item, _onSend, _onInput)}</div>
+      );
+    }
+    const renderer = COMPONENT_RENDERERS[type];
+    if (!renderer) {
+      const unsupported = UNSUPPORTED_COMPONENTS[type];
+      return unsupported ? <div key={index}>{unsupported()}</div> : null;
+    }
+    return <div key={index}>{renderer(item)}</div>;
+  };
+
+  const renderMessage = (raw: unknown, index: number) => {
+    const item: DataItemLike = isPlainObject(raw)
+      ? raw
+      : { type: 'Text', value: safeString(raw) };
+    const type = safeString(item.type).trim();
+    if (!type) return null;
+    try {
+      return renderItem(item, type, index);
+    } catch (e) {
+      console.warn('render item error', type, e);
+      return null;
+    }
+  };
+  const renderedItems = Array.isArray(data) ? data.map(renderMessage) : null;
+
 
   return (
     <div className="flex flex-col items-start">
@@ -783,4 +788,4 @@ const MessageBubble = ({
   );
 };
 
-export default memo(MessageBubble);
+export default MessageBubble;

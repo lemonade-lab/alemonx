@@ -1,5 +1,5 @@
-import { useStoreState } from '../store/guideStore'
-import { Terminal, PackageOpen } from 'lucide-react'
+import { useState } from 'react'
+import { Terminal, PackageOpen } from './icons'
 import {
   useDshWebStatusQuery,
   useLazyDshUpdateQuery
@@ -16,7 +16,7 @@ export function DSHRuntimePanel() {
     undefined,
     { refetchOnMountOrArgChange: true }
   )
-  const [showUpdates, setShowUpdates] = useStoreState(false)
+  const [showUpdates, setShowUpdates] = useState(false)
   const [check, update] = useLazyDshUpdateQuery()
   return (
     <SettingsPage

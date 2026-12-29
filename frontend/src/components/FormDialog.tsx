@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { X } from './icons'
 import { Modal } from './Modal'
 import { Button } from './Button'
 
@@ -20,19 +20,29 @@ export function FormDialog({
   children: ReactNode
   footer?: ReactNode
 }) {
+  // SQL and Redis keep a draft open beneath a second confirmation.
+  // Both layers must participate in the same desktop modal stack.
+  const descriptionID = useId()
   return (
     <Modal
       open={open}
       ariaLabel={title}
+      descriptionID={description ? descriptionID : undefined}
       onClose={busy ? undefined : onClose}
       className="p-3 sm:p-6"
     >
-      <section className="modal-surface modal-surface-flush flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl min-w-0 flex-col overflow-hidden">
+      <section
+        aria-busy={busy}
+        className="modal-surface modal-surface-flush flex max-h-[calc(100dvh-3rem)] w-full max-w-2xl min-w-0 flex-col overflow-hidden"
+      >
         <header className="flex items-start justify-between gap-3 border-b border-(--theme-border-default) p-4">
           <div>
             <h2 className="text-base font-semibold">{title}</h2>
             {description && (
-              <p className="mt-1 text-xs text-(--theme-text-secondary)">
+              <p
+                id={descriptionID}
+                className="mt-1 text-xs text-(--theme-text-secondary)"
+              >
                 {description}
               </p>
             )}

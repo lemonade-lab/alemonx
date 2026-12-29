@@ -1,6 +1,5 @@
-// RTK Query rejects with a serialised object rather than an Error. Keep the
-// server's explanation intact so a permission problem is never shown as the
-// unhelpful generic "操作未完成".
+// The API client keeps the response body on HTTP errors so permission failures
+// can surface the explanation from the server.
 export function operationErrorMessage(reason: unknown, fallback: string) {
   if (reason instanceof Error && reason.message) return reason.message
   if (typeof reason === 'string' && reason) return reason

@@ -1,7 +1,8 @@
+import { TextArea, TextInput } from '../ui/fields'
+import { useWorkbench } from '../../store/guideStore'
 import { RefreshButton } from '../RefreshButton'
-import { useEffect, useRef } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { useStoreState, type RootState } from '../../store/guideStore'
+import { useState, useEffect, useRef } from 'react'
+import { type RootState } from '../../store/guideStore'
 import { forgetSQLite, rememberSQLite, nameSQLite } from '../../store/dataStore'
 import { ConnectionContext } from './ConnectionContext'
 import {
@@ -31,34 +32,34 @@ export function SQLiteBrowser({
   defaults: string[]
   fixedPath?: string
 }) {
-  const dispatch = useDispatch()
+
   const { confirm, dialog } = useDataConfirmation('确认 SQLite 写入')
-  const saved = useSelector(
+  const saved = useWorkbench(
     (state: RootState) => state.dataPreferences.sqlitePaths
   )
-  const [path, setPath] = useStoreState(
+  const [path, setPath] = useState(
     fixedPath ?? saved[0] ?? defaults[0] ?? ''
   )
-  const [connected, setConnected] = useStoreState('')
-  const names = useSelector(
+  const [connected, setConnected] = useState('')
+  const names = useWorkbench(
     (state: RootState) => state.dataPreferences.sqliteNames
   )
-  const [connectionName, setConnectionName] = useStoreState(names[path] ?? '')
-  const [testMessage, setTestMessage] = useStoreState('')
-  const [testedPath, setTestedPath] = useStoreState('')
-  const [filter, setFilter] = useStoreState('')
-  const [tables, setTables] = useStoreState<string[]>([])
-  const [selected, setSelected] = useStoreState('')
-  const [primaryKeys, setPrimaryKeys] = useStoreState<string[]>([])
-  const [columns, setColumns] = useStoreState<SQLiteColumn[]>([])
-  const [editingRow, setEditingRow] = useStoreState<unknown[] | null>(null)
-  const [systemDatabase, setSystemDatabase] = useStoreState(false)
-  const [browsing, setBrowsing] = useStoreState(false)
-  const [offset, setOffset] = useStoreState(0)
-  const [sql, setSQL] = useStoreState('SELECT sqlite_version() AS version;')
-  const [write, setWrite] = useStoreState(false)
-  const [result, setResult] = useStoreState<SQLResult | null>(null)
-  const [error, setError] = useStoreState('')
+  const [connectionName, setConnectionName] = useState(names[path] ?? '')
+  const [testMessage, setTestMessage] = useState('')
+  const [testedPath, setTestedPath] = useState('')
+  const [filter, setFilter] = useState('')
+  const [tables, setTables] = useState<string[]>([])
+  const [selected, setSelected] = useState('')
+  const [primaryKeys, setPrimaryKeys] = useState<string[]>([])
+  const [columns, setColumns] = useState<SQLiteColumn[]>([])
+  const [editingRow, setEditingRow] = useState<unknown[] | null>(null)
+  const [systemDatabase, setSystemDatabase] = useState(false)
+  const [browsing, setBrowsing] = useState(false)
+  const [offset, setOffset] = useState(0)
+  const [sql, setSQL] = useState('SELECT sqlite_version() AS version;')
+  const [write, setWrite] = useState(false)
+  const [result, setResult] = useState<SQLResult | null>(null)
+  const [error, setError] = useState('')
   const [run, state] = useDataSQLMutation()
   const pending = useRef<ReturnType<typeof run> | null>(null)
   const alive = useRef(true)
@@ -69,7 +70,7 @@ export function SQLiteBrowser({
       pending.current?.abort()
     }
   }, [])
-  const [busy, setBusy] = useStoreState(false)
+  const [busy, setBusy] = useState(false)
   const disconnect = () => {
     setConnected('')
     setTables([])
@@ -145,7 +146,7 @@ export function SQLiteBrowser({
       setConnected(path)
       setSystemDatabase(Boolean(response.systemDatabase))
       setResult(response)
-      if (!fixedPath) dispatch(rememberSQLite(path))
+      if (!fixedPath) rememberSQLite(path)
     } catch (e) {
       if (alive.current) setError(dataError(e))
     } finally {
@@ -288,7 +289,7 @@ export function SQLiteBrowser({
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-48 flex-1 text-xs">
             SQLite 文件（服务器绝对路径）
-            <input
+            <TextInput
               className={dataInputClass}
               list="sqlite-connections"
               value={path}
@@ -315,7 +316,7 @@ export function SQLiteBrowser({
           />
           <Button
             disabled={!saved.includes(path) || busy}
-            onClick={() => dispatch(forgetSQLite(path))}
+            onClick={() => forgetSQLite(path)}
           >
             忘记连接
           </Button>
@@ -326,7 +327,7 @@ export function SQLiteBrowser({
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs">
               连接名称
-              <input
+              <TextInput
                 className={dataInputClass}
                 maxLength={80}
                 value={connectionName}
@@ -342,8 +343,8 @@ export function SQLiteBrowser({
                 (testedPath !== path && connected !== path)
               }
               onClick={() => {
-                dispatch(rememberSQLite(path))
-                dispatch(nameSQLite({ path, name: connectionName }))
+                rememberSQLite(path)
+                nameSQLite({ path, name: connectionName })
                 setTestMessage('连接已保存，仅保存名称和路径。')
               }}
             >
@@ -398,7 +399,7 @@ export function SQLiteBrowser({
           </h3>
           <label className="text-xs">
             搜索表或视图
-            <input
+            <TextInput
               className={dataInputClass}
               value={filter}
               onChange={e => setFilter(e.target.value)}
@@ -477,7 +478,7 @@ export function SQLiteBrowser({
           )}
           <label className="text-xs">
             SQL 编辑器
-            <textarea
+            <TextArea
               className={`${dataInputClass} mt-1 min-h-32 font-mono`}
               value={sql}
               disabled={busy}

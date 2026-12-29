@@ -457,7 +457,7 @@ export function getChatList(opts: ChatListKeyOptions): any {
 
 /**
  * 保存聊天列表（统一裁剪逻辑，无论是否在 VS Code webview 环境）
- * 返回裁剪后的最终数组（或原数据）供调用方同步 Redux/UI
+ * 返回裁剪后的最终数组（或原数据）供调用方同步 Zustand/UI
  */
 export function saveChatList(
   opts: ChatListKeyOptions,

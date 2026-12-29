@@ -19,13 +19,26 @@ export function DataResults({
           : `执行完成，影响 ${result.affected} 行`}
       </p>
       {result.columns.length > 0 && (
-        <div className="max-h-96 overflow-auto rounded-md border border-(--theme-border-default)">
-          <table className="w-full border-collapse text-left text-xs">
+        <div
+          role="region"
+          aria-label="查询结果，可横向滚动"
+          tabIndex={0}
+          className="max-h-96 min-w-0 overflow-auto rounded-md border border-(--theme-border-default)"
+        >
+          <table
+            aria-label="查询结果"
+            className="w-full border-collapse text-left text-xs"
+          >
             <thead className="sticky top-0 bg-(--theme-surface-panel)">
               <tr>
-                {onEdit && <th className="p-2">操作</th>}
+                {onEdit && (
+                  <th scope="col" className="p-2">
+                    操作
+                  </th>
+                )}
                 {result.columns.map((c, i) => (
                   <th
+                    scope="col"
                     className="whitespace-nowrap border-b border-(--theme-border-default) p-2"
                     key={i}
                   >
@@ -40,16 +53,25 @@ export function DataResults({
                   {onEdit && (
                     <td className="whitespace-nowrap p-2">
                       <Button onClick={() => onEdit(row)}>编辑行</Button>{' '}
-                      <Button onClick={() => onDelete?.(row)}>删除行</Button>
+                      {onDelete && (
+                        <Button onClick={() => onDelete(row)}>删除行</Button>
+                      )}
                     </td>
                   )}
                   {row.map((v, j) => (
                     <td
-                      className="max-w-96 whitespace-pre-wrap break-words border-b border-(--theme-border-default) p-2 align-top"
+                      className="max-w-96 whitespace-pre-wrap wrap-anywhere select-text border-b border-(--theme-border-default) p-2 align-top"
                       key={j}
                     >
                       {v === null ? (
                         <em className="text-(--theme-text-secondary)">NULL</em>
+                      ) : v === '' ? (
+                        <em
+                          className="text-(--theme-text-secondary)"
+                          title="空字符串"
+                        >
+                          ""
+                        </em>
                       ) : typeof v === 'object' ? (
                         JSON.stringify(v)
                       ) : (

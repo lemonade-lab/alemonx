@@ -8,12 +8,12 @@ const scenarios = [
   {
     name: '登录首屏',
     roots: entrypoints,
-    budget: { raw: 730, gzip: 195, brotli: 180 }
+    budget: { raw: 460, gzip: 120, brotli: 115 }
   },
   {
     name: '工作台首屏',
     roots: [...entrypoints, 'src/App.tsx'],
-    budget: { raw: 1225, gzip: 350, brotli: 320 }
+    budget: { raw: 900, gzip: 260, brotli: 235 }
   }
 ]
 
@@ -62,7 +62,7 @@ async function measure(outDir, assets) {
 
 const outDir = await mkdtemp(join(tmpdir(), 'alemonx-performance-'))
 try {
-  await build({ logLevel: 'warn', build: { outDir, manifest: true } })
+  await build({ cacheDir: join(outDir, '.cache'), logLevel: 'warn', build: { outDir, manifest: true } })
   const manifest = JSON.parse(
     await readFile(join(outDir, '.vite/manifest.json'), 'utf8')
   )

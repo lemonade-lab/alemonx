@@ -8,7 +8,7 @@ import {
   Server,
   ShieldCheck,
   Trash2
-} from 'lucide-react'
+} from './icons'
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SettingsCard, SettingsMessage, SettingsPage } from './SettingsCard'

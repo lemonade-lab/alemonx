@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 
 const STORAGE_KEY = 'testone_input_history';
 const MAX_HISTORY = 50;
@@ -36,7 +36,7 @@ export function useInputHistory() {
   /** 记住进入历史前的草稿 */
   const draftRef = useRef('');
 
-  const push = useCallback((text: string) => {
+  const push = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed) {
       return;
@@ -52,9 +52,9 @@ export function useInputHistory() {
     }
     saveHistory(history);
     indexRef.current = -1;
-  }, []);
+  };
 
-  const prev = useCallback((currentText?: string): string | null => {
+  const prev = (currentText?: string): string | null => {
     const history = historyRef.current;
     if (history.length === 0) {
       return null;
@@ -69,9 +69,9 @@ export function useInputHistory() {
       return null; // 已到最早
     }
     return history[indexRef.current];
-  }, []);
+  };
 
-  const next = useCallback((): string | null => {
+  const next = (): string | null => {
     const history = historyRef.current;
     if (indexRef.current === -1) {
       return null;
@@ -83,12 +83,12 @@ export function useInputHistory() {
     // 回到草稿
     indexRef.current = -1;
     return draftRef.current;
-  }, []);
+  };
 
-  const reset = useCallback(() => {
+  const reset = () => {
     indexRef.current = -1;
     draftRef.current = '';
-  }, []);
+  };
 
   return { push, prev, next, reset };
 }

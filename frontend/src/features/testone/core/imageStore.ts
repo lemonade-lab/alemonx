@@ -128,16 +128,13 @@ export async function fetchImageObjectUrl(
   const existing = getImageObjectUrl(hash);
   if (existing) return existing;
   if (!getTestoneRoot()) return undefined;
-  try {
-    const blob = await fetchImageBlob(hash);
-    if (!blob || blob.size === 0) return undefined;
-    const url = URL.createObjectURL(blob);
-    _blobMap.set(hash, { url, size: blob.size, ts: Date.now() });
-    ensureBlobBudget();
-    return url;
-  } catch {
-    return undefined;
-  }
+  const blob = await fetchImageBlob(hash);
+  if (!blob || blob.size === 0) return undefined;
+  const url = URL.createObjectURL(blob);
+  _blobMap.set(hash, { url, size: blob.size, ts: Date.now() });
+  ensureBlobBudget();
+  return url;
+
 }
 
 async function compressBase64IfNeeded(rawB64: string): Promise<string> {

@@ -2,10 +2,11 @@ import cn from 'classnames'
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 
 export type ButtonVariant =
-  'primary' | 'secondary' | 'ghost' | 'danger' | 'icon'
-export type ButtonSize = 'sm' | 'md' | 'icon'
+  'unstyled' | 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon'
+export type ButtonSize = 'inherit' | 'sm' | 'md' | 'icon'
 
 const variantClasses: Record<ButtonVariant, string> = {
+  unstyled: '',
   primary: 'primary-button',
   secondary: 'secondary-button',
   ghost: 'text-button',
@@ -14,6 +15,7 @@ const variantClasses: Record<ButtonVariant, string> = {
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
+  inherit: '',
   sm: 'min-h-8',
   md: 'min-h-9',
   icon: 'size-8 p-0'
@@ -44,8 +46,14 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
+      type="button"
+      aria-busy={loading || undefined}
       {...props}
-      className={cn(variantClasses[variant], sizeClasses[size], className)}
+      className={cn(
+        variantClasses[variant],
+        variant !== 'unstyled' && sizeClasses[size],
+        className
+      )}
       disabled={disabled || loading}
     >
       {loading ? loadingLabel : children}

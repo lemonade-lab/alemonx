@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { updateTestone } from '../index';
 
 export interface EventLogEntry {
   id: string;
@@ -37,45 +37,50 @@ export function genLogId() {
   return `log_${Date.now()}_${++_logIdCounter}`;
 }
 
-const eventLogSlice = createSlice({
-  name: 'eventLog',
-  initialState,
-  reducers: {
-    addLogEntry(state, action: PayloadAction<Omit<EventLogEntry, 'id'>>) {
-      if (!state.enabled) {
-        return;
-      }
-      const entry: EventLogEntry = {
-        ...action.payload,
-        id: genLogId()
-      };
-      state.entries.push(entry);
-      // 裁剪
-      if (state.entries.length > state.maxEntries) {
-        state.entries = state.entries.slice(-state.maxEntries);
-      }
-    },
-    clearLogs(state) {
-      state.entries = [];
-    },
-    setLogEnabled(state, action: PayloadAction<boolean>) {
-      state.enabled = action.payload;
-    },
-    setLogFilter(state, action: PayloadAction<string>) {
-      state.filter = action.payload;
-    },
-    setSelectedLogId(state, action: PayloadAction<string | null>) {
-      state.selectedId = action.payload;
+export const eventLogDefaults = initialState;
+
+export function addLogEntry(payload: Omit<EventLogEntry, 'id'>) {
+  updateTestone(root => {
+    const state = root.eventLog;
+    if (!state.enabled) {
+      return;
     }
-  }
-});
+    const entry: EventLogEntry = {
+      ...payload,
+      id: genLogId()
+    };
+    state.entries.push(entry);
+    // 裁剪
+    if (state.entries.length > state.maxEntries) {
+      state.entries = state.entries.slice(-state.maxEntries);
+    }
+  });
+}
 
-export const {
-  addLogEntry,
-  clearLogs,
-  setLogEnabled,
-  setLogFilter,
-  setSelectedLogId
-} = eventLogSlice.actions;
+export function clearLogs() {
+  updateTestone(root => {
+    const state = root.eventLog;
+    state.entries = [];
+  });
+}
 
-export default eventLogSlice.reducer;
+export function setLogEnabled(payload: boolean) {
+  updateTestone(root => {
+    const state = root.eventLog;
+    state.enabled = payload;
+  });
+}
+
+export function setLogFilter(payload: string) {
+  updateTestone(root => {
+    const state = root.eventLog;
+    state.filter = payload;
+  });
+}
+
+export function setSelectedLogId(payload: string | null) {
+  updateTestone(root => {
+    const state = root.eventLog;
+    state.selectedId = payload;
+  });
+}

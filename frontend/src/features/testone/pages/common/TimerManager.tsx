@@ -1,5 +1,4 @@
-import CloseCircleOutlined from '@ant-design/icons/CloseCircleOutlined';
-import FieldTimeOutlined from '@ant-design/icons/FieldTimeOutlined';
+import { CloseCircleIcon, FieldTimeIcon } from '../../../../components/icons';
 
 const TimerManager = ({
   running,
@@ -21,8 +20,16 @@ const TimerManager = ({
           运行中的任务 ({running})
         </div>
         <div className="flex gap-2">
-          <FieldTimeOutlined onClick={addTask} />
-          <CloseCircleOutlined onClick={stopAllCommandTasks} />
+          <button type="button" aria-label="新建循环任务" onClick={addTask}>
+            <FieldTimeIcon />
+          </button>
+          <button
+            type="button"
+            aria-label="停止所有循环任务"
+            onClick={stopAllCommandTasks}
+          >
+            <CloseCircleIcon />
+          </button>
         </div>
       </div>
 
@@ -46,15 +53,14 @@ const TimerManager = ({
                   )}
                 </div>
 
-                <div
+                <button
+                  type="button"
+                  aria-label={`删除任务 ${task.name}`}
                   className="ml-auto cursor-pointer"
-                  onClick={() => {
-                    console.log('Deleting onDelete:', onDel);
-                    onDel && onDel(task);
-                  }}
+                  onClick={() => onDel(task)}
                 >
-                  <CloseCircleOutlined />
-                </div>
+                  <CloseCircleIcon />
+                </button>
               </div>
             </div>
           ))}

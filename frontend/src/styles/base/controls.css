@@ -1,0 +1,225 @@
+.next-button {
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 9px 14px;
+}
+.next-button {
+  background: var(--theme-accent);
+  border: 1px solid var(--theme-accent);
+  color: var(--theme-text-invert);
+  margin-left: auto;
+  text-decoration: none;
+}
+.primary-button {
+  background: var(--theme-accent);
+  border: 0;
+  border-radius: 8px;
+  color: var(--theme-text-invert);
+  cursor: pointer;
+  font-weight: 700;
+  padding: 11px 16px;
+}
+.primary-button:hover,
+.next-button:hover:not(:disabled) {
+  background: var(--theme-accent-hover);
+}
+.primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.secondary-button,
+.text-button {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 7px;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 9px 11px;
+}
+.text-button {
+  border: 0;
+  color: var(--theme-text-muted);
+}
+/* Desktop control scale: actions stay rectangular, while icon-only tools use a
+   consistent 32px square hit area. */
+:root {
+  --control-height: 36px;
+  --compact-control-height: 32px;
+  --icon-size: 16px;
+  --tool-size: 32px;
+}
+.primary-button,
+.secondary-button,
+.next-button,
+.danger-button {
+  align-items: center;
+  border-radius: 6px;
+  display: inline-flex;
+  justify-content: center;
+  line-height: 1;
+  min-height: var(--control-height);
+  padding: 0 14px;
+}
+.primary-button {
+  border: 1px solid var(--theme-accent);
+}
+.secondary-button {
+  min-height: var(--control-height);
+  padding: 0 14px;
+}
+.danger-button {
+  border: 1px solid var(--theme-danger);
+}
+.text-button {
+  align-items: center;
+  border-radius: 6px;
+  display: inline-flex;
+  justify-content: center;
+  line-height: 1;
+  min-height: var(--compact-control-height);
+  padding: 0 10px;
+}
+.primary-button:not(:disabled):hover,
+.secondary-button:not(:disabled):hover,
+.text-button:not(:disabled):hover {
+  filter: brightness(0.98);
+}
+.control-card > header > i {
+  height: var(--tool-size);
+  width: var(--tool-size);
+}
+.control-card > header > i,
+.environment-check-list i,
+.compact-checks article i {
+  height: 20px;
+  width: 20px;
+}
+/* The npm release toolbar is a single action row. Labels must not introduce a
+   second baseline above the publish action. */
+.publish-toolbar .primary-button {
+  min-height: var(--control-height);
+  padding: 0 14px;
+}
+.release-toolbar-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.release-version-field {
+  align-items: center;
+  color: var(--theme-text-muted);
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-weight: 700;
+  gap: 6px;
+}
+.release-version-field input {
+  border: 1px solid var(--theme-border-default);
+  border-radius: 6px;
+  color: var(--theme-text-strong);
+  font: inherit;
+  height: var(--compact-control-height);
+  padding: 0 9px;
+  width: 118px;
+}
+.release-toolbar-actions .release-button {
+  min-height: var(--control-height);
+  padding: 0 14px;
+}
+/* Same-level navigation and utility
+   icons always occupy the same optical 16px box. */
+.icon-button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  height: var(--compact-control-height);
+  justify-content: center;
+  padding: 0;
+  width: var(--compact-control-height);
+}
+.icon-button:hover:not(:disabled) {
+  background: var(--theme-surface-hover);
+  color: var(--theme-accent-text);
+}
+.icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.icon-button svg {
+  height: var(--icon-size);
+  stroke-width: 1.9;
+  width: var(--icon-size);
+}
+.directory-picker {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 12px;
+  box-shadow: 0 22px 58px rgb(28 26 23 / 0.25);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: min(560px, calc(100dvh - 72px));
+  overflow: hidden;
+  width: min(640px, calc(100% - 32px));
+}
+.directory-picker header,
+.directory-picker footer {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 15px;
+}
+.directory-picker header {
+  border-bottom: 1px solid var(--theme-border-default);
+}
+.directory-picker header div {
+  gap: 3px;
+  min-width: 0;
+}
+.directory-picker header strong {
+  color: var(--theme-text-strong);
+  font-size: 0.9rem;
+}
+.directory-picker header span {
+  color: var(--theme-text-muted);
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.directory-picker-list article.selected {
+  background: var(--theme-accent-soft);
+}
+.directory-picker footer {
+  border-top: 1px solid var(--theme-border-default);
+  color: var(--theme-text-muted);
+  font-size: 0.75rem;
+}
+.directory-picker footer > div:last-child {
+  display: flex;
+  gap: 8px;
+}
+.compact-checks article strong,
+.compact-checks article span {
+  display: block;
+}
+.compact-checks article strong {
+  color: var(--theme-text-primary);
+  font-size: 0.82rem;
+}
+.compact-checks article span {
+  color: var(--theme-text-muted);
+  font-size: 0.74rem;
+  margin-top: 3px;
+}
+/* A restrained visual system: pages are calm by default; state and primary
+   actions are the only elements that use strong colour. */

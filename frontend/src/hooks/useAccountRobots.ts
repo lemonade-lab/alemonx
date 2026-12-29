@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useDispatch } from 'react-redux'
 import { requestRobots, type RobotList } from '../lib/workspaceRobots'
 import {
   replaceAccountRobots,
@@ -19,7 +18,7 @@ export function useAccountRobots(initialRobots?: Promise<RobotList>) {
   // Strict Mode can replay setup. Each setup can observe the same one-time
   // startup request, and retries always issue a fresh request.
   const startupRequest = useRef(initialRobots)
-  const dispatch = useDispatch()
+
   const current = useRef<RobotList | null>(null)
   const lifetime = useRef<AbortController | null>(null)
   const queue = useRef(Promise.resolve())
@@ -31,10 +30,10 @@ export function useAccountRobots(initialRobots?: Promise<RobotList>) {
   const apply = useCallback(
     (list: RobotList) => {
       current.current = list
-      dispatch(replaceAccountRobots(list))
+      replaceAccountRobots(list)
       setCanImport(!list.initialized && readLegacyRobots().projects.length > 0)
     },
-    [dispatch]
+    []
   )
 
   const change = useCallback(
@@ -90,7 +89,7 @@ export function useAccountRobots(initialRobots?: Promise<RobotList>) {
     const controller = new AbortController()
     lifetime.current = controller
     current.current = null
-    dispatch(replaceAccountRobots({ projects: [], activeProjectID: '' }))
+    replaceAccountRobots({ projects: [], activeProjectID: '' })
     setLoading(true)
     setError('')
     setCanImport(false)
@@ -118,7 +117,7 @@ export function useAccountRobots(initialRobots?: Promise<RobotList>) {
       }
     })()
     return () => controller.abort()
-  }, [apply, dispatch, importLegacy, reload])
+  }, [apply, importLegacy, reload])
 
   return {
     change,

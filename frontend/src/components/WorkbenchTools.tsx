@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { MoreHorizontal } from 'lucide-react'
-import { useStoreState } from '../store/guideStore'
-import { useViewportPopoverPosition, type PopoverPlacement } from '../hooks/useViewportPopoverPosition'
+import { useState, useEffect, useId, useRef, type ReactNode } from 'react'
+import { MoreHorizontal } from './icons'
+import {
+  useViewportPopoverPosition,
+  type PopoverPlacement
+} from '../hooks/useViewportPopoverPosition'
 
 export function WorkbenchTools({
   children,
@@ -26,7 +28,7 @@ export function WorkbenchTools({
   placement?: PopoverPlacement
   restoreFocusOnClose?: boolean
 }) {
-  const [open, setOpen] = useStoreState(false)
+  const [open, setOpen] = useState(false)
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -88,7 +90,26 @@ export function WorkbenchTools({
         className={`workbench-menu-trigger ${triggerView?.className ?? 'icon-button size-8 p-0'}`}
         aria-label={label}
         title={triggerView?.title ?? label}
-        aria-haspopup="true"
+        onKeyDown={event => {
+          if (event.key !== 'ArrowDown' || event.nativeEvent.isComposing) return
+          event.preventDefault()
+          setOpen(true)
+          requestAnimationFrame(() => {
+            if (
+              trigger.current !== document.activeElement ||
+              !menu.current ||
+              menu.current.hidden
+            )
+              return
+            Array.from(
+              menu.current.querySelectorAll<HTMLElement>(
+                'button:enabled, a[href], input:enabled, select:enabled, [tabindex="0"]'
+              )
+            )
+              .find(item => item.getClientRects().length > 0)
+              ?.focus()
+          })
+        }}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => (open ? close() : setOpen(true))}
@@ -102,26 +123,12 @@ export function WorkbenchTools({
         aria-label={menuLabel}
         hidden={!open}
         style={style}
-        className={
-          `workbench-tools-menu ${menuClassName ?? (typeof children === 'function' ? 'workbench-settings-menu' : '')}`
-        }
+        className={`workbench-tools-menu ${menuClassName ?? (typeof children === 'function' ? 'workbench-settings-menu' : '')}`}
       >
-        {typeof children === 'function' ? (open || keepMounted) && children(close, open) : children}
+        {typeof children === 'function'
+          ? (open || keepMounted) && children(close, open)
+          : children}
       </div>
     </div>
   )
-}
-
-export function useWorkbenchSubmenu(enabled: boolean, open: boolean) {
-  const root = useRef<HTMLDivElement>(null)
-  const panel = useRef<HTMLElement>(null)
-  const anchor = root.current?.getBoundingClientRect() ?? null
-  const style = useViewportPopoverPosition({
-    anchor,
-    open: enabled && open,
-    popoverRef: panel,
-    placement:
-      anchor && anchor.right + 400 > window.innerWidth ? 'left' : 'right'
-  })
-  return { root, panel, style: enabled ? style : undefined }
 }

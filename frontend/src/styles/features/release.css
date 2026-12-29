@@ -1,0 +1,14 @@
+.git-release-panel {
+  max-width: 620px;
+}
+.git-release-panel {
+  display: grid;
+  gap: 14px;
+  max-width: 720px;
+}
+.git-release-panel .release-records {
+  display: none;
+}
+.git-release-panel {
+  border-radius: 12px;
+}

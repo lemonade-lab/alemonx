@@ -1,26 +1,29 @@
 import { Channel } from '@testone/typing';
-import { memo } from 'react';
 
 const ChannelItem = ({
   channel,
+  selected,
   onSelect
 }: {
   channel: Channel;
+  selected: boolean;
   onSelect: (channel: Channel) => void;
 }) => {
   return (
-    <div
-      className="flex items-center p-2 hover:bg-[var(--list-hoverBackground)] cursor-pointer animate__animated animate__fadeInUp hover-lift"
+    <button
+      type="button"
+      aria-pressed={selected}
+      className="flex w-full text-left aria-pressed:bg-[var(--list-hoverBackground)] items-center p-2 hover:bg-[var(--list-hoverBackground)] cursor-pointer animated fadeInUp hover-lift"
       onClick={() => onSelect(channel)}
     >
       <img
         src={channel.ChannelAvatar}
-        alt={channel.ChannelName}
+        alt=""
         className="w-8 h-8 rounded-full mr-2"
       />
-      <span className="text-sm">{channel.ChannelName}</span>
-    </div>
+      <span className="block text-sm">{channel.ChannelName}</span>
+    </button>
   );
 };
 
-export default memo(ChannelItem);
+export default ChannelItem;

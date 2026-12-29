@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { FolderTree, House, Settings } from 'lucide-react'
+import { FolderTree, House, Settings } from './icons'
 import { Button } from './Button'
 import { DSHWhaleIcon } from './DSHWhaleIcon'
 import { ExperimentalBadge } from './ExperimentalBadge'

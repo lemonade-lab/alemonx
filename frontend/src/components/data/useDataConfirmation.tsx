@@ -1,9 +1,8 @@
-import { useEffect, useRef } from 'react'
-import { useStoreState } from '../../store/guideStore'
+import { useState, useEffect, useRef } from 'react'
 import { ConfirmDialog } from '../ConfirmDialog'
 
 export function useDataConfirmation(title: string) {
-  const [message, setMessage] = useStoreState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
   const resolve = useRef<((accepted: boolean) => void) | null>(null)
   useEffect(
     () => () => {

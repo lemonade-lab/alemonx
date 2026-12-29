@@ -1,11 +1,10 @@
-import { Code2, Eye, RefreshCw, Save } from 'lucide-react'
-import { useDispatch } from 'react-redux'
-import { store, useStoreState } from '../../store/guideStore'
+import { useState } from 'react'
+import { Code2, Eye, RefreshCw, Save } from '../icons'
 import {
   useSaveWorkspaceProjectFileMutation,
   useWorkspaceProjectFileQuery,
-  workspaceApi
-} from '../../store/workspaceApi'
+  workspaceProjectFileEndpoint
+} from '../../store/api/project'
 import { Button } from '../Button'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { ExplorerMarkdownPreview } from './ExplorerMarkdownPreview'
@@ -52,15 +51,15 @@ export function ExplorerFileEditor({
   onDraftChange: (draft?: ExplorerFileDraft) => void
   onSaved: (result: { content: string; revision: string }) => void
 }) {
-  const dispatch = useDispatch<typeof store.dispatch>()
+
   const args = { root, file }
   const { currentData, error, isFetching, refetch } =
     useWorkspaceProjectFileQuery(args)
   const [save] = useSaveWorkspaceProjectFileMutation()
-  const [confirmReload, setConfirmReload] = useStoreState(false)
-  const [notice, setNotice] = useStoreState('')
-  const [reloadError, setReloadError] = useStoreState('')
-  const [previewing, setPreviewing] = useStoreState(false)
+  const [confirmReload, setConfirmReload] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [reloadError, setReloadError] = useState('')
+  const [previewing, setPreviewing] = useState(false)
   const isMarkdown = /\.(md|markdown)$/i.test(file)
   const showPreview = isMarkdown && previewing
   const content = draft?.content ?? editorText(currentData?.content ?? '')
@@ -88,13 +87,7 @@ export function ExplorerFileEditor({
         revision: draft.revision,
         content: saveText(draft.content, draft.original)
       }).unwrap()
-      dispatch(
-        workspaceApi.util.updateQueryData(
-          'workspaceProjectFile',
-          args,
-          () => result
-        )
-      )
+      workspaceProjectFileEndpoint.set(args,result)
       onDraftChange()
       onSaved(result)
       setNotice('已保存')

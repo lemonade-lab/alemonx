@@ -1,0 +1,163 @@
+@utility panel-surface {
+  @apply rounded-panel border border-(--theme-border-default) bg-(--theme-surface-panel) shadow-(--theme-shadow-panel);
+}
+/* Scroll containers in the desktop workspace never reserve a layout gutter.
+ * Blink/WebKit render `overlay` scrollbars over the content; other engines
+ * retain their normal auto-scroll fallback. */
+:where(
+  .overflow-auto,
+  .overflow-scroll,
+  .overflow-x-auto,
+  .overflow-x-scroll,
+  .overflow-y-auto,
+  .overflow-y-scroll
+) {
+  scrollbar-gutter: auto;
+}
+@supports (overflow: overlay) {
+  :where(.overflow-auto, .overflow-scroll) {
+    overflow: overlay !important;
+  }
+  :where(.overflow-x-auto, .overflow-x-scroll) {
+    overflow-x: overlay !important;
+  }
+  :where(.overflow-y-auto, .overflow-y-scroll) {
+    overflow-y: overlay !important;
+  }
+}
+:root {
+  /* Surfaces ordered by their role in the workbench. */
+  --theme-surface-page: #f3f1ec;
+  --theme-surface-panel: #fcfaf7;
+  --theme-surface-raised: #efebe3;
+  --theme-surface-rail: #e5dfd4;
+  --theme-surface-section: #f1ede5;
+  --theme-surface-hover: #e5dfd3;
+  --theme-surface-active: #dcd3c4;
+  --theme-surface-input: #eae5db;
+  --theme-surface-invert: #1c1a17;
+  --theme-surface-overlay: rgb(30 26 20 / 0.38);
+  --theme-terminal-background: #fcfaf7;
+  --theme-terminal-foreground: #27231e;
+  /* Text */
+  --theme-text-strong: #27231e;
+  --theme-text-primary: #302a22;
+  --theme-text-secondary: #524a3f;
+  --theme-text-muted: #665e51;
+  --theme-text-faint: #6c6255;
+  --theme-text-invert: #ffffff;
+  /* Preserve the pixel footprint of existing borders. */
+  --theme-border-subtle: transparent;
+  --theme-border-default: transparent;
+  --theme-border-strong: transparent;
+  --theme-control-track: #c9beb0;
+  /* Accent — warm amber */
+  --theme-accent: #8e4b13;
+  --theme-accent-hover: #74380d;
+  --theme-accent-text: #784110;
+  --theme-accent-soft: #ead6bf;
+  --theme-accent-soft-border: transparent;
+  --theme-accent-soft-text: #784110;
+  --theme-accent-contrast: #fff;
+  /* Semantic */
+  --theme-surface-code: #e9e4db;
+  --theme-text-code: #2b56a8;
+  --theme-success: #3f8f5f;
+  --theme-success-soft: #edf7f0;
+  --theme-success-text: #2c7a4b;
+  --theme-warning: #d98a1c;
+  --theme-warning-soft: #fff8ea;
+  --theme-warning-text: #8e5513;
+  --theme-danger: #d64545;
+  --theme-danger-soft: #fdefef;
+  --theme-danger-text: #b23a3a;
+  --theme-info: #3b6fd4;
+  --theme-info-soft: #eef3fc;
+  --theme-info-text: #2b56a8;
+  /* Shadows */
+  --theme-shadow-soft: transparent;
+  --theme-shadow-panel: none;
+  --theme-shadow-pop: 0 18px 54px rgb(30 25 18 / 0.20);
+  /* Legacy brand/ink tokens */
+  --theme-brand-50: var(--theme-accent-soft);
+  --theme-brand-100: #e2c8ad;
+  --theme-brand-200: #d8b797;
+  --theme-brand-300: #caa179;
+  --theme-brand-600: var(--theme-accent);
+  --theme-brand-700: var(--theme-accent-hover);
+  --theme-ink-950: var(--theme-text-strong);
+  --theme-ink-700: var(--theme-text-secondary);
+  --theme-ink-500: var(--theme-text-muted);
+  color: var(--theme-text-primary);
+  background: var(--theme-surface-page);
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+body {
+  background: var(--theme-surface-page);
+  color: var(--theme-text-primary);
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  /* Surfaces ordered by their role in the workbench. */
+  --theme-surface-page: #1b1916;
+  --theme-surface-panel: #211e19;
+  --theme-surface-raised: #2b2720;
+  --theme-surface-rail: #312b23;
+  --theme-surface-section: #29251e;
+  --theme-surface-hover: #40382c;
+  --theme-surface-active: #4a4033;
+  --theme-surface-input: #373128;
+  --theme-surface-invert: #f2f0ec;
+  --theme-surface-overlay: rgb(0 0 0 / 0.55);
+  --theme-terminal-background: #15130f;
+  --theme-terminal-foreground: #f5f5f5;
+  /* Text */
+  --theme-text-strong: #f3ede1;
+  --theme-text-primary: #e6ddd0;
+  --theme-text-secondary: #c7bbab;
+  --theme-text-muted: #b4a795;
+  --theme-text-faint: #ac9e8e;
+  --theme-text-invert: #141312;
+  --theme-control-track: #685d4e;
+  /* Accent — warm amber */
+  --theme-accent: #edb77e;
+  --theme-accent-hover: #f3c595;
+  --theme-accent-text: #f3c595;
+  --theme-accent-soft: #463325;
+  --theme-accent-soft-text: #f3c595;
+  --theme-accent-contrast: #2d2015;
+  /* Semantic */
+  --theme-surface-code: #15130f;
+  --theme-text-code: #cfccc4;
+  --theme-success: #4fae74;
+  --theme-success-soft: #16271c;
+  --theme-success-text: #7cc99b;
+  --theme-warning: #d99a3a;
+  --theme-warning-soft: #2d2413;
+  --theme-warning-text: #e3b05e;
+  --theme-danger: #d96a5c;
+  --theme-danger-soft: #331b18;
+  --theme-danger-text: #e89487;
+  --theme-info: #6a93e0;
+  --theme-info-soft: #1b2335;
+  --theme-info-text: #93b2ec;
+  /* Shadows */
+  --theme-shadow-soft: transparent;
+  --theme-shadow-panel: none;
+  --theme-shadow-pop: 0 18px 54px rgb(0 0 0 / 0.35);
+  /* Legacy brand/ink tokens */
+  --theme-brand-50: var(--theme-accent-soft);
+  --theme-brand-100: #543d2b;
+  --theme-brand-200: #674c36;
+  --theme-brand-300: #9e724d;
+  --theme-brand-600: var(--theme-accent);
+  --theme-brand-700: var(--theme-accent-hover);
+  --theme-ink-950: var(--theme-text-strong);
+  --theme-ink-700: var(--theme-text-secondary);
+  --theme-ink-500: var(--theme-text-muted);
+}

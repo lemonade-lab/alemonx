@@ -1,0 +1,290 @@
+@layer components {
+  /* Choice cards — selection widgets used across the guide flows. */
+  .choice-list {
+    display: grid;
+    gap: 10px;
+    margin: 20px 0 25px;
+  }
+
+  .choice {
+    background: var(--theme-surface-panel);
+    border: 1px solid var(--theme-border-default);
+    border-radius: 10px;
+    color: var(--theme-text-primary);
+    cursor: pointer;
+    padding: 14px 16px;
+    text-align: left;
+  }
+
+  .choice:hover,
+  .choice.selected {
+    border-color: var(--theme-accent-soft-border);
+  }
+
+  .choice.selected {
+    background: var(--theme-accent-soft);
+    border-color: var(--theme-accent);
+    box-shadow: inset 0 0 0 1px var(--theme-accent);
+  }
+
+  .choice strong,
+  .choice small {
+    display: block;
+  }
+
+  .choice small {
+    color: var(--theme-text-muted);
+    font-size: 0.8rem;
+    margin-top: 4px;
+  }
+
+  /* Environment check rows — read-only status rows that reuse the guide
+     question/choice visual language instead of separate status cards. */
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--theme-surface-panel);
+    border: 1px solid var(--theme-border-default);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: left;
+  }
+
+  .check-row .check-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .check-row small {
+    color: var(--theme-text-muted);
+    display: block;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+
+  /* Guide form fields and summary blocks. */
+  .project-fields {
+    display: grid;
+    gap: 12px;
+    margin: 18px 0 24px;
+    text-align: left;
+  }
+
+  .project-fields label {
+    color: var(--theme-text-secondary);
+    display: grid;
+    font-size: 0.82rem;
+    font-weight: 700;
+    gap: 6px;
+  }
+
+  .project-fields input {
+    border: 1px solid var(--theme-border-default);
+    border-radius: 8px;
+    color: var(--theme-text-strong);
+    font: inherit;
+    padding: 10px 11px;
+    width: 100%;
+  }
+
+  .config-summary {
+    display: grid;
+    gap: 8px;
+    margin: 18px 0 24px;
+    text-align: left;
+  }
+
+  .config-summary span {
+    background: var(--theme-surface-raised);
+    border-radius: 7px;
+    color: var(--theme-text-secondary);
+    font-size: 0.84rem;
+    padding: 9px 11px;
+  }
+
+  .creation-logs {
+    background: var(--theme-surface-code);
+    border-radius: 8px;
+    color: var(--theme-text-code);
+    font:
+      0.75rem ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    margin-top: 16px;
+    max-height: 130px;
+    overflow: overlay;
+    padding: 10px 12px;
+    text-align: left;
+  }
+
+  .creation-logs p {
+    margin: 0 0 7px;
+    white-space: pre-wrap;
+  }
+
+  /* Guide question options — large selectable cards with icon/heading/note. */
+  .question-options {
+    display: grid;
+    gap: 8px;
+    margin-top: 24px;
+    text-align: left;
+  }
+
+  .question-options button {
+    align-items: flex-start;
+    background: var(--theme-surface-panel);
+    border: 1px solid var(--theme-border-default);
+    border-radius: var(--radius-surface);
+    color: var(--theme-text-strong);
+    cursor: pointer;
+    display: flex;
+    gap: 15px;
+    min-height: 68px;
+    padding: 12px 14px;
+    width: 100%;
+  }
+
+  .question-options button:hover {
+    border-color: var(--theme-accent-soft-border);
+    }
+
+  .question-options i {
+    align-items: center;
+    background: var(--theme-accent-soft);
+    border: 1px solid var(--theme-accent-soft-border);
+    border-radius: 8px;
+    color: var(--theme-accent-text);
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-size: 1.15rem;
+    font-style: normal;
+    height: 36px;
+    justify-content: center;
+    width: 36px;
+  }
+
+  .question-options span {
+    display: grid;
+    gap: 4px;
+  }
+
+  .question-options strong {
+    color: var(--theme-text-strong);
+    font-size: 0.88rem;
+  }
+
+  .question-options small {
+    color: var(--theme-text-muted);
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .question-options b {
+    align-self: center;
+    color: var(--theme-accent-text);
+    margin-left: auto;
+  }
+
+  .question-options i svg,
+  .question-options b svg {
+    display: block;
+    height: 18px;
+    stroke-width: 1.9;
+    width: 18px;
+  }
+
+  .question-options button.selected {
+    background: var(--theme-accent-soft);
+    border-color: var(--theme-accent-soft-border);
+    background-color: var(--theme-accent-soft);
+  }
+
+  /* Guide wizard layout scaffolding. */
+  .wizard-page {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    padding: 34px 72px 76px;
+    position: relative;
+  }
+
+  .wizard-content {
+    margin: auto;
+    max-width: 470px;
+    text-align: center;
+    width: 100%;
+  }
+
+  .wizard-content h1 {
+    color: var(--theme-text-strong);
+    font-size: clamp(1.6rem, 3vw, 2.15rem);
+    letter-spacing: -0.04em;
+    margin: 0 0 13px;
+  }
+
+  .wizard-content > p {
+    color: var(--theme-text-muted);
+    line-height: 1.6;
+    margin: 0 0 25px;
+  }
+
+  /* Workspace content area. */
+  .workspace-content {
+    box-sizing: border-box;
+    grid-column: 1;
+    margin: 0 auto;
+    max-width: 1040px;
+    min-width: 0;
+    padding: 30px 42px 52px;
+    width: 100%;
+  }
+
+  .workspace-content > :first-child {
+    animation: content-enter 0.18s ease-out both;
+  }
+
+  .bot-build-page {
+    grid-column: 1;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Console two-pane layout. */
+  .console-layout {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 238px minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .console-layout.sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .console-layout.sidebar-collapsed .project-rail {
+    display: none;
+  }
+
+  .workbench-stage {
+    height: 100dvh;
+    isolation: isolate;
+  }
+
+  .guide-shell,
+  .guide-window {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .guide-window {
+    background: var(--theme-surface-panel);
+    display: flex;
+    flex-direction: column;
+  }
+}

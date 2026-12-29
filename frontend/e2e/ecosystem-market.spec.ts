@@ -88,10 +88,10 @@ async function mount(page: Page, type: 'js-plugin' | 'connector' = 'js-plugin') 
     window.__vite_plugin_react_preamble_installed__ = true;
     const {default: React} = await import('/node_modules/.vite/deps/react.js');
     const {default: ReactDOM} = await import('/node_modules/.vite/deps/react-dom_client.js');
-    const {Provider} = await import('/node_modules/.vite/deps/react-redux.js');
-    const {store} = await import('/src/store/guideStore.ts');
+
+
     const {EcosystemMarket} = await import('/src/components/EcosystemMarket.tsx');
-    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(Provider, {store}, React.createElement(EcosystemMarket, {root:'/test/robot',type:${JSON.stringify(type)},subtype:'js-module-data',category:'数据管理',busy:false,onRun: async (action, pkg) => {document.body.dataset.operation = JSON.stringify({action,pkg});return true},onSaveConfig:async()=>true})));
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null, React.createElement(EcosystemMarket, {root:'/test/robot',type:${JSON.stringify(type)},subtype:'js-module-data',category:'数据管理',busy:false,onRun: async (action, pkg) => {document.body.dataset.operation = JSON.stringify({action,pkg});return true},onSaveConfig:async()=>true})));
   </script>`
     })
   )
@@ -101,8 +101,9 @@ async function mount(page: Page, type: 'js-plugin' | 'connector' = 'js-plugin') 
   const bounds = (await footer.boundingBox())!
   const workspace = (await page.locator('#root').boundingBox())!
   const header = (await page.locator('[data-robot-panel-header]').boundingBox())!
+  const bottomInset = page.viewportSize()!.width <= 940 ? 8 : 16
   expect(bounds.y + bounds.height).toBeCloseTo(
-    workspace.y + workspace.height - 16,
+    workspace.y + workspace.height - bottomInset,
     0
   )
   expect(header.y - workspace.y).toBeCloseTo(16, 0)

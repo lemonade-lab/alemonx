@@ -1,6 +1,5 @@
 import { RefreshButton } from './RefreshButton'
-import { useEffect } from 'react'
-import { useStoreState } from '../store/guideStore'
+import { useState, useEffect } from 'react'
 import {
   useSaveSystemNetworkMutation,
   useSystemNetworkQuery,
@@ -26,14 +25,14 @@ export function NetworkSettingsPanel() {
   const [save, { isLoading: saving }] = useSaveSystemNetworkMutation()
   const [test, { isLoading: testing }] = useTestSystemNetworkMutation()
   const [detect] = useDetectSystemNetworkMutation()
-  const [polling, setPolling] = useStoreState(false)
-  const [editor, setEditor] = useStoreState<{
+  const [polling, setPolling] = useState(false)
+  const [editor, setEditor] = useState<{
     settings: SystemNetworkSettings
     group: SystemNetworkDefinition
   } | null>(null)
-  const [feedback, setFeedback] = useStoreState<Record<string, string>>({})
-  const [migrationClosed, setMigrationClosed] = useStoreState(false)
-  const [proxySelected, setProxySelected] = useStoreState(false)
+  const [feedback, setFeedback] = useState<Record<string, string>>({})
+  const [migrationClosed, setMigrationClosed] = useState(false)
+  const [proxySelected, setProxySelected] = useState(false)
   const visibleMode = proxySelected ? 'proxy' : data?.mode
   const status = useSystemNetworkStatusQuery(undefined, {
     skip: !data || visibleMode !== 'auto' || !!data.migration?.pending,

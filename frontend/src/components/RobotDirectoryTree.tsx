@@ -1,5 +1,5 @@
-import { ChevronRight, Folder } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { ChevronRight, Folder } from './icons'
+import { useId, useState, type ReactNode } from 'react'
 
 type Robot = { id: string; path: string; pinned?: boolean }
 
@@ -49,7 +49,7 @@ export function RobotDirectoryTree<T extends Robot>({
   renderRobot: (robot: T) => ReactNode
 }) {
   const id = useId()
-  const tree = useMemo(() => buildTree(robots), [robots])
+  const tree = buildTree(robots)
   const pinned = robots.filter(robot => robot.pinned)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 

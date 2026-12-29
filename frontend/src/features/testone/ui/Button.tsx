@@ -1,3 +1,4 @@
+import { Button as WorkbenchButton } from '../../../components/Button';
 import classNames from 'classnames';
 export function Button(
   props: React.DetailedHTMLProps<
@@ -7,7 +8,7 @@ export function Button(
 ) {
   const { className, onClick, ...rest } = props;
   return (
-    <button
+    <WorkbenchButton variant="unstyled"
       type="button"
       className={classNames(
         'px-2 py-1 rounded-md inline-flex items-center justify-center',

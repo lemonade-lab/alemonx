@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { CircleAlert, Check, Copy } from 'lucide-react'
+import { CircleAlert, Check, Copy } from './icons'
 import { useViewportPopoverPosition } from '../hooks/useViewportPopoverPosition'
 import { Button } from './Button'
 import { GithubMark } from './GithubMark'
@@ -157,10 +157,10 @@ export function GitHubAuthControl({
           {status?.loggedIn && <Check className="ml-auto size-4" aria-hidden="true" />}
         </Button>
         {menuItem && error && (
-          <button
+          <Button variant="icon" size="inherit"
             ref={errorTrigger}
             type="button"
-            className="icon-button size-7 shrink-0 p-0 text-red-600 dark:text-red-400"
+            className="size-7 shrink-0 p-0 text-red-600 dark:text-red-400"
             aria-label="查看 GitHub 登录错误"
             title="查看 GitHub 登录错误"
             aria-expanded={detailsOpen}
@@ -174,7 +174,7 @@ export function GitHubAuthControl({
             }}
           >
             <CircleAlert className="size-4" aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
       {flow && (

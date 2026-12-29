@@ -1,0 +1,244 @@
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.download-link {
+  color: var(--theme-accent-text);
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 700;
+  margin: 0 auto 13px;
+  text-decoration: none;
+}
+.download-link:hover {
+  text-decoration: underline;
+}
+.dashboard-window {
+  container-name: workbench-window;
+  container-type: inline-size;
+  position: relative;
+}
+.console-title {
+  color: var(--theme-text-strong);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.operation-tasks {
+  position: relative;
+}
+.operation-tasks-button {
+  align-items: center;
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 7px;
+  color: var(--theme-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.82rem;
+  height: 30px;
+  justify-content: center;
+  position: relative;
+  width: 32px;
+}
+.operation-tasks-button b {
+  align-items: center;
+  background: var(--theme-warning);
+  border-radius: 999px;
+  color: var(--theme-text-invert);
+  display: inline-flex;
+  font-size: 0.58rem;
+  height: 15px;
+  justify-content: center;
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 15px;
+}
+.operation-tasks-popover {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgb(28 26 23 / 0.15);
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  position: absolute;
+  right: 0;
+  top: 36px;
+  width: 310px;
+  z-index: 21;
+}
+.operation-tasks-popover > header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+.operation-tasks-popover > header strong {
+  color: var(--theme-text-strong);
+  font-size: 0.82rem;
+}
+.operation-tasks-popover > header button {
+  background: transparent;
+  border: 0;
+  color: var(--theme-text-muted);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+.operation-tasks-popover > p {
+  color: var(--theme-text-muted);
+  font-size: 0.78rem;
+  margin: 8px 0;
+}
+.task-list {
+  display: grid;
+  gap: 3px;
+  max-height: 184px;
+  overflow: overlay;
+}
+.task-list button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 0.76rem;
+  gap: 8px;
+  padding: 7px;
+  text-align: left;
+}
+.task-list button.active,
+.task-list button:hover {
+  background: var(--theme-surface-hover);
+}
+.task-list i {
+  font-style: normal;
+  font-weight: 800;
+}
+.task-list i.running {
+  color: var(--theme-accent-text);
+}
+.task-list i.completed {
+  color: var(--theme-success-text);
+}
+.task-list i.failed {
+  color: var(--theme-danger-text);
+}
+.operation-tasks-popover pre {
+  background: var(--theme-surface-raised);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 7px;
+  color: var(--theme-text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  margin: 0;
+  max-height: 130px;
+  overflow: overlay;
+  padding: 9px;
+  white-space: pre-wrap;
+}
+.operation-tasks-popover pre.failed {
+  background: var(--theme-warning-soft);
+  border-color: var(--theme-warning);
+  color: var(--theme-warning-text);
+}
+.git-workspace-backdrop {
+  align-items: center;
+  background: rgb(28 26 23 / 0.28);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: fixed;
+  z-index: 80;
+}
+.git-workspace-dialog {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 12px;
+  box-shadow: 0 24px 70px rgb(28 26 23 / 0.26);
+  display: grid;
+  max-height: min(760px, calc(100dvh - 48px));
+  max-width: 920px;
+  overflow: hidden;
+  width: 100%;
+}
+.readonly-console,
+.git-workspace-dialog,
+.app-embed-window {
+  will-change: transform;
+}
+.floating-window-backdrop {
+  background: transparent !important;
+  padding: 0 !important;
+  pointer-events: none;
+}
+.floating-window {
+  /* Floating application windows respond to their own inline size, not the
+   * browser viewport. */
+  container-name: desktop-window;
+  container-type: inline-size;
+  max-width: none;
+  pointer-events: auto;
+  position: fixed;
+  will-change: transform;
+}
+.floating-window-header {
+  cursor: grab;
+  min-width: 0;
+  user-select: none;
+}
+.mac-window-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.floating-window-header-custom .mac-window-controls {
+  margin-inline-start: 8px;
+}
+.mac-window-control {
+  display: grid;
+  position: relative;
+  width: 20px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgb(0 0 0 / 65%);
+}
+.mac-window-control::before {
+  content: '';
+  position: absolute;
+  inset: 6px 4px;
+  border-radius: 50%;
+  background: var(--mac-window-control-color);
+}
+.mac-window-control-close {
+  --mac-window-control-color: #ff5f57;
+}
+.mac-window-control-minimize {
+  --mac-window-control-color: #febc2e;
+}
+.mac-window-control-maximize {
+  --mac-window-control-color: #28c840;
+}
+.mac-window-control:disabled::before {
+  background: var(--theme-surface-hover);
+}
+.mac-window-control svg {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+}
+.mac-window-controls:hover .mac-window-control:enabled svg,
+.mac-window-controls:focus-within .mac-window-control:enabled svg {
+  opacity: 1;
+}

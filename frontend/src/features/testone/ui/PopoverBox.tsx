@@ -1,6 +1,8 @@
 import classNames from 'classnames';
 import React, { useEffect, useRef } from 'react';
 
+const layers: HTMLElement[] = [];
+
 export interface PopoverBoxProps {
   open: boolean;
   onClose?: () => void;
@@ -34,12 +36,24 @@ const PopoverBox: React.FC<PopoverBoxProps> = ({
 }) => {
   const ref = useRef<HTMLDivElement>(null);
 
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!open || !node) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    layers.push(node);
+    return () => {
+      const index = layers.indexOf(node);
+      if (index >= 0) layers.splice(index,1);
+    };
+  }, [open]);
+
   // 外部点击
   useEffect(() => {
     if (!open || !closeOnOutsideClick) return;
     const handlePointer = (e: PointerEvent) => {
       if (
-        ref.current &&
+        ref.current && layers.at(-1) === ref.current &&
         e.target instanceof Node &&
         !ref.current.contains(e.target)
       ) {
@@ -55,7 +69,10 @@ const PopoverBox: React.FC<PopoverBoxProps> = ({
   useEffect(() => {
     if (!open || !closeOnEsc) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || layers.at(-1) !== ref.current) return;
+      e.preventDefault();
+      onClose?.();
+      opener.current?.focus();
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
@@ -64,7 +81,8 @@ const PopoverBox: React.FC<PopoverBoxProps> = ({
   // 自动聚焦
   useEffect(() => {
     if (open && autoFocus) {
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
+        if (layers.at(-1) !== ref.current) return;
         if (focusSelector) {
           const el = ref.current?.querySelector<HTMLElement>(focusSelector);
           el?.focus();
@@ -72,6 +90,7 @@ const PopoverBox: React.FC<PopoverBoxProps> = ({
           ref.current?.focus();
         }
       });
+      return () => cancelAnimationFrame(frame);
     }
   }, [open, autoFocus, focusSelector]);
 

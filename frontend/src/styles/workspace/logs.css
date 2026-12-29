@@ -1,0 +1,274 @@
+.smart-log-line-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: flex-end;
+}
+.smart-log-title {
+  align-items: baseline;
+  display: inline-flex;
+  gap: 6px;
+}
+.smart-log-title small {
+  color: var(--theme-text-faint);
+  font: 0.62rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 400;
+}
+.smart-log-title .smart-log-repeat {
+  background: var(--theme-surface-input);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 999px;
+  color: var(--theme-text-secondary);
+  padding: 2px 5px;
+}
+.smart-log-line code {
+  color: var(--theme-text-primary);
+  font:
+    0.72rem/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.smart-log-raw {
+  background: transparent;
+  border-bottom: 1px solid var(--theme-border-default);
+  color: var(--theme-text-primary);
+  font: 0.72rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 7px 2px;
+  white-space: pre-wrap;
+}
+.smart-log-raw.is-error {
+  color: #dc2626;
+}
+.smart-log-raw.is-warning {
+  color: #b45309;
+}
+.smart-log-raw-wrap {
+  position: relative;
+}
+.smart-log-raw-wrap .smart-log-context-button {
+  position: absolute;
+  right: 0;
+  top: 5px;
+}
+.smart-log-raw-wrap .smart-log-raw {
+  padding-right: 56px;
+}
+.smart-log-repeat-list,
+.smart-log-context {
+  background: var(--theme-surface-input);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  margin: 4px 4px 2px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 7px;
+}
+.smart-log-repeat-list pre,
+.smart-log-context pre {
+  color: var(--theme-text-code);
+  font: 0.68rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.smart-log-context header {
+  align-items: center;
+  color: var(--theme-text-secondary);
+  display: flex;
+  font-size: 0.68rem;
+  justify-content: space-between;
+}
+.smart-log-context header button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+.smart-log-context pre.active {
+  background: rgb(37 99 235 / 0.1);
+  border-radius: 5px;
+  padding: 4px;
+}
+.smart-log-extracts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.smart-log-extracts span {
+  align-items: baseline;
+  background: var(--theme-surface-input);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 999px;
+  color: var(--theme-text-primary);
+  display: inline-flex;
+  font: 0.68rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+  gap: 4px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 3px 7px;
+}
+.smart-log-extracts small {
+  color: var(--theme-text-muted);
+  font: inherit;
+  white-space: nowrap;
+}
+.smart-log-empty {
+  color: var(--theme-text-muted);
+  font-size: 0.75rem;
+  padding: 28px 16px;
+  text-align: center;
+}
+.readonly-console-shell {
+  background: var(--theme-surface-input);
+  color: var(--theme-text-primary);
+  display: block;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.readonly-console-shell > div {
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.readonly-console-shell .xterm {
+  height: 100%;
+}
+.readonly-console-shell pre {
+  background: transparent;
+  color: inherit;
+  min-height: 0;
+  overflow: overlay;
+  padding: 14px 16px !important;
+}
+.readonly-console-shell form {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  padding: 9px 16px;
+}
+.readonly-console-shell form span {
+  color: var(--theme-text-secondary);
+  font:
+    0.8rem ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.readonly-console-shell input {
+  appearance: none;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--theme-text-primary);
+  flex: 1;
+  font:
+    0.82rem ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  min-width: 0;
+  outline: none !important;
+  padding: 0;
+}
+.readonly-console-shell input::placeholder {
+  color: var(--theme-text-faint);
+}
+.invalid-directory-dialog {
+  background: var(--theme-surface-panel);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 12px;
+  box-shadow: 0 20px 58px rgb(28 26 23 / 0.22);
+  display: grid;
+  gap: 16px;
+  max-width: 500px;
+  padding: 18px;
+  width: 100%;
+}
+.invalid-directory-dialog header {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.invalid-directory-dialog header > i {
+  align-items: center;
+  background: var(--theme-warning-soft);
+  border-radius: 9px;
+  color: var(--theme-warning-text);
+  display: inline-flex;
+  font-style: normal;
+  font-weight: 800;
+  height: 34px;
+  justify-content: center;
+  width: 34px;
+}
+.invalid-directory-dialog header > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.invalid-directory-dialog strong {
+  color: var(--theme-text-strong);
+  font-size: 0.9rem;
+}
+.invalid-directory-dialog small {
+  color: var(--theme-text-muted);
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.invalid-directory-dialog p {
+  color: var(--theme-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  margin: 0;
+}
+.invalid-directory-dialog code {
+  background: var(--theme-surface-hover);
+  border-radius: 4px;
+  color: var(--theme-text-primary);
+  padding: 1px 4px;
+}
+.invalid-directory-dialog footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+@media (max-width: 1120px) {
+  .console-page {
+    grid-template-columns: minmax(0, 1fr) 248px;
+  }
+  .control-dock {
+    padding: 14px;
+  }
+}
+/* Keep the desktop two-column console on tablets; only phone widths use the stacked order. */
+@media (max-width: 700px) {
+  .console-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .control-dock {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0 24px 24px;
+    position: static;
+  }
+  .control-card {
+    max-width: 720px;
+  }
+  .environment-panel {
+    right: 12px;
+  }
+}

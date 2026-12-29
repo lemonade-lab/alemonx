@@ -1,11 +1,12 @@
+import { NativeSelect, TextInput } from './ui/fields'
+import { Button } from './Button'
 import { ConnectionCatalog } from './OfficialResources'
 import {
   usePackageInventoryQuery,
   useResourceOptionsQuery
 } from '../store/workspaceApi'
-import { useStoreState } from '../store/guideStore'
 import { useEffect, useState, useId, type ReactNode } from 'react'
-import { Settings, SlidersHorizontal } from 'lucide-react'
+import { Settings, SlidersHorizontal } from './icons'
 import cn from 'classnames'
 import { dump, load } from 'js-yaml'
 import { RobotPanel } from './RobotPanel'
@@ -375,7 +376,7 @@ export function RobotConfigForm({
   root,
   onInstall
 }: Props) {
-  const [values, setValues] = useStoreState<Values>(empty)
+  const [values, setValues] = useState<Values>(empty)
   const [advanced, setAdvanced] = useState(false)
   const [customConnection, setCustomConnection] = useState(false)
   const [moduleInstalling, setModuleInstalling] = useState('')
@@ -407,7 +408,7 @@ export function RobotConfigForm({
     if (!next) return
     setValues(current => (sameValues(current, next) ? current : next))
   }, [content, setValues])
-  // Redux's YAML draft is the shared editing source for both modes.
+  // Zustand's YAML draft is the shared editing source for both modes.
   const saveValues = (next: Values, changedKey?: keyof Values) => {
     if (invalidConfig) return
     const mappingChange =
@@ -437,7 +438,7 @@ export function RobotConfigForm({
   const field = (key: TextKey, label: string, hint = '', title = '') => (
     <label className={labelClass} key={key} title={title || undefined}>
       {label}
-      <input
+      <TextInput
         className={inputClass}
         disabled={invalidConfig}
         value={values[key]}
@@ -474,14 +475,14 @@ export function RobotConfigForm({
     <section className="col-span-2 grid min-w-0 gap-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="m-0 text-xs font-semibold text-slate-600">模块配置</h3>
-        <button
+        <Button variant="secondary" size="inherit"
           type="button"
-          className="secondary-button min-h-7 px-2 text-xs"
+          className="min-h-7 px-2 text-xs"
           disabled={invalidConfig}
           onClick={addApp}
         >
           + 新增项
-        </button>
+        </Button>
       </div>
       {values.apps.length > 0 ? (
         <div className="overflow-x-auto">
@@ -521,7 +522,7 @@ export function RobotConfigForm({
                 return (
                   <tr key={index}>
                     <td className="p-1">
-                      <input
+                      <TextInput
                         className={inputClass}
                         aria-label={`模块 ${index + 1}`}
                         list={moduleOptionsID}
@@ -551,9 +552,9 @@ export function RobotConfigForm({
                     <td className="p-1">
                       <div className="flex gap-1">
                         {canInstall && (
-                          <button
+                          <Button variant="secondary" size="inherit"
                             type="button"
-                            className="secondary-button min-h-8 shrink-0 px-2 text-xs"
+                            className="min-h-8 shrink-0 px-2 text-xs"
                             disabled={
                               invalidConfig || Boolean(moduleInstalling)
                             }
@@ -562,11 +563,11 @@ export function RobotConfigForm({
                             {moduleInstalling === item.value
                               ? '安装中…'
                               : '安装'}
-                          </button>
+                          </Button>
                         )}
-                        <button
+                        <Button variant="secondary" size="inherit"
                           type="button"
-                          className="secondary-button min-h-8 shrink-0 px-2 text-xs"
+                          className="min-h-8 shrink-0 px-2 text-xs"
                           disabled={invalidConfig}
                           onClick={() =>
                             setApps(
@@ -575,7 +576,7 @@ export function RobotConfigForm({
                           }
                         >
                           删除
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -607,16 +608,16 @@ export function RobotConfigForm({
           <label className="text-xs font-semibold text-slate-600">
             {label}
           </label>
-          <button
+          <Button variant="secondary" size="inherit"
             type="button"
-            className="secondary-button min-h-7 px-2 text-xs"
+            className="min-h-7 px-2 text-xs"
             disabled={invalidConfig}
             onClick={() =>
               setAccessItems(key, [...items, { value: '', enabled: true }])
             }
           >
             + 新增项
-          </button>
+          </Button>
         </div>
         {items.length === 0 ? (
           <p className="m-0 text-xs text-slate-400">{hint}</p>
@@ -624,7 +625,7 @@ export function RobotConfigForm({
           <div className="grid gap-2">
             {items.map((item, index) => (
               <div className="flex items-center gap-2" key={`${key}-${index}`}>
-                <input
+                <TextInput
                   className={inputClass}
                   disabled={invalidConfig}
                   value={item.value}
@@ -645,9 +646,9 @@ export function RobotConfigForm({
                   />
                   开启
                 </label>
-                <button
+                <Button variant="secondary" size="inherit"
                   type="button"
-                  className="secondary-button min-h-8 shrink-0 px-2 text-xs"
+                  className="min-h-8 shrink-0 px-2 text-xs"
                   disabled={invalidConfig}
                   onClick={() =>
                     setAccessItems(
@@ -657,7 +658,7 @@ export function RobotConfigForm({
                   }
                 >
                   删除
-                </button>
+                </Button>
               </div>
             ))}
           </div>
@@ -763,7 +764,7 @@ export function RobotConfigForm({
             title="端口已被占用时，AlemonJS 会从配置端口开始依次尝试下一个可用端口；实际端口由运行期状态返回，不会写回配置文件。"
           >
             端口漂移
-            <select
+            <NativeSelect
               className={inputClass}
               disabled={invalidConfig}
               value={values.autoPort}
@@ -771,7 +772,7 @@ export function RobotConfigForm({
             >
               <option value="">关闭</option>
               <option value="true">开启：冲突时自动尝试下一端口</option>
-            </select>
+            </NativeSelect>
           </label>
           {field(
             'input',
@@ -823,7 +824,7 @@ export function RobotConfigForm({
               title="是否接收所有 CBP 事件；不确定时保持不设置。"
             >
               全量接收
-              <select
+              <NativeSelect
                 className={inputClass}
                 disabled={invalidConfig}
                 value={values.fullReceive}
@@ -832,7 +833,7 @@ export function RobotConfigForm({
                 <option value="">不设置</option>
                 <option value="true">开启</option>
                 <option value="false">关闭</option>
-              </select>
+              </NativeSelect>
             </label>
           </>
         )}
@@ -909,7 +910,7 @@ export function RobotConfigForm({
             {field('cbpDeviceID', '设备 ID', 'auto-generated')}
             <label className={labelClass}>
               CBP 全量接收
-              <select
+              <NativeSelect
                 className={inputClass}
                 disabled={invalidConfig}
                 value={values.cbpFullReceive}
@@ -918,7 +919,7 @@ export function RobotConfigForm({
                 <option value="">不设置</option>
                 <option value="1">开启</option>
                 <option value="0">关闭</option>
-              </select>
+              </NativeSelect>
             </label>
           </>
         )}

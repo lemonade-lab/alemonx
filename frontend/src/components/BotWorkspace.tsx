@@ -2,6 +2,7 @@ import cn from 'classnames'
 import type { ReactNode } from 'react'
 
 type Props = {
+  label?: string
   className?: string
   header: ReactNode
   footer?: ReactNode
@@ -13,6 +14,7 @@ type Props = {
 
 /** A robot page always has sibling header and article regions. */
 export function BotWorkspace({
+  label,
   className = '',
   header,
   footer,
@@ -52,13 +54,17 @@ export function BotWorkspace({
             <div
               key={bodyKey}
               data-workbench-body
+              role="group"
+              aria-label={label ? `${label}内容` : "工作区内容"}
               tabIndex={0}
-              className="grid min-h-0 min-w-0 content-start gap-3 overflow-auto overscroll-contain"
+              className="grid min-h-0 min-w-0 content-start gap-3 overflow-auto overscroll-contain scroll-py-3 [scrollbar-gutter:stable]"
             >
               {children}
             </div>
           </>
-        ) : children}
+        ) : (
+          children
+        )}
       </article>
       {footer && <div>{footer}</div>}
     </section>

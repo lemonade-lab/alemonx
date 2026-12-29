@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { useStoreState } from '../store/guideStore'
+import { TextInput } from './ui/fields'
+import { useState, useEffect, useRef } from 'react'
 import { Button } from './Button'
 import { GithubMark } from './GithubMark'
 import { bridge } from './nativeWindow'
@@ -58,11 +58,11 @@ export function WorkbenchGitHubFlow({
   onComplete: (account?: string) => void
   onPendingChange?: (pending: boolean) => void
 }) {
-  const [flow, setFlow] = useStoreState<DeviceFlow | null>(null)
-  const [starting, setStarting] = useStoreState(false)
-  const [error, setError] = useStoreState('')
-  const [password, setPassword] = useStoreState('')
-  const [bindingOpen, setBindingOpen] = useStoreState(false)
+  const [flow, setFlow] = useState<DeviceFlow | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState('')
+  const [password, setPassword] = useState('')
+  const [bindingOpen, setBindingOpen] = useState(false)
   const startRequest = useRef<AbortController | null>(null)
 
   useEffect(
@@ -205,7 +205,7 @@ export function WorkbenchGitHubFlow({
           {bindingOpen && (
             <label className="grid gap-1 text-xs text-(--theme-text-secondary)">
               当前工作台密码
-              <input
+              <TextInput
                 type="password"
                 className="settings-input"
                 autoComplete="current-password"

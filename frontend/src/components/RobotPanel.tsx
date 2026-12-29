@@ -33,6 +33,7 @@ export function RobotPanel({
 }: Props) {
   return (
     <BotWorkspace
+      label={typeof header.title === 'string' ? header.title : undefined}
       className={[
         'max-w-190 [container-name:robot-panel] [container-type:inline-size]',
         className

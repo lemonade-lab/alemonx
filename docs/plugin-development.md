@@ -684,7 +684,7 @@ Web UI ── POST /setup/plugins/<id>/actions
 
 ### 全局功能栏与图标
 
-清单 `navigation` 把插件放进工作台全局功能栏：`{ label, icon, order }`，按 `order` 升序、名称排序。前端映射以下 lucide 图标名，未匹配时支持单个字符或默认插件图标：
+清单 `navigation` 把插件放进工作台全局功能栏：`{ label, icon, order }`，按 `order` 升序、名称排序。前端映射以下工作台图标名，未匹配时支持单个字符或默认插件图标：
 
 `network`、`forward`/`forwarding`、`interface`、`lan`、`wifi`、`route`、`dns`/`mirror`/`proxy`、`firewall`/`shield`、`port`、`traffic`。
 

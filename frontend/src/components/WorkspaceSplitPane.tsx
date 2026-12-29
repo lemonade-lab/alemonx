@@ -31,6 +31,7 @@ export function WorkspaceSplitPane({
   onWidthChange
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
+  const initialWidth = useRef(width)
   const sizedPaneID = useId()
   const drag = useRef<{
     pointer: number
@@ -84,6 +85,9 @@ export function WorkspaceSplitPane({
           aria-valuemin={min}
           aria-valuemax={max}
           aria-valuenow={paneWidth}
+          aria-valuetext={Math.round(paneWidth) + '%'}
+          title={separatorLabel + '，方向键微调，双击恢复初始宽度'}
+          onDoubleClick={() => onWidthChange(clamp(initialWidth.current))}
           tabIndex={0}
           onPointerDown={event => {
             const pixels = root.current?.getBoundingClientRect().width

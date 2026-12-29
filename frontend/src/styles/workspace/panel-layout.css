@@ -1,0 +1,314 @@
+/* Header controls may live in a narrow floating window. Keep both native
+ * selects and custom menus inside the browser viewport instead of allowing a
+ * long selected label or popup panel to extend past the system window. */
+.floating-window-header select {
+  max-width: min(18rem, calc(100vw - 8rem));
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.floating-window-header :is(.topbar-popover, .workbench-tools-menu, .agent-composer-popup, [role='menu'], [role='listbox']) {
+  max-height: calc(100dvh - 24px);
+  max-width: calc(100vw - 24px);
+  overflow: auto;
+}
+.floating-window-header:active {
+  cursor: grabbing;
+}
+/* Every independent side-rail window owns its content inset here. Pages must
+ * not bring the workbench's outer padding into this nested shell. */
+[data-sidebar-window-body] {
+  --sidebar-window-content-inline: 24px;
+  --sidebar-window-content-block-start: 20px;
+  --sidebar-window-content-block-end: 24px;
+  padding: var(--sidebar-window-content-block-start)
+    var(--sidebar-window-content-inline) var(--sidebar-window-content-block-end);
+}
+[data-sidebar-window-body] > .workspace-content {
+  padding: 0;
+}
+.settings-panel-content {
+  color: var(--theme-text-primary);
+  margin: 0 auto;
+  max-width: 640px;
+}
+.settings-service-card {
+  border: 1px solid var(--theme-border-default);
+  border-radius: 10px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+.settings-service-card > header {
+  align-items: center;
+  display: flex;
+  gap: 9px;
+}
+.settings-service-card > header > i {
+  align-items: center;
+  background: var(--theme-accent-soft);
+  border: 1px solid var(--theme-accent-soft-border);
+  border-radius: 8px;
+  color: var(--theme-accent-text);
+  display: inline-flex;
+  font-style: normal;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+.settings-service-card > header > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.settings-service-card > header strong {
+  color: var(--theme-text-strong);
+  font-size: 12px;
+}
+.settings-service-card > header small {
+  color: var(--theme-text-muted);
+  font-size: 11px;
+}
+.settings-service-refresh {
+  margin-left: auto;
+}
+.settings-service-status {
+  align-items: flex-start;
+  background: var(--theme-surface-raised);
+  border-radius: 7px;
+  display: flex;
+  gap: 8px;
+  padding: 8px 9px;
+}
+.settings-service-status > span {
+  background: var(--theme-text-faint);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 7px;
+  margin-top: 4px;
+  width: 7px;
+}
+.settings-service-status > span.is-ready {
+  background: var(--theme-success);
+}
+.settings-service-status > span.is-offline {
+  background: var(--theme-warning);
+}
+.settings-service-status small {
+  color: var(--theme-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+.settings-service-card > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.settings-redis-address {
+  align-items: center;
+  background: var(--theme-surface-raised);
+  border-radius: 7px;
+  display: flex;
+  gap: 8px;
+  padding: 8px 9px;
+}
+.settings-redis-address > span {
+  color: var(--theme-text-muted);
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+.settings-redis-address > code {
+  color: var(--theme-text-strong);
+  flex: 1 1 auto;
+  font-size: 11px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-redis-address > button {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+.settings-redis-form {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.settings-redis-form .settings-switch-row {
+  grid-column: 1 / -1;
+}
+/* Data dialogs are portaled outside the sidebar window's container. */
+@media (max-width: 420px) {
+  .settings-redis-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.settings-redis-field {
+  color: var(--theme-text-secondary);
+  display: grid;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 5px;
+}
+.settings-redis-field input {
+  background: var(--theme-surface-raised);
+  border: 1px solid var(--theme-border-default);
+  border-radius: 7px;
+  color: var(--theme-text-primary);
+  font: inherit;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 0 8px;
+  width: 100%;
+}
+.settings-redis-field input:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 1px;
+}
+.settings-redis-toggle {
+  align-items: center;
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  min-height: 32px;
+}
+.settings-redis-toggle input {
+  accent-color: var(--theme-accent);
+  flex: 0 0 auto;
+}
+.settings-redis-toggle > span {
+  display: grid;
+  gap: 2px;
+}
+.settings-redis-toggle strong {
+  color: var(--theme-text-strong);
+  font-size: 11px;
+}
+.settings-redis-toggle small {
+  color: var(--theme-text-muted);
+  font-size: 10px;
+}
+.settings-redis-note {
+  color: var(--theme-text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.settings-network-panel {
+  color: var(--theme-text-primary);
+  display: grid;
+  gap: 16px;
+  margin: 0 auto;
+  max-width: 640px;
+}
+@container desktop-window (max-width: 759px) {
+  [data-sidebar-window-shell] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  [data-sidebar-window-sidebar] {
+    align-items: center;
+    border-bottom: 1px solid var(--theme-border-default);
+    border-right: 0;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-width: 0;
+    padding: 12px;
+  }
+  [data-sidebar-window-nav] {
+    align-items: center;
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    height: 36px;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: overlay;
+    overflow-y: hidden;
+  }
+  [data-sidebar-window-subnav] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    padding-top: 8px;
+  }
+  [data-sidebar-window-subnav] > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding-left: 10px;
+  }
+  [data-sidebar-window-nav] > button,
+  [data-sidebar-window-side-actions] button {
+    align-self: stretch;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    height: 36px;
+    line-height: 1;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+  [data-sidebar-window-side-actions] {
+    align-items: center;
+    align-self: stretch;
+    border-left: 0;
+    border-top: 0;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0;
+    height: 36px;
+    margin-top: 0;
+    padding-left: 10px;
+    padding-top: 0;
+  }
+  [data-sidebar-window-side-actions] small {
+    display: none;
+  }
+  [data-sidebar-window-sidebar]:not(:has([data-sidebar-window-nav])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-sidebar-window-sidebar]:not(:has([data-sidebar-window-nav]))
+    [data-sidebar-window-side-actions] {
+    align-items: stretch;
+    border-left: 0;
+    display: grid;
+    height: auto;
+    padding: 0;
+  }
+  [data-sidebar-window-sidebar]:not(:has([data-sidebar-window-nav]))
+    [data-sidebar-window-side-actions]
+    button {
+    height: auto;
+    min-height: 32px;
+  }
+  [data-sidebar-window-body] {
+    --sidebar-window-content-inline: 16px;
+    --sidebar-window-content-block-start: 16px;
+    --sidebar-window-content-block-end: 16px;
+  }
+  .settings-service-card > footer > button {
+    flex: 1 1 0;
+  }
+  .settings-redis-form {
+    grid-template-columns: 1fr;
+  }
+}
+[data-sidebar-window-side-actions]:has([data-sidebar-window-actions]:empty):not(
+    :has([data-sidebar-window-footer])
+  ) {
+  display: none;
+}
+[data-sidebar-window-section-nav]:empty {
+  display: none;
+}
+[data-sidebar-window-section-nav] {
+  display: grid;
+  gap: 4px;
+}

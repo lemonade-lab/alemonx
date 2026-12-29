@@ -1,25 +1,29 @@
-import { RenderElementProps } from 'slate-react';
-import type { MentionElement } from './types';
+import { RenderElementProps } from 'slate-react'
+import type { MentionElement } from './types'
 
 /** 段落渲染 */
 export function ParagraphElement(props: RenderElementProps) {
   return (
-    <p {...props.attributes} style={{ margin: 0 }}>
+    <p
+      {...props.attributes}
+      style={{ margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+    >
       {props.children}
     </p>
-  );
+  )
 }
 
 /** Mention 行内元素渲染 */
 export function MentionElementComponent(
   props: RenderElementProps & { element: MentionElement }
 ) {
-  const { attributes, children, element } = props;
-  const prefix = element.belong === 'channel' ? '#' : '@';
+  const { attributes, children, element } = props
+  const prefix = element.belong === 'channel' ? '#' : '@'
   return (
     <span
       {...attributes}
       contentEditable={false}
+      title={`${prefix}${element.mentionName} · ${element.mentionId}`}
       data-mentionid={element.mentionId}
       data-belong={element.belong}
       className={`inline-flex items-center rounded px-1 mx-0.5 text-xs font-medium select-none align-baseline ${
@@ -30,23 +34,8 @@ export function MentionElementComponent(
       style={{ userSelect: 'none' }}
     >
       {prefix}
-      {element.mentionName}
+      {element.mentionName || element.mentionId}
       {children}
     </span>
-  );
-}
-
-/** renderElement 分发器 */
-export function renderElement(props: RenderElementProps) {
-  switch (props.element.type) {
-    case 'mention':
-      return (
-        <MentionElementComponent
-          {...props}
-          element={props.element as MentionElement}
-        />
-      );
-    default:
-      return <ParagraphElement {...props} />;
-  }
+  )
 }

@@ -1,5 +1,5 @@
 // hooks/useTimerManager.ts
-import { useRef, useCallback, useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 
 // 定时任务类型定义
 export interface TimerTask {
@@ -70,14 +70,12 @@ export const useTimerManager = (): UseTimerManagerReturn => {
   // 存储任务状态
   const statusRef = useRef<Map<string, TaskStatus>>(new Map());
 
-  // 用于触发重新渲染的状态
-  const [, forceUpdate] = useState({});
-  const triggerUpdate = useCallback(() => {
-    forceUpdate({});
-  }, []);
+  // 渲染只读取任务快照，定时器回调仍可同步查询最新状态。
+  const [tasks, setTasks] = useState<TaskStatus[]>([]);
+  const publishTasks = () => setTasks(Array.from(statusRef.current.values()));
 
   // 创建任务状态
-  const createTaskStatus = useCallback((task: TimerTask): TaskStatus => {
+  const createTaskStatus = (task: TimerTask): TaskStatus => {
     return {
       id: task.id,
       name: task.name,
@@ -86,247 +84,226 @@ export const useTimerManager = (): UseTimerManagerReturn => {
       error: undefined,
       metadata: task.metadata
     };
-  }, []);
+  };
 
   // 更新任务状态
-  const updateTaskStatus = useCallback(
-    (taskId: string, updates: Partial<TaskStatus>) => {
-      const currentStatus = statusRef.current.get(taskId);
-      if (currentStatus) {
-        const newStatus = { ...currentStatus, ...updates };
-        statusRef.current.set(taskId, newStatus);
-        triggerUpdate();
-      }
-    },
-    [triggerUpdate]
-  );
-
-  // 创建任务
-  const createTask = useCallback(
-    (taskConfig: Omit<TimerTask, 'id'>): string => {
-      const id = generateId();
-      const task: TimerTask = {
-        ...taskConfig,
-        id
-      };
-
-      tasksRef.current.set(id, task);
-      statusRef.current.set(id, createTaskStatus(task));
-
-      console.log(`📝 任务已创建: ${task.name} (ID: ${id})`);
-
-      // 如果设置了自动启动，则立即启动
-      if (task.autoStart) {
-        startTask(id);
-      }
-
-      triggerUpdate();
-      return id;
-    },
-    [createTaskStatus, triggerUpdate]
-  );
-
-  // 启动任务
-  const startTask = useCallback(
-    (taskId: string): boolean => {
-      const task = tasksRef.current.get(taskId);
-      const status = statusRef.current.get(taskId);
-
-      if (!task || !status) {
-        console.warn(`⚠️ 任务不存在: ${taskId}`);
-        return false;
-      }
-
-      if (status.isRunning) {
-        console.warn(`⚠️ 任务已在运行: ${task.name}`);
-        return false;
-      }
-
-      try {
-        const startTime = Date.now();
-
-        // 创建定时器
-        const timerId = setInterval(() => {
-          try {
-            const currentStatus = statusRef.current.get(taskId);
-            if (!currentStatus) {
-              return;
-            }
-
-            // 检查最大执行次数
-            if (
-              task.maxExecutions &&
-              currentStatus.executionCount >= task.maxExecutions
-            ) {
-              console.log(
-                `✅ 任务完成: ${task.name} (已执行 ${currentStatus.executionCount} 次)`
-              );
-              stopTask(taskId);
-              task.onComplete?.();
-              return;
-            }
-
-            // 执行任务回调
-            task.callback();
-
-            // 更新状态
-            updateTaskStatus(taskId, {
-              executionCount: currentStatus.executionCount + 1,
-              lastExecutionTime: Date.now(),
-              nextExecutionTime: Date.now() + task.interval,
-              error: undefined
-            });
-          } catch (error) {
-            console.error(`❌ 任务执行错误: ${task.name}`, error);
-            const errorMessage =
-              error instanceof Error ? error.message : '未知错误';
-
-            updateTaskStatus(taskId, {
-              error: errorMessage
-            });
-
-            task.onError?.(
-              error instanceof Error ? error : new Error(errorMessage)
-            );
-          }
-        }, task.interval);
-
-        // 保存定时器 ID
-        timersRef.current.set(taskId, timerId);
-
-        // 更新状态
-        updateTaskStatus(taskId, {
-          isRunning: true,
-          startTime,
-          nextExecutionTime: startTime + task.interval,
-          error: undefined
-        });
-
-        console.log(`▶️ 任务已启动: ${task.name} (间隔: ${task.interval}ms)`);
-        return true;
-      } catch (error) {
-        console.error(`❌ 启动任务失败: ${task.name}`, error);
-        const errorMessage =
-          error instanceof Error ? error.message : '启动失败';
-        updateTaskStatus(taskId, { error: errorMessage });
-        return false;
-      }
-    },
-    [updateTaskStatus]
-  );
+  const updateTaskStatus = (taskId: string, updates: Partial<TaskStatus>) => {
+    const currentStatus = statusRef.current.get(taskId);
+    if (currentStatus) {
+      const newStatus = { ...currentStatus, ...updates };
+      statusRef.current.set(taskId, newStatus);
+      publishTasks();
+    }
+  };
 
   // 停止任务
-  const stopTask = useCallback(
-    (taskId: string): boolean => {
-      const task = tasksRef.current.get(taskId);
-      const timerId = timersRef.current.get(taskId);
+  const stopTask = (taskId: string): boolean => {
+    const task = tasksRef.current.get(taskId);
+    const timerId = timersRef.current.get(taskId);
 
-      if (!task) {
-        console.warn(`⚠️ 任务不存在: ${taskId}`);
-        return false;
+    if (!task) {
+      console.warn(`⚠️ 任务不存在: ${taskId}`);
+      return false;
+    }
+
+    if (timerId) {
+      clearInterval(timerId);
+      timersRef.current.delete(taskId);
+    }
+
+    updateTaskStatus(taskId, {
+      isRunning: false,
+      nextExecutionTime: undefined
+    });
+
+    console.log(`⏹️ 任务已停止: ${task.name}`);
+    return true;
+  };
+
+  // 启动任务
+  const startTask = (taskId: string): boolean => {
+    const task = tasksRef.current.get(taskId);
+    const status = statusRef.current.get(taskId);
+
+    if (!task || !status) {
+      console.warn(`⚠️ 任务不存在: ${taskId}`);
+      return false;
+    }
+
+    if (status.isRunning) {
+      console.warn(`⚠️ 任务已在运行: ${task.name}`);
+      return false;
+    }
+
+    const tick = () => {
+      const currentStatus = statusRef.current.get(taskId);
+      if (!currentStatus) {
+        return;
       }
-
-      if (timerId) {
-        clearInterval(timerId);
-        timersRef.current.delete(taskId);
+      // 检查最大执行次数
+      if (
+        task.maxExecutions &&
+        currentStatus.executionCount >= task.maxExecutions
+      ) {
+        console.log(
+          `✅ 任务完成: ${task.name} (已执行 ${currentStatus.executionCount} 次)`
+        );
+        stopTask(taskId);
+        task.onComplete?.();
+        return;
       }
-
+      // 执行任务回调
+      task.callback();
+      // 更新状态
       updateTaskStatus(taskId, {
-        isRunning: false,
-        nextExecutionTime: undefined
+        executionCount: currentStatus.executionCount + 1,
+        lastExecutionTime: Date.now(),
+        nextExecutionTime: Date.now() + task.interval,
+        error: undefined
+      });
+    };
+
+    try {
+      const startTime = Date.now();
+
+      // 创建定时器
+      const timerId = setInterval(() => {
+        try {
+          tick();
+        } catch (error) {
+          console.error(`❌ 任务执行错误: ${task.name}`, error);
+          const errorMessage =
+            error instanceof Error ? error.message : '未知错误';
+
+          updateTaskStatus(taskId, {
+            error: errorMessage
+          });
+
+          task.onError?.(
+            error instanceof Error ? error : new Error(errorMessage)
+          );
+        }
+      }, task.interval);
+
+      // 保存定时器 ID
+      timersRef.current.set(taskId, timerId);
+
+      // 更新状态
+      updateTaskStatus(taskId, {
+        isRunning: true,
+        startTime,
+        nextExecutionTime: startTime + task.interval,
+        error: undefined
       });
 
-      console.log(`⏹️ 任务已停止: ${task.name}`);
+      console.log(`▶️ 任务已启动: ${task.name} (间隔: ${task.interval}ms)`);
       return true;
-    },
-    [updateTaskStatus]
-  );
+    } catch (error) {
+      console.error(`❌ 启动任务失败: ${task.name}`, error);
+      const errorMessage =
+        error instanceof Error ? error.message : '启动失败';
+      updateTaskStatus(taskId, { error: errorMessage });
+      return false;
+    }
+  };
+
+  // 创建任务
+  const createTask = (taskConfig: Omit<TimerTask, 'id'>): string => {
+    const id = generateId();
+    const task: TimerTask = {
+      ...taskConfig,
+      id
+    };
+
+    tasksRef.current.set(id, task);
+    statusRef.current.set(id, createTaskStatus(task));
+
+    console.log(`📝 任务已创建: ${task.name} (ID: ${id})`);
+
+    // 如果设置了自动启动，则立即启动
+    if (task.autoStart) {
+      startTask(id);
+    }
+
+    publishTasks();
+    return id;
+  };
 
   // 删除任务
-  const removeTask = useCallback(
-    (taskId: string): boolean => {
-      const task = tasksRef.current.get(taskId);
+  const removeTask = (taskId: string): boolean => {
+    const task = tasksRef.current.get(taskId);
 
-      if (!task) {
-        console.warn(`⚠️ 任务不存在: ${taskId}`);
-        return false;
-      }
+    if (!task) {
+      console.warn(`⚠️ 任务不存在: ${taskId}`);
+      return false;
+    }
 
-      // 先停止任务
-      stopTask(taskId);
+    // 先停止任务
+    stopTask(taskId);
 
-      // 删除任务和状态
-      tasksRef.current.delete(taskId);
-      statusRef.current.delete(taskId);
+    // 删除任务和状态
+    tasksRef.current.delete(taskId);
+    statusRef.current.delete(taskId);
 
-      console.log(`🗑️ 任务已删除: ${task.name}`);
-      triggerUpdate();
-      return true;
-    },
-    [stopTask, triggerUpdate]
-  );
+    console.log(`🗑️ 任务已删除: ${task.name}`);
+    publishTasks();
+    return true;
+  };
 
   // 更新任务
-  const updateTask = useCallback(
-    (taskId: string, updates: Partial<Omit<TimerTask, 'id'>>): boolean => {
-      const task = tasksRef.current.get(taskId);
+  const updateTask = (taskId: string, updates: Partial<Omit<TimerTask, 'id'>>): boolean => {
+    const task = tasksRef.current.get(taskId);
 
-      if (!task) {
-        console.warn(`⚠️ 任务不存在: ${taskId}`);
-        return false;
-      }
+    if (!task) {
+      console.warn(`⚠️ 任务不存在: ${taskId}`);
+      return false;
+    }
 
-      const wasRunning = statusRef.current.get(taskId)?.isRunning || false;
+    const wasRunning = statusRef.current.get(taskId)?.isRunning || false;
 
-      // 如果任务正在运行，先停止
-      if (wasRunning) {
-        stopTask(taskId);
-      }
+    // 如果任务正在运行，先停止
+    if (wasRunning) {
+      stopTask(taskId);
+    }
 
-      // 更新任务配置
-      const updatedTask = { ...task, ...updates };
-      tasksRef.current.set(taskId, updatedTask);
+    // 更新任务配置
+    const updatedTask = { ...task, ...updates };
+    tasksRef.current.set(taskId, updatedTask);
 
-      // 如果之前在运行，重新启动
-      if (wasRunning) {
-        startTask(taskId);
-      }
+    // 如果之前在运行，重新启动
+    if (wasRunning) {
+      startTask(taskId);
+    }
 
-      console.log(`🔄 任务已更新: ${updatedTask.name}`);
-      triggerUpdate();
-      return true;
-    },
-    [stopTask, startTask, triggerUpdate]
-  );
+    console.log(`🔄 任务已更新: ${updatedTask.name}`);
+    publishTasks();
+    return true;
+  };
 
   // 启动所有任务
-  const startAllTasks = useCallback(() => {
+  const startAllTasks = () => {
     let successCount = 0;
-    tasksRef.current.forEach((_, taskId) => {
-      if (startTask(taskId)) {
-        successCount++;
-      }
-    });
+    for (const taskId of tasksRef.current.keys()) {
+      if (startTask(taskId)) successCount++;
+    }
     console.log(
       `▶️ 批量启动完成: ${successCount}/${tasksRef.current.size} 个任务`
     );
-  }, [startTask]);
+  };
 
   // 停止所有任务
-  const stopAllTasks = useCallback(() => {
+  const stopAllTasks = () => {
     let successCount = 0;
-    tasksRef.current.forEach((_, taskId) => {
-      if (stopTask(taskId)) {
-        successCount++;
-      }
-    });
+    for (const taskId of tasksRef.current.keys()) {
+      if (stopTask(taskId)) successCount++;
+    }
     console.log(
       `⏹️ 批量停止完成: ${successCount}/${tasksRef.current.size} 个任务`
     );
-  }, [stopTask]);
+  };
 
   // 清空所有任务
-  const clearAllTasks = useCallback(() => {
+  const clearAllTasks = () => {
     const taskCount = tasksRef.current.size;
 
     // 停止所有定时器
@@ -340,40 +317,40 @@ export const useTimerManager = (): UseTimerManagerReturn => {
     statusRef.current.clear();
 
     console.log(`🗑️ 已清空所有任务: ${taskCount} 个`);
-    triggerUpdate();
-  }, [triggerUpdate]);
+    publishTasks();
+  };
 
   // 查询任务是否运行
-  const isTaskRunning = useCallback((taskId: string): boolean => {
+  const isTaskRunning = (taskId: string): boolean => {
     return statusRef.current.get(taskId)?.isRunning || false;
-  }, []);
+  };
 
   // 获取任务状态
-  const getTaskStatus = useCallback((taskId: string): TaskStatus | null => {
+  const getTaskStatus = (taskId: string): TaskStatus | null => {
     return statusRef.current.get(taskId) || null;
-  }, []);
+  };
 
   // 获取所有任务状态
-  const getAllTasksStatus = useCallback((): TaskStatus[] => {
+  const getAllTasksStatus = (): TaskStatus[] => {
     return Array.from(statusRef.current.values());
-  }, []);
+  };
 
   // 获取运行中的任务
-  const getRunningTasks = useCallback((): TaskStatus[] => {
+  const getRunningTasks = (): TaskStatus[] => {
     return Array.from(statusRef.current.values()).filter(
       status => status.isRunning
     );
-  }, []);
+  };
 
   // 根据名称获取任务
-  const getTasksByName = useCallback((name: string): TaskStatus[] => {
+  const getTasksByName = (name: string): TaskStatus[] => {
     return Array.from(statusRef.current.values()).filter(
       status => status.name === name
     );
-  }, []);
+  };
 
   // 获取任务统计
-  const getTaskCount = useCallback(() => {
+  const getTaskCount = () => {
     const allTasks = Array.from(statusRef.current.values());
     const running = allTasks.filter(task => task.isRunning).length;
     return {
@@ -381,22 +358,22 @@ export const useTimerManager = (): UseTimerManagerReturn => {
       running,
       stopped: allTasks.length - running
     };
-  }, []);
+  };
 
   // 组件卸载时清理所有定时器
   useEffect(() => {
+    const timers = timersRef.current;
     return () => {
       console.log('🧹 清理所有定时器...');
-      timersRef.current.forEach(timerId => {
+      timers.forEach(timerId => {
         clearInterval(timerId);
       });
-      timersRef.current.clear();
+      timers.clear();
     };
   }, []);
 
   // 计算衍生状态
-  const tasks = getAllTasksStatus();
-  const hasRunningTasks = getRunningTasks().length > 0;
+  const hasRunningTasks = tasks.some(task => task.isRunning);
 
   return {
     // 任务操作

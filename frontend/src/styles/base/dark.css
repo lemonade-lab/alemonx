@@ -1,0 +1,97 @@
+[data-theme='dark'] body,
+[data-theme='dark'] .app-shell,
+[data-theme='dark'] .dashboard-shell,
+[data-theme='dark'] .guide-shell {
+  background: var(--theme-surface-page);
+  color: var(--theme-text-primary);
+}
+[data-theme='dark'] .primary-button {
+  color: var(--theme-accent-contrast);
+}
+/* ---------------------------------------------------------------------------
+ * Component utility mapping.
+ *
+ * A number of the workspace controls are composed with Tailwind's concrete
+ * slate/white utilities instead of the shared surface classes above.  Map
+ * those utilities to the theme palette here so a newly added control cannot
+ * accidentally remain a light island when the user explicitly selects dark
+ * mode.  The selector is global so login gates, guide flows, dialogs and the
+ * workspace all adapt together; semantic colours (emerald, amber, rose, etc.)
+ * keep their own contrast rules.
+ * ------------------------------------------------------------------------- */
+body :is(.bg-white, .bg-white\/60, .bg-white\/70, .bg-white\/90, .bg-white\/95) {
+  background-color: var(--theme-surface-panel);
+}
+body :is(.bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/60, .bg-slate-50\/70, .bg-slate-50\/80, .bg-slate-100) {
+  background-color: var(--theme-surface-raised);
+}
+body :is(.text-slate-950, .text-slate-900, .text-slate-800) {
+  color: var(--theme-text-strong);
+}
+body :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
+  color: var(--theme-text-secondary);
+}
+[data-theme='dark'] :is(.hover\:bg-slate-700:hover) {
+  background-color: var(--theme-surface-active) !important;
+}
+[data-theme='dark']
+  :is(.hover\:border-slate-200:hover, .hover\:border-slate-300:hover) {
+  border-color: var(--theme-border-strong) !important;
+}
+[data-theme='dark'] :is(.bg-slate-200, .hover\:bg-slate-100:hover) {
+  background-color: var(--theme-surface-hover) !important;
+}
+[data-theme='dark'] :is(.bg-slate-300) {
+  background-color: var(--theme-surface-active) !important;
+}
+[data-theme='dark'] :is(.bg-slate-800, .bg-slate-900) {
+  background-color: var(--theme-surface-raised) !important;
+}
+/* Dark code and terminal surfaces use the deepest surface tone. */
+[data-theme='dark'] :is(.bg-slate-950) {
+  background-color: var(--theme-surface-code) !important;
+}
+[data-theme='dark']
+  :is(.border-slate-50, .border-slate-100, .border-slate-200) {
+  border-color: var(--theme-border-default) !important;
+}
+[data-theme='dark'] :is(.border-slate-300, .border-slate-400) {
+  border-color: var(--theme-border-strong) !important;
+}
+[data-theme='dark']
+  :is(.border-slate-600, .border-slate-700, .border-slate-800) {
+  border-color: var(--theme-border-strong) !important;
+}
+[data-theme='dark'] :is(.text-slate-600, .text-slate-500) {
+  color: var(--theme-text-secondary) !important;
+}
+[data-theme='dark']
+  :is(.text-slate-400, .placeholder\:text-slate-400::placeholder) {
+  color: var(--theme-text-muted) !important;
+}
+[data-theme='dark'] :is(.text-slate-200, .text-slate-100) {
+  color: var(--theme-text-faint) !important;
+}
+[data-theme='dark']
+  :is(
+    .hover\:bg-slate-50:hover,
+    .hover\:bg-slate-100:hover,
+    .hover\:bg-white:hover,
+    .hover\:bg-white\/70:hover
+  ) {
+  background-color: var(--theme-surface-hover) !important;
+}
+[data-theme='dark']
+  :is(
+    .hover\:text-slate-700:hover,
+    .hover\:text-slate-800:hover,
+    .hover\:text-slate-900:hover
+  ) {
+  color: var(--theme-text-strong) !important;
+}
+[data-theme='dark'] :is(.ring-slate-200, .ring-slate-300) {
+  --tw-ring-color: var(--theme-border-strong) !important;
+}
+[data-theme='dark'] :is(.divide-slate-200, .divide-slate-300) {
+  border-color: var(--theme-border-default) !important;
+}

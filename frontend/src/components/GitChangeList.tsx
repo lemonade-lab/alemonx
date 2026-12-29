@@ -1,4 +1,4 @@
-import { File, Minus, Plus } from 'lucide-react'
+import { File, Minus, Plus } from './icons'
 import type { ReactNode } from 'react'
 import { Button } from './Button'
 import { changeStatusLabel } from './gitChangeTree'

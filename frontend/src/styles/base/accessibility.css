@@ -1,0 +1,94 @@
+.plugin-host-toast {
+  box-shadow: var(--theme-shadow-pop);
+}
+/* Overlays still need separation from the window behind them. */
+:root[data-theme] :is([class~='shadow'], [class*='shadow-'], [class*='ring-']):not(:where(
+  .modal-surface, .floating-window, [role='dialog'], [role='menu'], [role='listbox'],
+  [aria-modal='true'] > *, .directory-picker,
+  [role='switch'], [role='switch'] *, [type='checkbox'], [type='radio'],
+  .xterm, .xterm *
+)) {
+  box-shadow: none !important;
+}
+body :is(.workbench-content-body, [data-sidebar-window-body], .native-auxiliary-content) {
+  background-color: var(--theme-surface-panel);
+}
+body :is(.project-rail, .robot-workspace-list, [data-sidebar-window-sidebar]) {
+  background-color: var(--theme-surface-raised);
+}
+body .workbench-tool-rail {
+  background-color: var(--theme-surface-rail);
+}
+body :is(.runtime-overview, .backpack-panel, .npm-publish-panel) > article section:where(.bg-white, .bg-slate-50) {
+  background-color: var(--theme-surface-section);
+}
+body :is(.directory-picker-list, .git-commit-panel, .git-remote-editor) {
+  background-color: var(--theme-surface-section);
+}
+body :is(.workspace-content, [data-sidebar-window-body]) :where(thead, tbody tr:nth-child(even)) {
+  background-color: var(--theme-surface-section);
+}
+:root[data-theme] body :is(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden'], [readonly]),
+  select,
+  textarea
+):not(:where(.xterm *, [role='switch'] *, .explorer-file-editor, .qq9-text-input)) {
+  background-color: var(--theme-surface-input) !important;
+  color: var(--theme-text-strong);
+}
+:root[data-theme] body :is(input, select, textarea):not(:where(.xterm *))[aria-invalid='true'] {
+  background-color: var(--theme-danger-soft) !important;
+}
+body .secondary-button:not(:where(.workbench-tools-menu .workbench-action-item), :hover, :active) {
+  background-color: var(--theme-surface-input);
+}
+body :is(.primary-button, .next-button):not(:hover, :active) {
+  background-color: var(--theme-accent);
+  color: var(--theme-accent-contrast);
+}
+body .bg-brand-600.text-white {
+  color: var(--theme-accent-contrast);
+}
+:root[data-theme] body button:is([aria-selected='true'], [aria-current='page']):not([role='switch']) {
+  background-color: var(--theme-accent-soft) !important;
+  color: var(--theme-accent-soft-text) !important;
+}
+:root[data-theme] body :is(button, a[href], input, select, textarea, summary, [role='menuitem'], [contenteditable='true'], [tabindex]:not([tabindex='-1'])):focus-visible:not(:where(.xterm *, .explorer-file-editor)) {
+  outline: 2px solid var(--theme-accent) !important;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  :root {
+    --theme-border-default: CanvasText;
+    --theme-border-strong: CanvasText;
+    --theme-accent-soft-border: Highlight;
+  }
+
+  :root[data-theme] body button:is([aria-selected='true'], [aria-current='page']):not([role='switch']) {
+    forced-color-adjust: none;
+    background-color: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  :root[data-theme] body :is(button, a[href], input, select, textarea, summary, [role='menuitem'], [contenteditable='true'], [tabindex]:not([tabindex='-1'])):focus-visible {
+    outline-color: Highlight !important;
+  }
+}
+/* Keep keyboard targets visible within scrollable panels and forced-color themes. */
+:where(button, a[href], input, select, textarea, [tabindex]):focus-visible {
+  scroll-margin-block: 0.75rem;
+}
+:where([role="separator"], [role="menuitem"], [role="option"], [role="button"]):focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .testone-root .animate__animated, .testone-root .hover-lift {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}

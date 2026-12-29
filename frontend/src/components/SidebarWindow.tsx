@@ -39,13 +39,13 @@ const SidebarWindowSectionNavContext = createContext<HTMLElement | null>(null)
 /** Renders a page-level persistent action into its enclosing side rail. */
 export function SidebarWindowActions({ children }: { children: ReactNode }) {
   const target = useContext(SidebarWindowActionsContext)
-  return target ? createPortal(children, target) : null
+  return target ? createPortal(children, target, 'page-actions') : null
 }
 
 /** Renders page-specific sections immediately below the side-rail heading. */
 export function SidebarWindowSectionNav({ children }: { children: ReactNode }) {
   const target = useContext(SidebarWindowSectionNavContext)
-  return target ? createPortal(children, target) : null
+  return target ? createPortal(children, target, 'section-navigation') : null
 }
 
 /**
@@ -70,15 +70,25 @@ export function SidebarWindow<ID extends string>({
   const hasNavigation = Boolean(
     activeItem && items?.length && onActiveItemChange
   )
-  const [visitedJSON, setVisitedJSON] = useNavigationState<string>('sidebar.visited', [windowProps.id], '{}')
+  const [visitedJSON, setVisitedJSON] = useNavigationState<string>(
+    'sidebar.visited',
+    [windowProps.id],
+    '{}'
+  )
   const visited = useMemo<Record<string, ID>>(() => {
     try {
       const saved = JSON.parse(visitedJSON) as Record<string, unknown>
-      return Object.fromEntries((items ?? []).flatMap(group => {
-        const child = group.children?.find(item => item.id === saved?.[group.id])
-        return child ? [[group.id, child.id]] : []
-      }))
-    } catch { return {} }
+      return Object.fromEntries(
+        (items ?? []).flatMap(group => {
+          const child = group.children?.find(
+            item => item.id === saved?.[group.id]
+          )
+          return child ? [[group.id, child.id]] : []
+        })
+      )
+    } catch {
+      return {}
+    }
   }, [items, visitedJSON])
   const activeGroup = items?.find(
     item =>
@@ -91,7 +101,9 @@ export function SidebarWindow<ID extends string>({
       activeItem &&
       visited[activeGroup.id] !== activeItem
     )
-      setVisitedJSON(JSON.stringify({ ...visited, [activeGroup.id]: activeItem }))
+      setVisitedJSON(
+        JSON.stringify({ ...visited, [activeGroup.id]: activeItem })
+      )
   }, [activeGroup, activeItem, visited, setVisitedJSON])
   const panelID = hasNavigation
     ? `${windowProps.id}-panel-${activeItem}`
@@ -111,7 +123,14 @@ export function SidebarWindow<ID extends string>({
     event: KeyboardEvent<HTMLButtonElement>,
     navigation = items
   ) => {
-    if (!navigation?.length) return
+    if (
+      !navigation?.length ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.nativeEvent.isComposing
+    )
+      return
     const currentIndex = navigation.findIndex(
       candidate => candidate.id === item
     )
@@ -152,12 +171,18 @@ export function SidebarWindow<ID extends string>({
               aria-label={sidebarAriaLabel}
             >
               {sidebarContent}
-              <div data-sidebar-window-section-nav ref={setSectionNavTarget} />
+              <div
+                role="group"
+                aria-label="当前页面分区"
+                data-sidebar-window-section-nav
+                ref={setSectionNavTarget}
+              />
               {hasNavigation && (
                 <div
                   className="grid gap-1"
                   data-sidebar-window-nav
                   role="tablist"
+                  aria-orientation="vertical"
                   aria-label={sidebarAriaLabel}
                 >
                   {items?.map(item => {
@@ -188,6 +213,7 @@ export function SidebarWindow<ID extends string>({
                   className="grid min-w-0 gap-1 border-t border-(--theme-border-default) pt-3"
                   data-sidebar-window-subnav
                   role="tablist"
+                  aria-orientation="vertical"
                   aria-label={`${activeGroup.label}页面`}
                 >
                   <span
@@ -225,7 +251,12 @@ export function SidebarWindow<ID extends string>({
                 className="mt-auto grid gap-1.5"
                 data-sidebar-window-side-actions
               >
-                <div data-sidebar-window-actions ref={setActionsTarget} />
+                <div
+                  role="group"
+                  aria-label="当前页面操作"
+                  data-sidebar-window-actions
+                  ref={setActionsTarget}
+                />
                 {sidebarFooter && (
                   <div data-sidebar-window-footer>{sidebarFooter}</div>
                 )}
