@@ -124,7 +124,7 @@ docker compose -f docker-compose.yml -f docker-compose.snowluma.yml up -d
 
 `alemonx-yunzai` 在基础 ALemonX 镜像上预置 QQ、Finder（当前上游仅提供 Linux amd64 安装包）、LoadYunzai、TRSS-Yunzai、Miao、Genshin 与锅巴。QQ/Finder 必须通过 ALX 的正式 Release 安装流程下载和校验；Yunzai 相关仓库则保留 `.git`，可在工作区内自行更新。首次启动会把这些文件复制到持久化的 `workspace/`，而不会覆盖已有机器人、插件配置或 QQ 登录状态。
 
-在 GitHub Actions 的 **Docker alemonx push** 工作流中，运行时勾选 `publish_yunzai` 即可一并发布预置版。预置版基于本次推送的应用镜像构建，发布到同一命名空间下的 `<image_name>-yunzai` 仓库，并使用相同的版本标签和 `latest`。腾讯云账号需要拥有这两个镜像仓库的推送权限。
+单独运行 **Docker alemonx Yunzai push**，在 `base_image_ref` 填写带标签或摘要的完整应用镜像地址。工作流将预置版发布到 `alemonx-yunzai`，同时使用本次运行的 Git 提交 SHA 和 `latest` 作为标签。
 
 本地构建：
 
@@ -146,9 +146,9 @@ ALX_YUNZAI_VERSION=v1.2.3 make docker-yunzai-buildx-push
 
 仅验证应用镜像时，在 **Docker alemonx push** 勾选 `build_only`，使用公开的运行时基础镜像。两个原生运行器分别构建 AMD64 和 ARM64 镜像，执行离线启动检查，只保存构建缓存，不登录或推送镜像。
 
-应用镜像可通过 GitHub Actions 的 **Docker alemonx push** 工作流手动发布。进入仓库的 **Actions** 页面，选择该工作流并点击 **Run workflow**，然后填写腾讯云 TCR/CCR 仓库域名、命名空间、镜像仓库、登录账号及密码或访问令牌。运行时基础镜像默认使用 `alemonbase:latest`。表单默认使用当前的腾讯云镜像地址，也允许填写自定义的腾讯云仓库域名。工作流会在日志中遮罩密码；但 GitHub Actions 的手动表单不提供密码字段类型，密码可能保留在工作流运行元数据中，请只在受信任的仓库中使用。工作流构建 `linux/amd64` 与 `linux/arm64` 两个架构，并推送 `latest` 和指定的 `version` 标签。留空 `version` 时使用最新正式 Release 的标签。请先发布两个架构的原生包和校验清单，仅推送 Git 标签不会生成这些文件。
+应用镜像可通过 GitHub Actions 的 **Docker alemonx push** 工作流手动发布。进入仓库的 **Actions** 页面，选择该工作流并点击 **Run workflow**，然后填写腾讯云 TCR/CCR 仓库域名、命名空间、登录账号及密码或访问令牌。运行时基础镜像默认使用 `alemonbase:latest`。表单默认使用当前的腾讯云镜像地址，也允许填写自定义的腾讯云仓库域名。工作流会在日志中遮罩密码；但 GitHub Actions 的手动表单不提供密码字段类型，密码可能保留在工作流运行元数据中，请只在受信任的仓库中使用。工作流构建 `linux/amd64` 与 `linux/arm64` 两个架构，统一使用最新正式 Release 的版本，发布到 `alemonx` 并更新版本标签和 `latest`。请先发布两个架构的原生包和校验清单，仅推送 Git 标签不会生成这些文件。
 
-基础镜像可通过 **发布腾讯云 alemonbase 镜像** 工作流手动发布。填写版本标签（例如 `20260901`）后，工作流会同时发布该版本和 `latest` 标签；应用镜像工作流的运行时基础镜像应使用已发布的版本标签或 `latest`。
+运行 **Docker alemonbase push** 发布 `alemonbase`，工作流自动使用本次运行的 Git 提交 SHA 和 `latest` 作为标签。
 
 基础镜像仍由本机 Builder 手动构建；`alemonbase` 发布到腾讯云后，GitHub Actions 或隔离的 Buildx builder 均可读取它并构建多架构应用镜像：
 

@@ -4,23 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       tencent_registry:
-        description: 腾讯云 TCR/CCR 仓库域名，例如 ccr.ccs.tencentyun.com
+        description: 仓库域名
         required: false
         default: ccr.ccs.tencentyun.com
         type: string
       namespace:
-        description: 腾讯云镜像命名空间，例如 ningmengchongshui
+        description: 命名空间
         required: false
         default: ningmengchongshui
-        type: string
-      image_name:
-        description: 腾讯云基础镜像仓库名称，例如 alemonbase
-        required: false
-        default: alemonbase
-        type: string
-      version:
-        description: 基础镜像版本标签，留空使用 Git 提交 SHA，同时更新 latest
-        required: false
         type: string
       registry_username:
         description: 腾讯云镜像仓库登录账号
@@ -33,6 +24,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  IMAGE: ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/alemonbase
 
 jobs:
   build-and-push:
@@ -68,7 +62,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:latest
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}:${{ inputs.version || github.sha }}
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

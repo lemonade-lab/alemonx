@@ -4,27 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       tencent_registry:
-        description: 腾讯云 TCR/CCR 仓库域名，例如 ccr.ccs.tencentyun.com
+        description: 仓库域名
         required: false
         default: ccr.ccs.tencentyun.com
         type: string
       namespace:
-        description: 腾讯云镜像命名空间，例如 ningmengchongshui
+        description: 命名空间
         required: false
         default: ningmengchongshui
         type: string
-      image_name:
-        description: 基础应用镜像仓库名称，例如 alemonx（Yunzai 镜像名会加 -yunzai）
-        required: false
-        default: alemonx
-        type: string
       base_image_ref:
-        description: 基础应用镜像完整引用（含 tag 或 digest），例如 ccr.ccs.tencentyun.com/ningmengchongshui/alemonx@sha256:...
+        description: 输入镜像完整地址（含标签或摘要）
         required: true
-        type: string
-      version:
-        description: Yunzai 镜像版本标签，留空使用 Git 提交 SHA，同时更新 latest
-        required: false
         type: string
       registry_username:
         description: 腾讯云镜像仓库登录账号
@@ -37,6 +28,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  IMAGE: ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/alemonx-yunzai
 
 jobs:
   build-and-push:
@@ -72,8 +66,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}-yunzai:latest
-            ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}-yunzai:${{ inputs.version || github.sha }}
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
           build-args: |
             ALX_YUNZAI_BASE=${{ inputs.base_image_ref }}
           cache-from: type=gha,scope=yunzai

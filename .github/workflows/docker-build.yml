@@ -4,23 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       tencent_registry:
-        description: 腾讯云 TCR/CCR 仓库域名，例如 ccr.ccs.tencentyun.com
+        description: 仓库域名
         required: false
         default: ccr.ccs.tencentyun.com
         type: string
       namespace:
-        description: 腾讯云镜像命名空间，例如 ningmengchongshui
+        description: 命名空间
         required: false
         default: ningmengchongshui
-        type: string
-      image_name:
-        description: 腾讯云应用镜像仓库名称，例如 alemonx
-        required: false
-        default: alemonx
-        type: string
-      version:
-        description: 原生 Release 标签（如 v0.3.16），留空使用最新正式版，同时更新 latest
-        required: false
         type: string
       build_only:
         description: 仅构建并验证两个架构，不推送镜像（公开基础镜像无需登录）
@@ -35,7 +26,7 @@ on:
         required: false
         type: string
       runtime_base:
-        description: 腾讯云运行时基础镜像，例如 ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest
+        description: 运行时基础镜像完整地址
         required: false
         default: ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest
         type: string
@@ -44,7 +35,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/${{ inputs.image_name }}
+  IMAGE: ${{ inputs.tencent_registry }}/${{ inputs.namespace }}/alemonx
 
 jobs:
   prepare:
@@ -74,10 +65,8 @@ jobs:
 
       - name: 锁定两个架构共用的原生 Release
         id: release
-        env:
-          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          version=$(./scripts/docker-release.sh resolve "$REQUESTED_VERSION")
+          version=$(./scripts/docker-release.sh resolve)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build:
