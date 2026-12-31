@@ -259,8 +259,8 @@ test('robot workbench resizes the left rail and keeps the right card fixed', asy
             React.createElement('header', {style:{display:'block'}}, '机器人面板'),
             React.createElement('nav', {'data-project-navigation': '', 'aria-label':'机器人功能'},
               Array.from({length: 40}, (_, index) => React.createElement('button', {key:index, style:{display:'block', height:36}}, '菜单 ' + index))),
-            React.createElement('footer', {className:'control-quick-actions grid-cols-3', 'aria-label':'快捷操作'},
-              ['应用', '测试', '聊天'].map(label => React.createElement('button', {key:label}, label)))))}, React.createElement(RobotPanel, {title:'运行概览'}, React.createElement('div', null, '工作区')))));
+            React.createElement('footer', {className:'control-quick-actions grid-cols-2', 'aria-label':'快捷操作'},
+              ['应用', '测试'].map(label => React.createElement('button', {key:label}, label)))))}, React.createElement(RobotPanel, {title:'运行概览'}, React.createElement('div', null, '工作区')))));
     </script>`
     })
   )
@@ -303,7 +303,7 @@ test('robot workbench resizes the left rail and keeps the right card fixed', asy
       return { width, top }
     })
   )
-  expect(shortcutSizes).toHaveLength(3)
+  expect(shortcutSizes).toHaveLength(2)
   for (const shortcut of shortcutSizes) {
     expect(shortcut.width).toBeCloseTo(shortcutSizes[0].width, 0)
     expect(shortcut.top).toBe(shortcutSizes[0].top)

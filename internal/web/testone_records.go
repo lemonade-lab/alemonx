@@ -31,6 +31,21 @@ const (
 
 var testoneImageHashPattern = regexp.MustCompile(`^[0-9a-fA-F]{1,32}$`)
 
+func retentionDaysFromEnv(name string, fallback time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return fallback
+	}
+	days, err := strconv.Atoi(raw)
+	if err != nil || days < 1 {
+		return fallback
+	}
+	if days > 365 {
+		days = 365
+	}
+	return time.Duration(days) * 24 * time.Hour
+}
+
 // testoneChatRecord is one persisted testone chat session. Payload is the
 // opaque chat array produced by the sandbox UI (message data with image refs).
 type testoneChatRecord struct {

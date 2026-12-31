@@ -156,16 +156,10 @@ export function useWorkbenchSession({
   const [testPortDialog, setTestPortDialog] = useState(false)
   const [testPortValue, setTestPortValue] = useState('')
   const [testPortBusy, setTestPortBusy] = useState(false)
-  const [livePortDialog, setLivePortDialog] = useState(false)
-  const [livePortValue, setLivePortValue] = useState('')
-  const [livePortBusy, setLivePortBusy] = useState(false)
-  const [liveLoginRequest, setLiveLoginRequest] = useState(0)
   const [appLaunching, setAppLaunching] = useState(false)
   const [testLaunching, setTestLaunching] = useState(false)
   const [testContentOpen, setTestContentOpen] = useState(false)
   const [testMinimized, setTestMinimized] = useState(false)
-  const [liveContentOpen, setLiveContentOpen] = useState(false)
-  const [liveMinimized, setLiveMinimized] = useState(false)
   const [pendingAppPageID, setPendingAppPageID] = useState('')
   const [pm2LogsOpen, setPM2LogsOpen] = useState(false)
   const [pm2LogsMounted, setPM2LogsMounted] = useState(false)
@@ -181,7 +175,6 @@ export function useWorkbenchSession({
     serviceWebview: 110,
     app: 103,
     test: 104,
-    live: 105,
     pm2Logs: 106,
     pm2Status: 107
   })
@@ -682,13 +675,6 @@ export function useWorkbenchSession({
     setTestContentOpen,
     setTestMinimized,
     setSection,
-    setLiveLoginRequest,
-    setLivePortValue,
-    setLivePortDialog,
-    setLiveContentOpen,
-    setLiveMinimized,
-    livePortValue,
-    setLivePortBusy,
     opsRefreshTimer,
     eventsRef,
     robotListReady,
@@ -736,7 +722,6 @@ export function useWorkbenchSession({
     openPM2Logs,
     setPM2LogsMinimized,
     pm2Status,
-    liveLoginRequest,
     setupPlugins,
     systemFeature,
     isPluginsLoading,
@@ -757,8 +742,6 @@ export function useWorkbenchSession({
     setServiceWebviewMinimized,
     testContentOpen,
     testMinimized,
-    liveContentOpen,
-    liveMinimized,
     pm2LogsOpen,
     pm2LogsMinimized,
     pm2ProcessesOpen,
@@ -791,8 +774,6 @@ export function useWorkbenchSession({
     appPortBusy,
     testPortDialog,
     testPortBusy,
-    livePortDialog,
-    livePortBusy,
     directoryPickerOpen,
     gitDestinationPickerOpen,
     setGitDestinationPickerOpen,

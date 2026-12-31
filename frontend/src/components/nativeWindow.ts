@@ -27,7 +27,7 @@ export function markNativeRuntimeReady() {
 
 const auxiliaryWindowNames = [
   'settings', 'data', 'terminal', 'foreground-logs', 'pm2-logs', 'robot-app',
-  'pm2-processes', 'test', 'live', 'tasks',
+  'pm2-processes', 'test', 'tasks',
   'environment', 'browser', 'plugins', 'plugin'
 ] as const
 

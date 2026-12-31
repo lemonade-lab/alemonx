@@ -48,7 +48,6 @@ export function RuntimePanel({
   onRun,
   onSaveLogin,
   onSavePackageConfig,
-  liveLoginRequest,
   developerMode
 }: {
   overview?: RuntimeOverview
@@ -75,7 +74,6 @@ export function RuntimePanel({
     packageName: string,
     values: Record<string, unknown>
   ) => Promise<boolean>
-  liveLoginRequest: number
   developerMode: boolean
 }) {
   const runtimeControls = useRuntimeControls({
@@ -86,7 +84,6 @@ export function RuntimePanel({
     onSavePackageConfig,
     onSaveLogin,
     onRefreshOverview,
-    liveLoginRequest,
     onRun
   })
   const {
@@ -486,7 +483,6 @@ export function RuntimePanel({
                   .map(field => field.description || field.name)
                 const blocked =
                   selectedPlatform === '__pending__' ||
-                  (loginChoice.requireLogin && !userLogin) ||
                   (userLogin && missing.length > 0)
                 return (
                   <Button variant="primary" size="inherit"
@@ -496,9 +492,7 @@ export function RuntimePanel({
                       blocked
                         ? selectedPlatform === '__pending__'
                           ? '请先安装所选连接包。'
-                          : !userLogin
-                            ? '在线聊天必须选择或填写登录连接。'
-                            : `请先填写必填项：${missing.join('、')}`
+                          : `请先填写必填项：${missing.join('、')}`
                         : userLogin
                           ? '会先保存当前连接配置，再启动机器人。'
                           : '无 login 启动机器人。'

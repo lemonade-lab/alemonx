@@ -819,7 +819,6 @@ func newStatefulTestServer() *server {
 		pm2Status:      func(string) (robot.PM2Status, error) { return robot.PM2Status{}, nil },
 		directoryRoots: managedDirectoryRoots(),
 		events:         newRobotEventHub(),
-		liveUploads:    map[string]liveUpload{},
 	}
 }
 
@@ -1082,102 +1081,6 @@ func writeFixture(t *testing.T, root, name, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestRobotLiveUploadIsBoundToRobotAndDeviceAndCleansUp(t *testing.T) {
-	root := t.TempDir()
-	writeFixture(t, root, "package.json", `{"name":"demo","version":"1.0.0"}`)
-	s := newStatefulTestServer()
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	if err := writer.WriteField("root", root); err != nil {
-		t.Fatal(err)
-	}
-	if err := writer.WriteField("deviceId", "alemonx-live-test-upload"); err != nil {
-		t.Fatal(err)
-	}
-	part, err := writer.CreateFormFile("file", "hello.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := part.Write([]byte("hello QQ")); err != nil {
-		t.Fatal(err)
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/robot/live/upload", body)
-	request.Header.Set("Content-Type", writer.FormDataContentType())
-	response := httptest.NewRecorder()
-	s.robotLiveUploadHandler(response, request)
-	if response.Code != http.StatusCreated {
-		t.Fatalf("upload = %d %s", response.Code, response.Body.String())
-	}
-	var uploaded struct {
-		UploadID string `json:"uploadId"`
-		Path     string `json:"path"`
-		Filename string `json:"filename"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &uploaded); err != nil {
-		t.Fatal(err)
-	}
-	if uploaded.UploadID == "" || uploaded.Filename != "hello.txt" || !strings.HasPrefix(uploaded.Path, filepath.Join(root, ".alemonx-live-uploads")) {
-		t.Fatalf("unexpected upload response: %+v", uploaded)
-	}
-	if _, err := os.Stat(uploaded.Path); err != nil {
-		t.Fatalf("staged file missing: %v", err)
-	}
-	wrongBody := strings.NewReader(`{"root":` + strconv.Quote(root) + `,"deviceId":"alemonx-live-other-device","uploadId":` + strconv.Quote(uploaded.UploadID) + `}`)
-	wrong := httptest.NewRecorder()
-	s.robotLiveUploadHandler(wrong, httptest.NewRequest(http.MethodDelete, "/api/v1/robot/live/upload", wrongBody))
-	if wrong.Code != http.StatusNotFound {
-		t.Fatalf("cross-device cleanup = %d %s", wrong.Code, wrong.Body.String())
-	}
-	if _, err := os.Stat(uploaded.Path); err != nil {
-		t.Fatalf("cross-device cleanup removed file: %v", err)
-	}
-	deleteBody := strings.NewReader(`{"root":` + strconv.Quote(root) + `,"deviceId":"alemonx-live-test-upload","uploadId":` + strconv.Quote(uploaded.UploadID) + `}`)
-	deleted := httptest.NewRecorder()
-	s.robotLiveUploadHandler(deleted, httptest.NewRequest(http.MethodDelete, "/api/v1/robot/live/upload", deleteBody))
-	if deleted.Code != http.StatusNoContent {
-		t.Fatalf("cleanup = %d %s", deleted.Code, deleted.Body.String())
-	}
-	if _, err := os.Stat(uploaded.Path); !os.IsNotExist(err) {
-		t.Fatalf("staged file still exists: %v", err)
-	}
-}
-
-func TestRobotLiveUploadRejectsEmptyFile(t *testing.T) {
-	root := t.TempDir()
-	writeFixture(t, root, "package.json", `{"name":"demo","version":"1.0.0"}`)
-	s := newStatefulTestServer()
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
-	if err := writer.WriteField("root", root); err != nil {
-		t.Fatal(err)
-	}
-	if err := writer.WriteField("deviceId", "alemonx-live-empty-upload"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := writer.CreateFormFile("file", "empty.jpg"); err != nil {
-		t.Fatal(err)
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/robot/live/upload", body)
-	request.Header.Set("Content-Type", writer.FormDataContentType())
-	response := httptest.NewRecorder()
-	s.robotLiveUploadHandler(response, request)
-	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "文件为空") {
-		t.Fatalf("empty upload = %d %s", response.Code, response.Body.String())
-	}
-	if _, err := os.Stat(filepath.Join(root, ".alemonx-live-uploads")); err == nil {
-		entries, readErr := os.ReadDir(filepath.Join(root, ".alemonx-live-uploads"))
-		if readErr != nil || len(entries) != 0 {
-			t.Fatalf("empty upload left a staged file: %v", entries)
-		}
 	}
 }
 
@@ -2741,57 +2644,6 @@ func TestLocalServiceWebSocketProxyPreservesBinaryFrames(t *testing.T) {
 	}
 }
 
-func TestRobotLiveProxyUsesFullReceiveCBPClient(t *testing.T) {
-	var receivedHeader http.Header
-	upstream := newIPv4TestServer(t, websocket.Handler(func(connection *websocket.Conn) {
-		receivedHeader = connection.Request().Header.Clone()
-		defer connection.Close()
-		var message string
-		if err := websocket.Message.Receive(connection, &message); err == nil {
-			_ = websocket.Message.Send(connection, "echo:"+message)
-		}
-	}))
-	parsed, err := url.Parse(upstream.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, rawPort, err := net.SplitHostPort(parsed.Host)
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := t.TempDir()
-	writeFixture(t, root, "package.json", `{"name":"demo","version":"1.0.0"}`)
-	writeFixture(t, root, "alemon.config.yaml", "port: "+rawPort+"\n")
-	s := newStatefulTestServer()
-	proxy := newIPv4TestServer(t, http.HandlerFunc(s.robotLiveHandler))
-	token := robotAppToken(root)
-	endpoint := "ws" + strings.TrimPrefix(proxy.URL, "http") + "/api/v1/robot/live/" + token + "/?deviceId=alemonx-live-test-connection"
-	client, err := websocket.Dial(endpoint, "", proxy.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-	if err := websocket.Message.Send(client, "hello"); err != nil {
-		t.Fatal(err)
-	}
-	var response string
-	if err := websocket.Message.Receive(client, &response); err != nil {
-		t.Fatal(err)
-	}
-	if response != "echo:hello" {
-		t.Fatalf("response = %q", response)
-	}
-	if got := receivedHeader.Get("X-Full-Receive"); got != "1" {
-		t.Fatalf("X-Full-Receive = %q, want 1", got)
-	}
-	if got := receivedHeader.Get("X-Device-Id"); got != "alemonx-live-test-connection" {
-		t.Fatalf("X-Device-Id = %q", got)
-	}
-	if got := receivedHeader.Get("User-Agent"); got != "client" {
-		t.Fatalf("User-Agent = %q, want client", got)
-	}
-}
-
 // TestModifyRobotAppResponse verifies the /api/v1/robot/app/ proxy patches
 // proxied documents so absolute app links (/app/, /apps/x/) and relative assets
 // stay inside the proxy mount (which carries the robot root token) instead of
@@ -3084,12 +2936,12 @@ func TestValidateRobotTerminalCommandAllowsNormalShellSyntax(t *testing.T) {
 }
 
 // Windows paths are decoded by a Go server even when the test runs on a Unix
-// builder. This protects the proxy routes used by the application, test
-// center and live chat from rejecting a valid C: drive path as a non-token.
+// builder. This protects the proxy routes used by the application and test
+// center from rejecting a valid C: drive path as a non-token.
 func TestRobotAppTokenRoundTripWindowsPath(t *testing.T) {
 	const root = `C:\Users\tester\robots\demo`
 	token := robotAppToken(root)
-	decoded, raw := robotAppRootFromPath("/api/v1/robot/live/"+token+"/", "/api/v1/robot/live/")
+	decoded, raw := robotAppRootFromPath("/api/v1/robot/app/"+token+"/", "/api/v1/robot/app/")
 	if decoded != root || raw != token {
 		t.Fatalf("Windows round trip = (%q, %q), want (%q, %q)", decoded, raw, root, token)
 	}

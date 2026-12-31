@@ -38,7 +38,6 @@ export type FloatingWindowID =
   | 'serviceWebview'
   | 'app'
   | 'test'
-  | 'live'
   | 'pm2Logs'
   | 'pm2Status'
   | `system:${string}`

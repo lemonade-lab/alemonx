@@ -1,6 +1,6 @@
 import { useNavigationState } from '../../hooks/useNavigationState'
 import { useAutoSave } from '../../hooks/useAutoSave'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { operationErrorMessage } from '../../lib/operationErrorMessage'
 import { sameConfigValues } from '../../components/configFieldUtils'
 import {
@@ -24,7 +24,6 @@ export function useRuntimeControls({
   onSavePackageConfig,
   onSaveLogin,
   onRefreshOverview,
-  liveLoginRequest,
   onRun
 }: Pick<
   {
@@ -52,7 +51,6 @@ export function useRuntimeControls({
       packageName: string,
       values: Record<string, unknown>
     ) => Promise<boolean>
-    liveLoginRequest: number
     developerMode: boolean
   },
   | 'root'
@@ -62,7 +60,6 @@ export function useRuntimeControls({
   | 'onSavePackageConfig'
   | 'onSaveLogin'
   | 'onRefreshOverview'
-  | 'liveLoginRequest'
   | 'onRun'
 >) {
   type PendingAction = { label: string; note: string; execute: () => void }
@@ -71,7 +68,6 @@ export function useRuntimeControls({
     label: string
     note: string
     preflight: RuntimePreflight
-    requireLogin?: boolean
   }
   const [customLogin, setCustomLogin] = useState('')
   const [customPackage, setCustomPackage] = useState('')
@@ -134,14 +130,6 @@ export function useRuntimeControls({
   >({})
   const [loginDialogError, setLoginDialogError] = useState('')
   const [loginDialogBusy, setLoginDialogBusy] = useState(false)
-  const askStartRef = useRef<
-    (
-      action: string,
-      label: string,
-      note: string,
-      requireLogin?: boolean
-    ) => Promise<void>
-  >(() => Promise.resolve())
   const pm2LocalRunning = pm2Running
   // A missing dependency blocks every run action until dependencies install.
   const knownPlatform = (overview?.platforms ?? []).find(
@@ -236,8 +224,7 @@ export function useRuntimeControls({
   const askStart = async (
     action: string,
     label: string,
-    note: string,
-    requireLogin = false
+    note: string
   ) => {
     try {
       // Bypass the 1-hour query cache so a just-installed connection package is
@@ -257,29 +244,13 @@ export function useRuntimeControls({
       if (platform?.installed && platform.package)
         void loadConnectionConfig(platform.package)
       setLoginDialogError('')
-      setLoginChoice({ action, label, note, preflight, requireLogin })
+      setLoginChoice({ action, label, note, preflight })
     } catch (reason) {
       setValidationMessage(
         operationErrorMessage(reason, '无法完成运行前检查。')
       )
     }
   }
-  askStartRef.current = askStart
-  const handledLiveLoginRequest = useRef(0)
-  useEffect(() => {
-    if (
-      !liveLoginRequest ||
-      handledLiveLoginRequest.current === liveLoginRequest
-    )
-      return
-    handledLiveLoginRequest.current = liveLoginRequest
-    void askStartRef.current(
-      'app',
-      '登录并启动机器人',
-      '在线聊天需要机器人以登录连接运行；启动后可重新打开聊天。',
-      true
-    )
-  }, [liveLoginRequest])
   const closeLoginDialog = () => {
     setLoginChoice(null)
     setLoginDialogError('')
@@ -394,10 +365,6 @@ export function useRuntimeControls({
         ? selectedPlatform
         : '')
     const hasLogin = Boolean(login)
-    if (loginChoice.requireLogin && !hasLogin) {
-      setLoginDialogError('在线聊天必须选择或填写登录连接后才能启动。')
-      return
-    }
     const missing = (connectionConfig?.fields ?? [])
       .filter(
         field =>

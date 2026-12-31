@@ -11,8 +11,7 @@ const keys = new Set([
 
 function isPreference(key: string) {
   return keys.has(key) || key.startsWith('alx:plugin-webview:') ||
-    key.startsWith('alx:service-webview:') ||
-    (key.startsWith('alemonx:qq-live:v2:') && key.endsWith(':window'))
+    key.startsWith('alx:service-webview:')
 }
 
 function sharedValue(key: string, value: string) {

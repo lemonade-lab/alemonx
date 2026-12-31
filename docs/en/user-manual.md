@@ -22,7 +22,7 @@ In one sentence: **ALemonX manages "robot projects", AlemonJS is the "robot fram
 - **Check the development environment**: automatically detects whether Node.js, Git, package managers, and browsers are ready, with one-click fix entries for what is missing.
 - **Run robots**: development mode (hot reload), foreground mode, and PM2 persistent mode.
 - **Manage multiple robots**: add, pin, and switch robot directories; view run state and logs in one place.
-- **Test and debug**: built-in Test Center, LiveChat, and bot app pages; PM2 logs support paging, streaming, and export.
+- **Test and debug**: built-in Test Center and bot app pages; PM2 logs support paging, streaming, and export.
 - **Publish**: package and publish to npm, or create Git Release tags.
 - **Agent collaboration** — Open Run → Production diagnostics to review PM2 incidents, enable monitoring or copy a summary. A connected local Agent can investigate through [MCP](mcp.md). Monitoring never starts an AI session or changes a running process.
 - **Extend capabilities**: system plugins (network, Docker, QQ management, etc.) add local machine management capabilities to the workbench itself.

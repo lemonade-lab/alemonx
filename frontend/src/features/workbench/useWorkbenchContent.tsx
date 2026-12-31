@@ -21,7 +21,6 @@ import {
   ClipboardList,
   FlaskConical,
   LayoutDashboard,
-  MessageSquare,
   Monitor,
   PanelLeftClose,
   PanelLeftOpen,
@@ -94,7 +93,6 @@ export function useWorkbenchContent(
     openPM2Logs,
     setPM2LogsMinimized,
     pm2Status,
-    liveLoginRequest,
     page,
     setupPlugins,
     systemFeature,
@@ -121,9 +119,6 @@ export function useWorkbenchContent(
     testContentOpen,
     testMinimized,
     setTestMinimized,
-    liveContentOpen,
-    liveMinimized,
-    setLiveMinimized,
     pm2LogsOpen,
     pm2LogsMinimized,
     pm2ProcessesOpen,
@@ -196,7 +191,6 @@ export function useWorkbenchContent(
     | 'openPM2Logs'
     | 'setPM2LogsMinimized'
     | 'pm2Status'
-    | 'liveLoginRequest'
     | 'page'
     | 'setupPlugins'
     | 'systemFeature'
@@ -223,9 +217,6 @@ export function useWorkbenchContent(
     | 'testContentOpen'
     | 'testMinimized'
     | 'setTestMinimized'
-    | 'liveContentOpen'
-    | 'liveMinimized'
-    | 'setLiveMinimized'
     | 'pm2LogsOpen'
     | 'pm2LogsMinimized'
     | 'pm2ProcessesOpen'
@@ -313,8 +304,7 @@ export function useWorkbenchContent(
     queueConfigSave,
     updateFileContent,
     openApp,
-    openTest,
-    openLive
+    openTest
   }: Pick<
     ReturnType<typeof useRobotActions>,
     | 'refreshConfigDraft'
@@ -322,7 +312,6 @@ export function useWorkbenchContent(
     | 'updateFileContent'
     | 'openApp'
     | 'openTest'
-    | 'openLive'
   >,
   {
     report,
@@ -530,7 +519,6 @@ export function useWorkbenchContent(
           pm2Running={Boolean(pm2Status?.running)}
           onSaveLogin={saveRuntimeLogin}
           onSavePackageConfig={savePackageConfig}
-          liveLoginRequest={liveLoginRequest}
           developerMode={developerMode}
         />
       )}
@@ -750,14 +738,6 @@ export function useWorkbenchContent(
     setTestMinimized
   )
   addOpenWindow(
-    'live',
-    liveContentOpen,
-    liveMinimized,
-    '在线聊天',
-    <MessageSquare />,
-    setLiveMinimized
-  )
-  addOpenWindow(
     'pm2Logs',
     pm2LogsOpen,
     pm2LogsMinimized,
@@ -901,10 +881,6 @@ export function useWorkbenchContent(
         onOpenTest={() => {
           closeMenu?.()
           void openTest()
-        }}
-        onOpenLive={() => {
-          closeMenu?.()
-          void openLive()
         }}
         onPage={nextPage => {
           closeMenu?.()

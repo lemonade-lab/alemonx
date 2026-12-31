@@ -44,16 +44,7 @@ export function useRobotActions(
     setTestContentOpen,
     setTestMinimized,
     activateFloatingWindow,
-    markUserNavigation,
     setPage,
-    setSection,
-    setLiveLoginRequest,
-    setLivePortValue,
-    setLivePortDialog,
-    setLiveContentOpen,
-    setLiveMinimized,
-    livePortValue,
-    setLivePortBusy,
     navigationFromURL
   }: Pick<
     ReturnType<typeof useWorkbenchSession>,
@@ -90,24 +81,14 @@ export function useRobotActions(
     | 'setTestContentOpen'
     | 'setTestMinimized'
     | 'activateFloatingWindow'
-    | 'markUserNavigation'
     | 'setPage'
-    | 'setSection'
-    | 'setLiveLoginRequest'
-    | 'setLivePortValue'
-    | 'setLivePortDialog'
-    | 'setLiveContentOpen'
-    | 'setLiveMinimized'
-    | 'livePortValue'
-    | 'setLivePortBusy'
     | 'navigationFromURL'
   >,
   {
-    openWorkbenchBrowserPage,
-    closeTemporaryContentPage
+    openWorkbenchBrowserPage
   }: Pick<
     ReturnType<typeof useWorkbenchTools>,
-    'openWorkbenchBrowserPage' | 'closeTemporaryContentPage'
+    'openWorkbenchBrowserPage'
   >,
   { defaultPage }: Pick<Props, 'defaultPage'>
 ) {
@@ -603,59 +584,6 @@ export function useRobotActions(
       return false
     }
   }
-  const requestLiveLogin = () => {
-    markUserNavigation()
-    closeTemporaryContentPage()
-    setPage('robot')
-    setSection('runtime')
-    setLiveLoginRequest(value => value + 1)
-  }
-  const openLive = async () => {
-    if (!root) return
-    try {
-      const info = await loadTestPort(root, true).unwrap()
-      if (!info.configured) {
-        setLivePortValue(String(info.port))
-        setLivePortDialog(true)
-        return
-      }
-      // Open the chat window even when the CBP endpoint is temporarily
-      // unreachable. Its own connection state explains what is wrong, while
-      // attempting to start again here conflicts with an existing robot
-      // process and prevents the user from seeing the chat window at all.
-      if (openNativeRobotTool('live', root)) return
-      setLiveContentOpen(true)
-      setLiveMinimized(false)
-      activateFloatingWindow('live')
-    } catch (reason) {
-      showOperationNotice(
-        operationErrorMessage(reason, '在线聊天不可用。'),
-        'error'
-      )
-    }
-  }
-  const confirmLivePort = async () => {
-    if (!root) return
-    const port = Number(livePortValue.trim())
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      showOperationNotice('CBP 服务端口应为 1-65535 之间的整数。', 'warning')
-      return
-    }
-    setLivePortBusy(true)
-    try {
-      await queueConfigSave(root, () => saveTestPort({ root, port }).unwrap())
-      await refreshConfigDraft()
-      setLivePortDialog(false)
-      requestLiveLogin()
-    } catch (reason) {
-      showOperationNotice(
-        operationErrorMessage(reason, 'CBP 服务端口保存失败。'),
-        'error'
-      )
-    } finally {
-      setLivePortBusy(false)
-    }
-  }
   const refreshConfigDraft = async () => {
     if (!root) return
     const result = await readRobotFile(
@@ -681,11 +609,9 @@ export function useRobotActions(
     updateFileContent,
     openApp,
     openTest,
-    openLive,
     dismissOperationNotice,
     stopLoginRobot,
     confirmAppPort,
-    confirmTestPort,
-    confirmLivePort
+    confirmTestPort
   } as const
 }

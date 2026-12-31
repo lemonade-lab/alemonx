@@ -129,24 +129,6 @@ export type LocalPackageStash = {
   createdAt: number
   message: string
 }
-export type RobotChatRecordSummary = {
-  root: string
-  messages: number
-  tools: number
-  lastActivity: number
-  bytes: number
-}
-export type RobotChatSnapshot = {
-  savedAt: number
-  events: unknown[]
-  tools: unknown[]
-  drafts: Record<string, string>
-  favorites: unknown[]
-  contacts: unknown[]
-  spaces: unknown[]
-  openedConversationIds: string[]
-  preferences: unknown
-}
 export type ProjectRuntime = 'node' | 'bun'
 export type RuntimeSwitchPlan = {
   current: ProjectRuntime

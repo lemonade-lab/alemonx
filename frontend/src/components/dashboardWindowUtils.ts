@@ -15,7 +15,6 @@ export type RobotWindowName =
   | 'robot-app'
   | 'pm2-processes'
   | 'test'
-  | 'live'
 
 export function openNativeRobotTool(
   name: Exclude<RobotWindowName, 'robot-app'> | 'environment' | 'tasks',

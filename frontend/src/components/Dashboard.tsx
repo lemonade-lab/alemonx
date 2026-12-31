@@ -13,7 +13,7 @@ import { DeferredPanel } from './DeferredPanel'
 import { SidebarWindow } from './SidebarWindow'
 import { setProject as setGuideProject } from '../store/guideStore'
 import { InvalidDirectoryDialog } from './InvalidWorkspace'
-import { TestCenterWindow, LiveChatWindow } from './WorkbenchChatWindows'
+import { TestCenterWindow } from './TestCenterWindow'
 import { ServiceWebviewWindow } from './ServiceWebviewWindow'
 import { openNativeRobotTool } from './dashboardWindowUtils'
 import { useWorkbenchSession } from '../features/workbench/useWorkbenchSession'
@@ -92,10 +92,6 @@ export function Dashboard({
     activateFloatingWindow,
     setTestMinimized,
     setTestContentOpen,
-    liveContentOpen,
-    liveMinimized,
-    setLiveMinimized,
-    setLiveContentOpen,
     foregroundLogsOpen,
     foregroundLogsMinimized,
     markUserNavigation,
@@ -231,19 +227,6 @@ export function Dashboard({
             setTestMinimized(false)
             // 关闭仅断开测试台界面与 WebSocket；测试服务与机器人运行状态
             // 由用户在运行控制中显式管理，不能随窗口生命周期被停止。
-          }}
-        />
-      )}
-      {liveContentOpen && (
-        <LiveChatWindow
-          root={root}
-          minimized={liveMinimized}
-          zIndex={windowLayers.live}
-          onActivate={() => activateFloatingWindow('live')}
-          onMinimize={() => setLiveMinimized(true)}
-          onClose={() => {
-            setLiveContentOpen(false)
-            setLiveMinimized(false)
           }}
         />
       )}

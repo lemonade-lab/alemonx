@@ -86,7 +86,7 @@ func (a *auxiliaryWindows) openFromMessage(message string) {
 			revealWindow(a.mainWindow)
 		})
 		return
-	case "terminal", "foreground-logs", "pm2-logs", "robot-app", "pm2-processes", "test", "live", "tasks", "environment", "plugins", "plugin":
+	case "terminal", "foreground-logs", "pm2-logs", "robot-app", "pm2-processes", "test", "tasks", "environment", "plugins", "plugin":
 		params, err := url.ParseQuery(section)
 		if err != nil {
 			return
@@ -102,8 +102,6 @@ func (a *auxiliaryWindows) openFromMessage(message string) {
 			title, width = "PM2 进程", 1050
 		case "test":
 			title, width = "机器人测试", 1180
-		case "live":
-			title, width = "在线聊天", 1180
 		case "tasks":
 			title, width = "任务记录", 1080
 		case "environment":
@@ -172,7 +170,7 @@ func (a *auxiliaryWindows) openFromMessage(message string) {
 			Frameless: runtime.GOOS == "windows",
 			Mac:       application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
 		})
-		if name == "terminal" || name == "browser" || name == "test" || name == "live" {
+		if name == "terminal" || name == "browser" || name == "test" {
 			window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 				event.Cancel()
 				window.Hide()

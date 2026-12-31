@@ -79,11 +79,6 @@ export function WorkbenchBody({
     setTestPortValue,
     setTestPortDialog,
     testPortBusy,
-    livePortDialog,
-    livePortValue,
-    setLivePortValue,
-    setLivePortDialog,
-    livePortBusy,
     directoryPickerOpen,
     setDirectoryPickerOpen,
     gitDestinationPickerOpen,
@@ -150,7 +145,7 @@ export function WorkbenchBody({
     robotListError,
     retryRobotList
   } = workbenchSession
-  const { confirmAppPort, confirmTestPort, confirmLivePort } = robotActions
+  const { confirmAppPort, confirmTestPort } = robotActions
   const { openAI, openExplorer, openAuxiliaryTool, syncEditedRobotFile } =
     workbenchTools
   const {
@@ -310,53 +305,6 @@ export function WorkbenchBody({
               </Button>
               <button className="primary-button" disabled={testPortBusy}>
                 {testPortBusy ? '保存中…' : '启动测试'}
-              </button>
-            </footer>
-          </form>
-        </Modal>
-        <Modal open={livePortDialog} ariaLabel="配置在线聊天端口">
-          <form
-            className="modal-surface grid w-full max-w-sm gap-4"
-            onSubmit={event => {
-              event.preventDefault()
-              void confirmLivePort()
-            }}
-            onMouseDown={event => event.stopPropagation()}
-          >
-            <header className="grid gap-1">
-              <strong className="text-sm text-ink-950">
-                配置 CBP 服务端口
-              </strong>
-              <span className="text-xs leading-5 text-slate-500">
-                在线聊天通过 AlemonJS 已登录机器人的 CBP
-                连接通信。保存后将打开登录并启动弹窗。
-              </span>
-            </header>
-            <label className="grid gap-1.5 text-xs font-medium text-slate-600">
-              CBP 服务端口（1-65535）
-              <TextInput
-                className="h-10 rounded-md border border-slate-300 px-3 text-sm text-slate-800 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-                value={livePortValue}
-                onChange={event => setLivePortValue(event.target.value)}
-                type="number"
-                min={1}
-                max={65535}
-                autoFocus
-              />
-            </label>
-            <footer className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                size="inherit"
-                type="button"
-
-                onClick={() => setLivePortDialog(false)}
-                disabled={livePortBusy}
-              >
-                取消
-              </Button>
-              <button className="primary-button" disabled={livePortBusy}>
-                {livePortBusy ? '保存中…' : '继续登录'}
               </button>
             </footer>
           </form>

@@ -1,7 +1,7 @@
 import { ExperimentalBadge } from './ExperimentalBadge'
 import { useId } from 'react'
 import cn from 'classnames'
-import { FlaskConical, GitBranch, MessageSquare, Monitor } from './icons'
+import { FlaskConical, GitBranch, Monitor } from './icons'
 import { ProjectNavigation } from './ProjectNavigation'
 import { useGitWorkspaceQuery } from '../store/workspaceApi'
 import {
@@ -26,7 +26,6 @@ export function ControlCard({
   testLaunching,
   onOpenApp,
   onOpenTest,
-  onOpenLive,
   onPage,
   onSection,
   onBuildMode,
@@ -49,7 +48,6 @@ export function ControlCard({
   testLaunching: boolean
   onOpenApp: () => void
   onOpenTest: () => void
-  onOpenLive: () => void
   onPage: (page: Page) => void
   onSection: (section: Section) => void
   onBuildMode: (mode: 'npm' | 'git') => void
@@ -192,15 +190,6 @@ export function ControlCard({
       disabled: testLaunching,
       onClick: onOpenTest
     },
-    {
-      id: 'live',
-      label: '聊天',
-      experimental: true,
-      accessibleLabel: '打开在线聊天',
-      title: '连接已登录机器人的 CBP 在线聊天',
-      icon: <MessageSquare className="size-3.5" />,
-      onClick: onOpenLive
-    }
   ]
   const quickActionButtons = quickActions.map(action => {
     const badgeId = action.experimental
@@ -302,7 +291,7 @@ export function ControlCard({
         {navigation}
         {project && (
           <footer
-            className="control-quick-actions grid-cols-3"
+            className="control-quick-actions grid-cols-2"
             title={project.path}
           >
             {quickActionButtons}

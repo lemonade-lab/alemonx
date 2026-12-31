@@ -680,9 +680,9 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(savedRobot).toBeVisible()
   const menu = page.getByRole('complementary', { name: '目录操作' })
   await expect(menu).toBeVisible()
-  await expect(menu.locator('footer').getByRole('button')).toHaveCount(3)
+  await expect(menu.locator('footer').getByRole('button')).toHaveCount(2)
   await expect(menu.getByRole('button', { name: '打开运维' })).toHaveCount(0)
-  for (const name of ['运行', '打开测试', '打开在线聊天']) {
+  for (const name of ['运行', '打开测试']) {
     const entry = menu.getByRole('button', { name, exact: true })
     await expect(entry).toHaveAccessibleDescription('实验版')
     await expect(entry.getByText('实验版', { exact: true })).toBeVisible()
@@ -721,13 +721,13 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(dropdown.getByRole('heading')).toHaveCount(0)
   await expect(dropdown.locator('.workbench-action-item')).toHaveText([
     '运行实验版', '配置', '背包', '插件', '连接', 'Git 管理', '应用',
-    '测试实验版', '聊天实验版'
+    '测试实验版'
   ])
-  for (const name of ['运行', '打开测试', '打开在线聊天']) {
+  for (const name of ['运行', '打开测试']) {
     await expect(dropdown.getByRole('button', { name, exact: true }))
       .toHaveAccessibleDescription('实验版')
   }
-  await expectMenuRowsAligned(dropdown, 9)
+  await expectMenuRowsAligned(dropdown, 8)
   const plugins = dropdown.getByRole('button', { name: '插件', exact: true })
   await plugins.click()
   await expect(dropdown).toBeHidden()

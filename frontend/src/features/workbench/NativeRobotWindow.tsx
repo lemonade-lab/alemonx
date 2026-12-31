@@ -4,10 +4,7 @@ import { DesktopWindow } from '../../components/DesktopWindow'
 import { SidebarWindow } from '../../components/SidebarWindow'
 import { useSetupPluginsQuery } from '../../store/workspaceApi'
 import { OperationTasksPage } from '../../components/OperationTasksPage'
-import {
-  TestCenterWindow,
-  LiveChatWindow
-} from '../../components/WorkbenchChatWindows'
+import { TestCenterWindow } from '../../components/TestCenterWindow'
 import {
   MiniBrowserWindow,
   NativeBrowserWindow,
@@ -47,7 +44,7 @@ export function NativeRobotWindow({
   )
   if (
     !root.trim() &&
-    ['terminal', 'test', 'live', 'pm2-logs', 'pm2-processes'].includes(name)
+    ['terminal', 'test', 'pm2-logs', 'pm2-processes'].includes(name)
   )
     return missingTarget
   if (name === 'terminal') {
@@ -77,8 +74,6 @@ export function NativeRobotWindow({
   }
   if (name === 'test')
     return <TestCenterWindow {...nativeRobotWindowProps} root={root} />
-  if (name === 'live')
-    return <LiveChatWindow {...nativeRobotWindowProps} root={root} />
   if (name === 'pm2-processes') return <NativePM2ProcessesWindow root={root} />
   if (name === 'browser') return <NativeBrowserWindow />
   if (name !== 'robot-app')

@@ -27,8 +27,7 @@ func desktopPreferenceKey(key string) bool {
 		return true
 	}
 	return strings.HasPrefix(key, "alx:plugin-webview:") ||
-		strings.HasPrefix(key, "alx:service-webview:") ||
-		(strings.HasPrefix(key, "alemonx:qq-live:v2:") && strings.HasSuffix(key, ":window"))
+		strings.HasPrefix(key, "alx:service-webview:")
 }
 
 func (p *desktopPreferences) ServeHTTP(w http.ResponseWriter, r *http.Request) {

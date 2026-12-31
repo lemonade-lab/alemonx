@@ -1,8 +1,8 @@
 {
-  "date": "2026-10-26",
-  "registeredRoutes": 161,
-  "authenticationRequests": 936,
-  "unsupportedMethodRequests": 161,
+  "date": "2027-01-01",
+  "registeredRoutes": 162,
+  "authenticationRequests": 942,
+  "unsupportedMethodRequests": 162,
   "routes": [
     {
       "path": "/api/v1/agent-archive/",
@@ -43,43 +43,37 @@
     {
       "path": "/api/v1/auth/accounts/",
       "handler": "authAccountHandler",
-      "handlerStatementCoverage": "23.8%",
+      "handlerStatementCoverage": "57.1%",
       "prefix": true
     },
     {
       "path": "/api/v1/auth/login",
       "handler": "authLoginHandler",
-      "handlerStatementCoverage": "69.2%",
+      "handlerStatementCoverage": "78.6%",
       "prefix": false
     },
     {
       "path": "/api/v1/auth/logout",
       "handler": "authLogoutHandler",
-      "handlerStatementCoverage": "60.0%",
+      "handlerStatementCoverage": "75.0%",
       "prefix": false
     },
     {
       "path": "/api/v1/auth/management",
       "handler": "authManagementHandler",
-      "handlerStatementCoverage": "66.7%",
+      "handlerStatementCoverage": "71.4%",
       "prefix": false
     },
     {
-      "path": "/api/v1/auth/roles",
-      "handler": "authRolesHandler",
-      "handlerStatementCoverage": "64.3%",
+      "path": "/api/v1/auth/password",
+      "handler": "authPasswordHandler",
+      "handlerStatementCoverage": "63.6%",
       "prefix": false
-    },
-    {
-      "path": "/api/v1/auth/roles/",
-      "handler": "authRoleHandler",
-      "handlerStatementCoverage": "23.8%",
-      "prefix": true
     },
     {
       "path": "/api/v1/auth/setup",
       "handler": "authSetupHandler",
-      "handlerStatementCoverage": "23.1%",
+      "handlerStatementCoverage": "21.4%",
       "prefix": false
     },
     {
@@ -103,7 +97,7 @@
     {
       "path": "/api/v1/browser/http/",
       "handler": "browserHTTPProxyHandler",
-      "handlerStatementCoverage": "82.1%",
+      "handlerStatementCoverage": "85.7%",
       "prefix": true
     },
     {
@@ -151,7 +145,7 @@
     {
       "path": "/api/v1/data/",
       "handler": "dataHandler",
-      "handlerStatementCoverage": "70.4%",
+      "handlerStatementCoverage": "74.7%",
       "prefix": true
     },
     {
@@ -163,7 +157,7 @@
     {
       "path": "/api/v1/dsh/",
       "handler": "dshHandler",
-      "handlerStatementCoverage": "27.1%",
+      "handlerStatementCoverage": "32.6%",
       "prefix": true
     },
     {
@@ -229,13 +223,13 @@
     {
       "path": "/api/v1/ops",
       "handler": "opsHandler",
-      "handlerStatementCoverage": "22.5%",
+      "handlerStatementCoverage": "75.0%",
       "prefix": false
     },
     {
       "path": "/api/v1/ops/",
       "handler": "opsHandler",
-      "handlerStatementCoverage": "22.5%",
+      "handlerStatementCoverage": "75.0%",
       "prefix": true
     },
     {
@@ -247,7 +241,7 @@
     {
       "path": "/api/v1/projects",
       "handler": "projectsHandler",
-      "handlerStatementCoverage": "20.0%",
+      "handlerStatementCoverage": "13.6%",
       "prefix": false
     },
     {
@@ -301,7 +295,7 @@
     {
       "path": "/api/v1/robot",
       "handler": "robotHandler",
-      "handlerStatementCoverage": "30.0%",
+      "handlerStatementCoverage": "25.0%",
       "prefix": false
     },
     {
@@ -313,37 +307,25 @@
     {
       "path": "/api/v1/robot/app/",
       "handler": "robotAppHandler",
-      "handlerStatementCoverage": "37.5%",
+      "handlerStatementCoverage": "63.0%",
       "prefix": true
     },
     {
       "path": "/api/v1/robot/apps",
       "handler": "robotAppsHandler",
-      "handlerStatementCoverage": "17.4%",
-      "prefix": false
-    },
-    {
-      "path": "/api/v1/robot/chat/history",
-      "handler": "robotChatHistoryHandler",
-      "handlerStatementCoverage": "100.0%",
-      "prefix": false
-    },
-    {
-      "path": "/api/v1/robot/chat/media",
-      "handler": "robotChatMediaHandler",
-      "handlerStatementCoverage": "83.3%",
-      "prefix": false
-    },
-    {
-      "path": "/api/v1/robot/chat/summary",
-      "handler": "robotChatSummaryHandler",
-      "handlerStatementCoverage": "70.0%",
+      "handlerStatementCoverage": "11.8%",
       "prefix": false
     },
     {
       "path": "/api/v1/robot/console",
       "handler": "robotConsoleHandler",
       "handlerStatementCoverage": "53.8%",
+      "prefix": false
+    },
+    {
+      "path": "/api/v1/robot/diagnostics",
+      "handler": "robotDiagnosticsHandler",
+      "handlerStatementCoverage": "42.6%",
       "prefix": false
     },
     {
@@ -361,7 +343,7 @@
     {
       "path": "/api/v1/robot/git-clone",
       "handler": "robotGitCloneHandler",
-      "handlerStatementCoverage": "9.4%",
+      "handlerStatementCoverage": "6.2%",
       "prefix": false
     },
     {
@@ -401,18 +383,6 @@
       "prefix": false
     },
     {
-      "path": "/api/v1/robot/live/",
-      "handler": "robotLiveHandler",
-      "handlerStatementCoverage": "68.4%",
-      "prefix": true
-    },
-    {
-      "path": "/api/v1/robot/live/upload",
-      "handler": "robotLiveUploadHandler",
-      "handlerStatementCoverage": "100.0%",
-      "prefix": false
-    },
-    {
       "path": "/api/v1/robot/login",
       "handler": "robotLoginHandler",
       "handlerStatementCoverage": "25.0%",
@@ -428,6 +398,12 @@
       "path": "/api/v1/robot/master",
       "handler": "robotMasterAuthorizationHandler",
       "handlerStatementCoverage": "18.8%",
+      "prefix": false
+    },
+    {
+      "path": "/api/v1/robot/monitoring",
+      "handler": "robotMonitoringHandler",
+      "handlerStatementCoverage": "16.0%",
       "prefix": false
     },
     {
@@ -493,7 +469,7 @@
     {
       "path": "/api/v1/robot/packages/git-clone",
       "handler": "robotPackageGitCloneHandler",
-      "handlerStatementCoverage": "9.7%",
+      "handlerStatementCoverage": "6.1%",
       "prefix": false
     },
     {
@@ -517,7 +493,7 @@
     {
       "path": "/api/v1/robot/packages/upload",
       "handler": "robotPackageUploadHandler",
-      "handlerStatementCoverage": "100.0%",
+      "handlerStatementCoverage": "61.1%",
       "prefix": false
     },
     {
@@ -553,13 +529,13 @@
     {
       "path": "/api/v1/robot/pm2-processes/stream",
       "handler": "robotPM2ProcessesStreamHandler",
-      "handlerStatementCoverage": "6.5%",
+      "handlerStatementCoverage": "6.2%",
       "prefix": false
     },
     {
       "path": "/api/v1/robot/pm2-registration",
       "handler": "robotPM2RegistrationHandler",
-      "handlerStatementCoverage": "12.8%",
+      "handlerStatementCoverage": "10.6%",
       "prefix": false
     },
     {
@@ -601,7 +577,13 @@
     {
       "path": "/api/v1/robot/runtime/repair",
       "handler": "robotRuntimeRepairHandler",
-      "handlerStatementCoverage": "23.8%",
+      "handlerStatementCoverage": "18.5%",
+      "prefix": false
+    },
+    {
+      "path": "/api/v1/robot/runtime/switch",
+      "handler": "robotRuntimeSwitchHandler",
+      "handlerStatementCoverage": "5.4%",
       "prefix": false
     },
     {
@@ -613,7 +595,13 @@
     {
       "path": "/api/v1/robot/tasks",
       "handler": "robotTasksHandler",
-      "handlerStatementCoverage": "16.1%",
+      "handlerStatementCoverage": "73.5%",
+      "prefix": false
+    },
+    {
+      "path": "/api/v1/robot/tasks/control",
+      "handler": "operationControlHandler",
+      "handlerStatementCoverage": "62.3%",
       "prefix": false
     },
     {
@@ -697,7 +685,7 @@
     {
       "path": "/api/v1/setup/plugins/",
       "handler": "setupPluginActionHandler",
-      "handlerStatementCoverage": "20.7%",
+      "handlerStatementCoverage": "20.1%",
       "prefix": true
     },
     {
@@ -753,6 +741,12 @@
       "handler": "setupPluginWebHandler",
       "handlerStatementCoverage": "5.4%",
       "prefix": true
+    },
+    {
+      "path": "/api/v1/system/bun",
+      "handler": "bunStatusHandler",
+      "handlerStatementCoverage": "75.0%",
+      "prefix": false
     },
     {
       "path": "/api/v1/system/capabilities",
@@ -817,13 +811,13 @@
     {
       "path": "/api/v1/system/dependency-sources",
       "handler": "dependencySourcesHandler",
-      "handlerStatementCoverage": "33.3%",
+      "handlerStatementCoverage": "32.4%",
       "prefix": false
     },
     {
       "path": "/api/v1/system/environment/install",
       "handler": "environmentInstallHandler",
-      "handlerStatementCoverage": "61.3%",
+      "handlerStatementCoverage": "75.9%",
       "prefix": false
     },
     {
@@ -835,19 +829,19 @@
     {
       "path": "/api/v1/system/mcp",
       "handler": "systemMCPHandler",
-      "handlerStatementCoverage": "75.0%",
+      "handlerStatementCoverage": "72.5%",
       "prefix": false
     },
     {
       "path": "/api/v1/system/network",
       "handler": "systemNetworkHandler",
-      "handlerStatementCoverage": "43.9%",
+      "handlerStatementCoverage": "37.7%",
       "prefix": false
     },
     {
       "path": "/api/v1/system/node/nvm",
       "handler": "nodeNVMHandler",
-      "handlerStatementCoverage": "7.3%",
+      "handlerStatementCoverage": "9.1%",
       "prefix": false
     },
     {
@@ -889,7 +883,7 @@
     {
       "path": "/api/v1/system/python",
       "handler": "pythonRuntimeHandler",
-      "handlerStatementCoverage": "21.6%",
+      "handlerStatementCoverage": "27.6%",
       "prefix": false
     },
     {
@@ -931,31 +925,31 @@
     {
       "path": "/api/v1/update",
       "handler": "updateHandler",
-      "handlerStatementCoverage": "21.4%",
+      "handlerStatementCoverage": "17.6%",
       "prefix": false
     },
     {
       "path": "/api/v1/update/apply",
       "handler": "applyUpdateHandler",
-      "handlerStatementCoverage": "6.8%",
+      "handlerStatementCoverage": "6.4%",
       "prefix": false
     },
     {
       "path": "/api/v1/update/download",
       "handler": "downloadUpdateHandler",
-      "handlerStatementCoverage": "8.3%",
+      "handlerStatementCoverage": "7.7%",
       "prefix": false
     },
     {
       "path": "/api/v1/update/load",
       "handler": "loadUpdateHandler",
-      "handlerStatementCoverage": "6.0%",
+      "handlerStatementCoverage": "5.7%",
       "prefix": false
     },
     {
       "path": "/api/v1/update/status",
       "handler": "updateStatusHandler",
-      "handlerStatementCoverage": "83.3%",
+      "handlerStatementCoverage": "73.3%",
       "prefix": false
     },
     {
@@ -968,6 +962,18 @@
       "path": "/api/v1/workspace/open",
       "handler": "workspaceOpenHandler",
       "handlerStatementCoverage": "56.0%",
+      "prefix": false
+    },
+    {
+      "path": "/api/v1/workspace/project-files",
+      "handler": "workspaceProjectFilesHandler",
+      "handlerStatementCoverage": "75.0%",
+      "prefix": false
+    },
+    {
+      "path": "/api/v1/workspace/robots",
+      "handler": "robotListHandler",
+      "handlerStatementCoverage": "68.8%",
       "prefix": false
     }
   ]

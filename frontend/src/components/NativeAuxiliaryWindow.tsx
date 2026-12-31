@@ -25,7 +25,6 @@ const windowNames: Record<AuxiliaryWindowName, string> = {
   'robot-app': '机器人应用',
   'pm2-processes': 'PM2 进程',
   'test': '机器人测试',
-  'live': '在线聊天',
   'tasks': '任务记录',
   'environment': '全局环境',
   'browser': '浏览器',

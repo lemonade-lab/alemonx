@@ -11,8 +11,6 @@ import {
   type LocalPackageStatus,
   type LocalPackageChange,
   type LocalPackageStash,
-  type RobotChatRecordSummary,
-  type RobotChatSnapshot,
   type GitDiff,
   type PackageManifest
 } from './contracts'
@@ -150,47 +148,6 @@ export const uploadRobotPackageEndpoint = /* @__PURE__ */ mutationEndpoint<
 })
 export const useUploadRobotPackageMutation = uploadRobotPackageEndpoint.useWrite
 
-export const robotChatHistoryEndpoint = /* @__PURE__ */ queryEndpoint<
-  { snapshot: RobotChatSnapshot | null },
-  string
->('robotChatHistory', {
-  query: root => `robot/chat/history?${new URLSearchParams({ root })}`
-})
-export const useRobotChatHistoryQuery = robotChatHistoryEndpoint.useRead
-export const useLazyRobotChatHistoryQuery = robotChatHistoryEndpoint.useLazy
-
-export const saveRobotChatHistoryEndpoint = /* @__PURE__ */ mutationEndpoint<
-  { ok: boolean },
-  { root: string; snapshot: RobotChatSnapshot }
->('saveRobotChatHistory', {
-  query: ({ root, snapshot }) => ({
-    url: 'robot/chat/history',
-    method: 'POST',
-    body: { root, snapshot }
-  })
-})
-export const useSaveRobotChatHistoryMutation =
-  saveRobotChatHistoryEndpoint.useWrite
-
-export const robotChatSummaryEndpoint = /* @__PURE__ */ queryEndpoint<
-  { items: RobotChatRecordSummary[] },
-  void
->('robotChatSummary', {
-  query: () => 'robot/chat/summary'
-})
-export const useRobotChatSummaryQuery = robotChatSummaryEndpoint.useRead
-
-export const clearRobotChatHistoryEndpoint = /* @__PURE__ */ mutationEndpoint<
-  { ok: boolean },
-  string
->('clearRobotChatHistory', {
-  query: root => ({
-    url: `robot/chat/history?${new URLSearchParams({ root })}`,
-    method: 'DELETE'
-  })
-})
-export const useClearRobotChatHistoryMutation =
-  clearRobotChatHistoryEndpoint.useWrite
 
 export const localPackageVersionsEndpoint = /* @__PURE__ */ queryEndpoint<
   LocalPackageVersions,
