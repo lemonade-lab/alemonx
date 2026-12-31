@@ -47,8 +47,10 @@ Runtime data is not kept in a named volume but in host directories next to the c
 
 | Host directory | Container path | Contents |
 | --- | --- | --- |
-| `./data` | `/data` | Workbench state: accounts, config, SQLite, download caches |
+| `./data` | `/root` | Workbench state: accounts, config, SQLite, download caches |
 | `./workspace` | `/app/workspace` | Unified workspace: templates, robots, bundled tools, system plugins |
+
+Yarn Classic caches packages in `/root/cache/yarn`. Keep the same `./data` mount when replacing a container to reuse this cache. The old `/app/.yarn_cache` directory is not migrated automatically. Native modules may still need separate downloads or compilation.
 
 The unified workspace inside the container is `/app/workspace`: on first start the embedded templates are materialized into its `templates/` directory (editable and persisted on the host under `./workspace`), and new robots land in `bots/` by default. The built-in Yarn is materialized into `packages/yarn`; The Docker image provides `/usr/local/bin/pm2`. The workbench prefers an installed PM2 in the robot directory. System plugins installed from the workbench or `alx plugin install` are written only to `plugins/`; the image-level `/app/plugins` directory is consulted only for compatibility and has lower priority than workspace plugins. Every system plugin receives a persistent default data directory at `store/<plugin ID>/`, which survives container replacement; for example, the QQ plugin should save downloaded components, sessions, and configuration in `store/alemonx-qq/`.
 

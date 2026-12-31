@@ -450,11 +450,11 @@ func (s *OperationEventStore) append(topic, kind string, data any, operations []
 	}
 	tx, err := s.db.Begin()
 	if err == nil && operations != nil {
-		if len(operations) > operationHistoryLimit {
-			operations = operations[:operationHistoryLimit]
-		}
 		_, err = tx.Exec(`DELETE FROM operation_snapshots`)
 		for position, item := range operations {
+			if position >= operationHistoryLimit && item.Status != "running" {
+				continue
+			}
 			if err != nil {
 				break
 			}

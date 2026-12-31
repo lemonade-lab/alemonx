@@ -1741,6 +1741,11 @@ func (Manager) scriptCommand(root, script string) (*exec.Cmd, error) {
 	if _, err := (Manager{}).EnsureRuntimeDependencies(root); err != nil {
 		return nil, err
 	}
+	return (Manager{}).PreparedScriptCommand(root, script)
+}
+
+// PreparedScriptCommand avoids repeating the install already performed by the launch task.
+func (Manager) PreparedScriptCommand(root, script string) (*exec.Cmd, error) {
 	if !(Manager{}).HasScript(root, script) {
 		return nil, fmt.Errorf("package.json 未配置 %q 启动脚本", script)
 	}
@@ -2551,6 +2556,9 @@ func packageVersionArgs(root, manager, version string) []string {
 }
 
 func runNamedPackageManager(root, manager string, args ...string) (string, error) {
+	if manager == "yarn" && len(args) > 0 && args[0] == "install" && !packagemanager.ModernYarn(root) {
+		args = append(args, "--mutex", "file")
+	}
 	command, notice := packageManagerCommand(root, manager, args...)
 	values := packageManagerEnvironment(root)
 	if filepath.Base(command.Path) == "npx" {
@@ -2642,7 +2650,15 @@ func runCommandOutput(root string, values map[string]string, combined, trim bool
 	if combined && systemnetwork.ManagedCommand(cmd) && packageCommandEntry(cmd) != "" {
 		diagnostic = &packageCommandOutput{started: started}
 		cmd.Stdout, cmd.Stderr = diagnostic, diagnostic
-		err = cmd.Run()
+		if progress, ok := ctx.Value(progressKey{}).(*PackageProgress); ok {
+			if err = cmd.Start(); err == nil {
+				finish := progress.track(diagnostic, cmd)
+				err = cmd.Wait()
+				finish()
+			}
+		} else {
+			err = cmd.Run()
+		}
 		raw = diagnostic.Bytes()
 	} else if combined {
 		raw, err = cmd.CombinedOutput()

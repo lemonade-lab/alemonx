@@ -76,3 +76,24 @@ func TestPackageTimeoutAdviceUsesObservedStage(t *testing.T) {
 		}
 	}
 }
+
+func TestPackageProgressSnapshot(t *testing.T) {
+	var progress PackageProgress
+	o := &packageCommandOutput{started: time.Now().Add(-time.Minute)}
+	cmd := exec.Command("yarn", "install")
+	finish := progress.track(o, cmd)
+	o.Write([]byte("[2/4] Fetching packages...\nhttps://secret:token@host/hidden\n"))
+	o.lastOutput = time.Now().Add(-40 * time.Second)
+	s := progress.Snapshot()
+	if !strings.Contains(s, "[2/4] Fetching packages") || !strings.Contains(s, "超过 30 秒") || strings.Contains(s, "secret") {
+		t.Fatal(s)
+	}
+	o.Write([]byte("[4/4] Building fresh packages...\n"))
+	if s = progress.Snapshot(); !strings.Contains(s, "[4/4]") || strings.Contains(s, "超过 30 秒") {
+		t.Fatal(s)
+	}
+	finish()
+	if progress.Snapshot() != "" {
+		t.Fatal("stale progress")
+	}
+}

@@ -1033,10 +1033,10 @@ aggregate-error@^4.0.1:
     clean-stack "^4.0.0"
     indent-string "^5.0.0"
 
-alemonjs@^2.1.153:
-  version "2.1.153"
-  resolved "https://registry.npmmirror.com/alemonjs/-/alemonjs-2.1.153.tgz#d42f88238b793508bd25ed45beed1e70fa1caa5f"
-  integrity sha512-psl2WSh+SKeelkj2g965LQF6bEbiJRlZek/sEtGcxjKXUajt4AvV2/QanAuA8711VUfIQ4EhwjJX1L6v/beiAg==
+alemonjs@^2.2.1:
+  version "2.2.1"
+  resolved "https://registry.npmmirror.com/alemonjs/-/alemonjs-2.2.1.tgz#ade806923284d5ed8501660a7740b0110bff2bb3"
+  integrity sha512-UjE7dwwnt9MOVMotgc+6L8KpgLIu1QTZdnNVnsOKzG2k0hl01V/jd5NL4LB1q6kwjuqrIAkOIyXe/gOs8wiz1A==
   dependencies:
     "@koa/cors" "^5.0.0"
     "@napi-rs/canvas" "0.1.80"

@@ -247,7 +247,9 @@ func (s *server) publishRobotEvent(event robotEvent) {
 	if !ok && s.operationEvents != nil {
 		return
 	}
-	s.events.publish(event)
+	if s.events != nil {
+		s.events.publish(event)
+	}
 }
 
 type developmentProcess struct {
@@ -845,6 +847,7 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 		}
 	}
 	s.pluginDevelopment = newPluginDevelopmentManager(plugins, filepath.Join(filepath.Dir(taskStore.TasksDir()), "setup-plugins", "development.json"))
+	s.pluginDevelopment.workbench = s
 	if opsStartupErr != nil {
 		log.Printf("监控 SQLite 初始化失败，已回退 JSON: %v", opsStartupErr)
 	}
@@ -4172,7 +4175,14 @@ func (s *server) robotHandler(w http.ResponseWriter, r *http.Request) {
 			result, err = s.robots.Write(input.Root, input.File, input.Content)
 		}
 	case http.MethodPost:
+		_, finish, release, scopeErr := s.beginRobotWork(r.Context(), input.Root, input.Action)
+		if scopeErr != nil {
+			writeError(w, http.StatusConflict, scopeErr.Error())
+			return
+		}
+		defer release()
 		result, err = s.robots.Run(input.Root, input.Action, input.Message, input.Package, input.Version, input.Tag, input.Token, input.Confirm == "true")
+		err = finish(err)
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "该操作暂不支持。")
 		return
@@ -4899,15 +4909,23 @@ func (s *server) robotPM2RegistrationHandler(w http.ResponseWriter, r *http.Requ
 			writeJSON(w, http.StatusOK, settings)
 			return
 		}
+		_, finish, release, scopeErr := s.beginRobotWork(r.Context(), root, "pm2-register")
+		if scopeErr != nil {
+			writeError(w, http.StatusConflict, scopeErr.Error())
+			return
+		}
+		defer release()
 		// Registering starts or reloads PM2, so it must follow the same
 		// foreground-stop and port-release guard as the normal PM2 action.
 		s.stopLocalForStart(root)
 		if info, portErr := s.robots.AppPort(root); portErr == nil && info.Configured && !s.autoPortEnabled(root) && !s.waitPortFreeOn(info.Port, 0) {
+			finish(errors.New("应用端口仍被占用"))
 			writeError(w, http.StatusConflict, "应用端口仍被占用；请停止当前机器人自己的进程后重试。")
 			return
 		}
 		startedAt := time.Now()
 		result, err := s.robots.RegisterPM2(root, input.Settings, input.Overwrite)
+		err = finish(err)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
@@ -5293,7 +5311,14 @@ func (s *server) robotRuntimeRepairHandler(w http.ResponseWriter, r *http.Reques
 		if input.Mode != "" {
 			mode = input.Mode
 		}
+		_, finish, release, scopeErr := s.beginRobotWork(r.Context(), input.Root, "runtime-repair")
+		if scopeErr != nil {
+			writeError(w, http.StatusConflict, scopeErr.Error())
+			return
+		}
+		defer release()
 		result, err := s.robots.ApplyRuntimeRepair(input.Root, mode, input.ConfirmOverrides)
+		err = finish(err)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "repair": result})
 			return
@@ -5431,8 +5456,15 @@ func (s *server) robotTasksHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, item := range s.operations {
 			if item.ID == id {
-				writeJSON(w, http.StatusOK, item)
+				control := s.taskControls[id]
+				item.Steps = append([]operationStep(nil), item.Steps...)
 				s.mu.RUnlock()
+				if item.Status == "running" && control != nil && control.progress != nil {
+					if live := control.progress.Snapshot(); live != "" {
+						item.Output = live
+					}
+				}
+				writeJSON(w, http.StatusOK, item)
 				return
 			}
 		}
@@ -5557,7 +5589,7 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		return
 	}
 	if input.Action == "dev" || input.Action == "app" || input.Action == "app-open" {
-		release, err := robot.BeginOperation(requestContext, input.Root)
+		_, finish, release, err := s.beginRobotWork(requestContext, input.Root, "prepare-"+input.Action)
 		if err != nil {
 			reject(http.StatusConflict, err.Error())
 			return
@@ -5570,6 +5602,7 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		// changed workspace must not make beginners detour to a separate
 		// "install dependencies" button before they can run it.
 		dependencyOutput, dependencyErr := s.robots.EnsureRuntimeDependencies(input.Root)
+		dependencyErr = finish(dependencyErr)
 		if dependencyErr != nil {
 			reject(http.StatusBadRequest, dependencyErr.Error())
 			return
@@ -5603,10 +5636,11 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 				return
 			}
 		}
-		command, err := s.robots.DevelopmentCommand(input.Root)
+		script := "dev"
 		if input.Action == "app" || input.Action == "app-open" || readyKind == "test" {
-			command, err = s.robots.ForegroundCommand(input.Root)
+			script = "app"
 		}
+		command, err := s.robots.PreparedScriptCommand(input.Root, script)
 		// 应用 WebView 和测试沙盒是前台运行能力，不得隐式切换到开发模式。
 		// 测试入口请求 action=app 并携带 ready=test；应用入口保留 app-open
 		// 以表达“启动后打开窗口”，但运行记录统一标记为 app。
@@ -5700,6 +5734,8 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	progress := new(robot.PackageProgress)
+	ctx = robot.WithPackageProgress(ctx, progress)
 	release, scopeErr := robot.BeginOperation(ctx, input.Root)
 	if scopeErr != nil {
 		cancel()
@@ -5728,7 +5764,7 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		if s.taskControls == nil {
 			s.taskControls = map[string]*operationControl{}
 		}
-		s.taskControls[created.ID] = &operationControl{cancel: cancel, request: payload}
+		s.taskControls[created.ID] = &operationControl{progress: progress, cancel: cancel, request: payload}
 		s.mu.Unlock()
 	}
 	log.Printf("[ROBOT %s] 开始 action=%s root=%q", created.ID, created.Action, created.Root)
@@ -5808,11 +5844,13 @@ func (s *server) addOperation(created operationTask) {
 func (s *server) prependOperationLocked(created operationTask) {
 	s.operations = append([]operationTask{created}, s.operations...)
 	if len(s.operations) > operationHistoryLimit {
-		// Runtime and stop watchers still need the live rows of accepted MCP jobs.
+		// Never evict running work or its cancellation handle.
 		recent := s.operations[:operationHistoryLimit]
 		for _, task := range s.operations[operationHistoryLimit:] {
-			if task.Source == "mcp" && task.Status == "running" {
+			if task.Status == "running" {
 				recent = append(recent, task)
+			} else {
+				delete(s.taskControls, task.ID)
 			}
 		}
 		s.operations = recent
@@ -9404,6 +9442,8 @@ func (s *server) robotPackageGitCloneHandler(w http.ResponseWriter, r *http.Requ
 	}
 	created := operationTask{ID: "clone-package-" + time.Now().Format("20060102150405.000000000"), Root: input.Root, Path: target.Path, Action: "git-clone-package", Status: "running", Output: "正在启动 Git…", Progress: 0, CreatedAt: time.Now()}
 	ctx, cancel := context.WithCancel(context.Background())
+	progress := new(robot.PackageProgress)
+	ctx = robot.WithPackageProgress(ctx, progress)
 	release, scopeErr := robot.BeginOperation(ctx, input.Root)
 	if scopeErr != nil {
 		cancel()
@@ -9416,7 +9456,7 @@ func (s *server) robotPackageGitCloneHandler(w http.ResponseWriter, r *http.Requ
 	if s.taskControls == nil {
 		s.taskControls = map[string]*operationControl{}
 	}
-	s.taskControls[created.ID] = &operationControl{cancel: cancel, request: payload, path: "clone-package"}
+	s.taskControls[created.ID] = &operationControl{progress: progress, cancel: cancel, request: payload, path: "clone-package"}
 	s.mu.Unlock()
 
 	s.addOperation(created)
@@ -9718,7 +9758,14 @@ func (s *server) environmentInstallHandler(w http.ResponseWriter, r *http.Reques
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
+	ctx, finish, release, scopeErr := s.beginRobotWork(ctx, "", "environment-install:"+input.CheckID)
+	if scopeErr != nil {
+		writeError(w, http.StatusConflict, scopeErr.Error())
+		return
+	}
+	defer release()
 	output, installErr := install(ctx, input.CheckID)
+	installErr = finish(installErr)
 	if installErr != nil {
 		writeError(w, http.StatusBadRequest, installErr.Error())
 		return

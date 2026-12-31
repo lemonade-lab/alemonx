@@ -135,12 +135,13 @@ func (s *server) startRobotScript(root, script string) (operationTask, error) {
 	if _, err := s.robots.Validate(root); err != nil {
 		return operationTask{}, err
 	}
-	release, err := robot.BeginOperation(context.Background(), root)
+	_, finish, release, err := s.beginRobotWork(context.Background(), root, "prepare-script:"+script)
 	if err != nil {
 		return operationTask{}, err
 	}
 	defer release()
-	if _, err := s.robots.EnsureRuntimeDependencies(root); err != nil {
+	_, err = s.robots.EnsureRuntimeDependencies(root)
+	if err = finish(err); err != nil {
 		return operationTask{}, err
 	}
 	key := scriptProcessKey(root, script)
@@ -150,7 +151,7 @@ func (s *server) startRobotScript(root, script string) (operationTask, error) {
 	if running {
 		return operationTask{}, errors.New("该脚本已在运行。")
 	}
-	command, err := s.robots.ScriptCommand(root, script)
+	command, err := s.robots.PreparedScriptCommand(root, script)
 	if err != nil {
 		return operationTask{}, err
 	}

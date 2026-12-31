@@ -102,6 +102,7 @@ type pluginDevelopmentServiceView struct {
 }
 
 type pluginDevelopmentManager struct {
+	workbench *server
 	mu        sync.RWMutex
 	registry  *setupplugin.Registry
 	statePath string
@@ -252,7 +253,7 @@ func (m *pluginDevelopmentManager) start(id string) (pluginDevelopmentView, erro
 					break
 				}
 			}
-			process, err := startPluginDevelopmentCommand(plugin.Source, &service.Command, servicePort, store)
+			process, err := m.startPluginDevelopmentCommand(plugin.Source, &service.Command, servicePort, store)
 			if err != nil {
 				return startFailure(fmtDevelopmentError("启动服务 "+service.ID, err))
 			}
@@ -272,7 +273,7 @@ func (m *pluginDevelopmentManager) start(id string) (pluginDevelopmentView, erro
 		if err != nil {
 			return startFailure(err)
 		}
-		web, err = startPluginDevelopmentCommand(plugin.Source, plugin.Development.Web.Dev, port, store)
+		web, err = m.startPluginDevelopmentCommand(plugin.Source, plugin.Development.Web.Dev, port, store)
 		if err != nil {
 			return startFailure(fmtDevelopmentError("启动前端开发服务", err))
 		}
@@ -435,7 +436,7 @@ func (m *pluginDevelopmentManager) build(id string) (pluginDevelopmentView, erro
 	log := &pluginDevelopmentLog{}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	if err := ensurePluginDevelopmentDependencies(source); err != nil {
+	if err := m.prepareDependencies(source); err != nil {
 		m.mu.Lock()
 		if m.sessions[id] == session && session.operation == "构建" {
 			session.operation, session.state, session.lastError, session.updatedAt = "", previousState, err.Error(), time.Now()
@@ -581,11 +582,11 @@ func (m *pluginDevelopmentManager) saveLocked() {
 	_ = os.Rename(m.statePath+".new", m.statePath)
 }
 
-func startPluginDevelopmentCommand(source string, command *setupplugin.CommandSpec, port int, store string) (*pluginDevelopmentProcess, error) {
+func (m *pluginDevelopmentManager) startPluginDevelopmentCommand(source string, command *setupplugin.CommandSpec, port int, store string) (*pluginDevelopmentProcess, error) {
 	if command == nil {
 		return nil, errors.New("缺少开发命令")
 	}
-	if err := ensurePluginDevelopmentDependencies(source); err != nil {
+	if err := m.prepareDependencies(source); err != nil {
 		return nil, err
 	}
 	log := &pluginDevelopmentLog{}
@@ -736,7 +737,7 @@ func (m *pluginDevelopmentManager) superviseService(pluginID, serviceID, source 
 		if storeErr != nil {
 			return
 		}
-		restarted, err := startPluginDevelopmentCommand(source, &command, servicePort, store)
+		restarted, err := m.startPluginDevelopmentCommand(source, &command, servicePort, store)
 		if err == nil && declared != nil {
 			err = waitDevelopmentHTTP(declared.Port, declared.HealthPath, 30*time.Second)
 		}
@@ -1084,3 +1085,18 @@ func developmentViteHMRProxyPreamble(mount string) string {
 }
 
 var _ io.Writer = (*pluginDevelopmentLog)(nil)
+
+func (m *pluginDevelopmentManager) prepareDependencies(source string) error {
+	if m.workbench == nil {
+		return ensurePluginDevelopmentDependencies(source)
+	}
+	if _, err := os.Stat(filepath.Join(source, "package.json")); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	_, finish, release, err := m.workbench.beginRobotWork(context.Background(), source, "prepare-plugin")
+	if err != nil {
+		return err
+	}
+	defer release()
+	return finish(ensurePluginDevelopmentDependencies(source))
+}

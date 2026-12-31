@@ -2,12 +2,11 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"alemonx/internal/robot"
 )
 
 func (s *server) robotRuntimeSwitchHandler(w http.ResponseWriter, r *http.Request) {
@@ -37,18 +36,20 @@ func (s *server) robotRuntimeSwitchHandler(w http.ResponseWriter, r *http.Reques
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		release, err := robot.BeginOperation(r.Context(), input.Root)
+		ctx, finish, release, err := s.beginRobotWork(r.Context(), input.Root, "runtime-switch")
 		if err != nil {
 			writeError(w, http.StatusConflict, err.Error())
 			return
 		}
 		defer release()
 		if reason := s.runtimeSwitchRunningReason(input.Root); reason != "" {
+			finish(errors.New(reason))
 			writeError(w, http.StatusConflict, reason)
 			return
 		}
 		s.clearIdleRuntimeSwitchBridges(input.Root)
-		_, err = s.robots.ApplyRuntimeSwitch(r.Context(), input.Root, input.Target, input.Revision)
+		_, err = s.robots.ApplyRuntimeSwitch(ctx, input.Root, input.Target, input.Revision)
+		err = finish(err)
 		if err != nil {
 			writeError(w, http.StatusConflict, err.Error())
 			return

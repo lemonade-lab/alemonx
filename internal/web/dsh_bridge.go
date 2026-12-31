@@ -161,7 +161,14 @@ func (s *server) dshBridgePM2(w http.ResponseWriter, r *http.Request, runtime *d
 			writeError(w, http.StatusForbidden, "PM2 操作未获批准。")
 			return
 		}
-		output, err := s.pm2Guard.Run(r.Context(), root, action, "dsh:"+sessionID)
+		ctx, finish, release, scopeErr := s.beginRobotWork(r.Context(), root, "pm2-"+action)
+		if scopeErr != nil {
+			writeError(w, http.StatusConflict, scopeErr.Error())
+			return
+		}
+		defer release()
+		output, err := s.pm2Guard.Run(ctx, root, action, "dsh:"+sessionID)
+		err = finish(err)
 		if err != nil {
 			writeError(w, http.StatusConflict, "受管 PM2 操作失败。")
 			return

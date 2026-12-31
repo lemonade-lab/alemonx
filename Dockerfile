@@ -140,7 +140,7 @@ ENV HOME=/root \
     XDG_CACHE_HOME=/root/cache \
     ALX_WORKSPACE=/app/workspace \
     ALEMONJS_SETUP_ROOTS=/app/workspace \
-    YARN_CACHE_FOLDER=/app/.yarn_cache
+    YARN_CACHE_FOLDER=/root/cache/yarn
 
 EXPOSE 17390
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/alx-entrypoint", "/app/alx"]

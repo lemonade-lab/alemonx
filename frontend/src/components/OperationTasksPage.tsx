@@ -21,8 +21,8 @@ export function OperationTasksPage({
   sidebarLayout?: boolean
 }) {
   const { data, isFetching } = useRobotTasksQuery(undefined, {
-    // Task state is driven by SSE task events (invalidateTags); no polling.
-    pollingInterval: 0,
+    // Recover missed task events after a proxy or container reconnect.
+    pollingInterval: 10000,
     refetchOnMountOrArgChange: true
   })
   const [controlTask, { isLoading: controlling }] =
@@ -39,8 +39,8 @@ export function OperationTasksPage({
       setControlError(operationErrorMessage(reason, '任务操作失败，请重试。'))
     }
   }
-  const tasks = (Array.isArray(data) ? data : []).filter(
-    item => !root || !item.root || item.root === root
+  const tasks = [...(Array.isArray(data) ? data : [])].sort(
+    (a, b) => Number(b.status === 'running') - Number(a.status === 'running')
   )
   const [selected, setSelected] = useState(initialTaskId)
   const firstTask = tasks[0]?.id
@@ -67,34 +67,42 @@ export function OperationTasksPage({
     cancelled: '已取消',
     interrupted: '执行结果未知'
   }
-  const visibleTasks = tasks.slice(0, 20)
-  if (current && !visibleTasks.some(item => item.id === current.id))
-    visibleTasks.push(current)
   const label = (action: string) =>
     action.startsWith('setup:')
       ? `系统插件 · ${action.split(':').slice(-1)[0]}`
-      : ({
-          'install': '安装依赖',
-          'upgrade-alemon': '升级 AlemonJS 依赖',
-          'dependency-status': '检查依赖',
-          'dev': '开发启动',
-          'dev-stop': '停止开发模式',
-          'app': '前台运行',
-          'app-stop': '停止前台运行',
-          'pm2': '后台启动',
-          'pm2-stop': '停止 PM2',
-          'pm2-restart': '重启 PM2',
-          'pm2-reload': '重载 PM2',
-          'pm2-delete': '删除 PM2 进程',
-          'pm2-status': '查看 PM2 状态',
-          'pm2-logs': '查看 PM2 日志',
-          'install-package': '安装插件',
-          'uninstall-package': '卸载插件',
-          'install-connection': 'Yarn 安装连接包',
-          'uninstall-connection': 'Yarn 卸载连接包',
-          'git-release': 'GIT 发布',
-          'npm-publish': 'NPM 发布'
-        }[action] ?? action)
+      : action.startsWith('prepare-script:')
+        ? '脚本依赖 · ' + action.slice(15)
+        : ({
+            'prepare-app': '前台启动 · 安装依赖',
+            'prepare-app-open': '应用启动 · 安装依赖',
+            'prepare-dev': '开发启动 · 安装依赖',
+            'prepare-plugin': '插件开发 · 安装依赖',
+            'runtime-switch': '切换运行时',
+            'runtime-repair': '修复运行环境',
+            'pm2-register': '注册后台进程',
+            'remove-local-package': '移除本地插件',
+            'git-clone-package': '克隆插件仓库',
+            'install': '安装依赖',
+            'upgrade-alemon': '升级 AlemonJS 依赖',
+            'dependency-status': '检查依赖',
+            'dev': '开发启动',
+            'dev-stop': '停止开发模式',
+            'app': '前台运行',
+            'app-stop': '停止前台运行',
+            'pm2': '后台启动',
+            'pm2-stop': '停止 PM2',
+            'pm2-restart': '重启 PM2',
+            'pm2-reload': '重载 PM2',
+            'pm2-delete': '删除 PM2 进程',
+            'pm2-status': '查看 PM2 状态',
+            'pm2-logs': '查看 PM2 日志',
+            'install-package': '安装插件',
+            'uninstall-package': '卸载插件',
+            'install-connection': 'Yarn 安装连接包',
+            'uninstall-connection': 'Yarn 卸载连接包',
+            'git-release': 'GIT 发布',
+            'npm-publish': 'NPM 发布'
+          }[action] ?? action)
   return (
     <section className="workspace-content system-feature-page mx-auto max-w-215">
       {!sidebarLayout && (
@@ -107,15 +115,15 @@ export function OperationTasksPage({
               任务
             </strong>
             <span className="block truncate text-xs text-slate-400 dark:text-slate-500">
-              {root ? '当前机器人与系统操作' : '系统操作'}
+              全部机器人与系统操作
             </span>
           </div>
         </header>
       )}
-      {sidebarLayout && visibleTasks.length > 0 && (
+      {sidebarLayout && tasks.length > 0 && (
         <SidebarWindowSectionNav>
           <div className="sidebar-window-log-list" aria-label="任务列表">
-            {visibleTasks.map(item => (
+            {tasks.map(item => (
               <button
                 key={item.id}
                 className="sidebar-window-log-item"
@@ -141,6 +149,9 @@ export function OperationTasksPage({
                 <span className="min-w-0">
                   <strong>{label(item.action)}</strong>
                   <small>
+                    {item.root &&
+                      item.root !== root &&
+                      item.root.split(/[\\/]/).pop() + ' · '}
                     {taskStateLabel[item.status]}
                     {item.createdAt && ` · ${formatTaskTime(item.createdAt)}`}
                   </small>
@@ -153,12 +164,12 @@ export function OperationTasksPage({
       {!currentId && isFetching ? (
         <p className="m-0 text-xs text-slate-500">正在读取任务…</p>
       ) : !currentId ? (
-        <p className="m-0 text-xs text-slate-500">暂无与当前位置相关的任务。</p>
+        <p className="m-0 text-xs text-slate-500">暂无任务。</p>
       ) : (
         <div className="grid gap-3">
           {!sidebarLayout && (
             <div className="task-list grid gap-1">
-              {visibleTasks.map(item => (
+              {tasks.map(item => (
                 <button
                   key={item.id}
                   className={cn(
@@ -187,6 +198,9 @@ export function OperationTasksPage({
                   <span className="grid gap-0.5 text-slate-700 dark:text-slate-200">
                     {label(item.action)}
                     <small className="text-[11px] text-slate-400">
+                      {item.root &&
+                        item.root !== root &&
+                        item.root.split(/[\\/]/).pop() + ' · '}
                       {taskStateLabel[item.status]}
                     </small>
                   </span>
@@ -259,6 +273,11 @@ export function OperationTasksPage({
                 : current.canRetry) && (
                 <small className="px-0.5 text-xs text-slate-500">
                   请到对应功能页面操作此任务
+                </small>
+              )}
+              {current.root && !current.account && (
+                <small className="break-all text-xs text-(--theme-text-muted)">
+                  {current.root}
                 </small>
               )}
               {current.account && (

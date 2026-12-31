@@ -7,9 +7,12 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"alemonx/internal/robot"
 )
 
 type operationControl struct {
+	progress   *robot.PackageProgress
 	cancel     context.CancelFunc
 	path       string
 	cancelling bool
@@ -53,6 +56,11 @@ func (s *server) operationControlHandler(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		s.mu.Lock()
+		if s.taskControls[input.ID] != control || control.cancelling {
+			s.mu.Unlock()
+			writeError(w, 409, "任务已结束或正在取消。")
+			return
+		}
 		control.cancelling = true
 		s.mu.Unlock()
 		control.cancel()
