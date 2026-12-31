@@ -92,6 +92,8 @@ func (s *server) authGitHubHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
-	s.setAuthCookie(w, session)
+	if !s.setAuthCookie(w, r, session) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "account": account})
 }

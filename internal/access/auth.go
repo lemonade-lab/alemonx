@@ -22,6 +22,7 @@ import (
 const sessionDuration = 12 * time.Hour
 
 type Account struct {
+	SessionVersion int64     `json:"sessionVersion,omitempty"`
 	GitHubID       int64     `json:"githubId,omitempty"`
 	GitHubLogin    string    `json:"githubLogin,omitempty"`
 	Account        string    `json:"account"`
@@ -46,6 +47,7 @@ type Status struct {
 }
 
 type config struct {
+	Revoked   map[string]int64     `json:"revoked,omitempty"`
 	MCPGrants map[string]*MCPGrant `json:"mcpGrants,omitempty"`
 	Enabled   bool                 `json:"enabled"`
 	// Account and PasswordHash are retained solely to migrate the old
@@ -361,7 +363,7 @@ func (m *Manager) CreateAccount(account, password, confirmation string) (Account
 		return Account{}, fmt.Errorf("无法保护密码：%w", err)
 	}
 	now := time.Now()
-	value := Account{Account: account, PasswordHash: string(hash), Enabled: true, Created: now, Updated: now}
+	value := Account{SessionVersion: time.Now().UnixNano(), Account: account, PasswordHash: string(hash), Enabled: true, Created: now, Updated: now}
 	m.data.Accounts = append(m.data.Accounts, value)
 	if err := m.persist(); err != nil {
 		return Account{}, err
@@ -370,7 +372,16 @@ func (m *Manager) CreateAccount(account, password, confirmation string) (Account
 	return value, nil
 }
 
+func (m *Manager) ChangePassword(token, current, password, confirmation string) error {
+	_, err := m.updatePassword("", token, &current, &password, &confirmation)
+	return err
+}
+
 func (m *Manager) UpdateAccount(account string, password, confirmation *string) (Account, error) {
+	return m.updatePassword(account, "", nil, password, confirmation)
+}
+
+func (m *Manager) updatePassword(account, token string, current, password, confirmation *string) (Account, error) {
 	unlock, err := m.lockWrite()
 	if err != nil {
 		return Account{}, err
@@ -379,11 +390,24 @@ func (m *Manager) UpdateAccount(account string, password, confirmation *string) 
 	if err := m.reload(); err != nil {
 		return Account{}, err
 	}
+	if current != nil {
+		user, ok := m.tokenAccount(m.data, token)
+		if !m.data.Enabled || !ok {
+			return Account{}, errors.New("请重新登录")
+		}
+		if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(*current)) != nil {
+			return Account{}, errors.New("当前密码不正确")
+		}
+		if *current == *password {
+			return Account{}, errors.New("新密码不能与当前密码相同")
+		}
+		account = user.Account
+	}
 	index := accountIndex(m.data.Accounts, strings.TrimSpace(account))
 	if index < 0 {
 		return Account{}, errors.New("账户不存在")
 	}
-	if m.data.Accounts[index].SuperAdmin {
+	if current == nil && m.data.Accounts[index].SuperAdmin {
 		return Account{}, errors.New("超级管理员账户不能在此修改")
 	}
 	if password != nil {
@@ -398,8 +422,7 @@ func (m *Manager) UpdateAccount(account string, password, confirmation *string) 
 			return Account{}, fmt.Errorf("无法保护密码：%w", err)
 		}
 		m.data.Accounts[index].PasswordHash = string(hash)
-		m.data.Accounts[index].GitHubID = 0
-		m.data.Accounts[index].GitHubLogin = ""
+		m.data.Accounts[index].SessionVersion++
 	}
 	m.data.Accounts[index].Updated = time.Now()
 	if err := m.persist(); err != nil {
@@ -474,11 +497,63 @@ func (m *Manager) persist() error {
 	return os.Rename(file.Name(), m.path)
 }
 
+type sessionClaims struct {
+	Version int64  `json:"version,omitempty"`
+	Account string `json:"account"`
+	Expires int64  `json:"expires"`
+	ID      string `json:"id"`
+}
+
+// Logout revokes only this login, including across a workbench restart.
+func (m *Manager) Logout(token string) error {
+	if token == "" {
+		return nil
+	}
+	unlock, err := m.lockWrite()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err = m.reload(); err != nil {
+		return err
+	}
+	if _, ok := m.tokenAccount(m.data, token); !ok {
+		return nil
+	}
+	if m.data.Revoked == nil {
+		m.data.Revoked = make(map[string]int64)
+	}
+	now := time.Now()
+	for id, expires := range m.data.Revoked {
+		if expires <= now.Unix() {
+			delete(m.data.Revoked, id)
+		}
+	}
+	m.data.Revoked[revocationKey(strings.SplitN(token, ".", 2)[0])] = now.Add(sessionDuration).Unix()
+	return m.persist()
+}
+
+func revocationKey(payload string) string {
+	digest := sha256.Sum256([]byte(payload))
+	return base64.RawURLEncoding.EncodeToString(digest[:])
+}
+
+func sessionSignature(key []byte, encoded string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(encoded))
+	return mac.Sum(nil)
+}
+
 func (m *Manager) issueToken(data config, account string) (string, error) {
-	payload, err := json.Marshal(struct {
-		Account string `json:"account"`
-		Expires int64  `json:"expires"`
-	}{Account: account, Expires: time.Now().Add(sessionDuration).Unix()})
+	var nonce [24]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return "", err
+	}
+	index := accountIndex(data.Accounts, account)
+	if index < 0 {
+		return "", errors.New("账户不存在")
+	}
+	payload, err := json.Marshal(sessionClaims{Version: data.Accounts[index].SessionVersion, Account: account, Expires: time.Now().Add(sessionDuration).Unix(), ID: base64.RawURLEncoding.EncodeToString(nonce[:])})
 	if err != nil {
 		return "", err
 	}
@@ -487,9 +562,7 @@ func (m *Manager) issueToken(data config, account string) (string, error) {
 	if err != nil {
 		return "", errors.New("身份认证会话密钥无效")
 	}
-	mac := hmac.New(sha256.New, key)
-	_, _ = mac.Write([]byte(encoded))
-	return encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
+	return encoded + "." + base64.RawURLEncoding.EncodeToString(sessionSignature(key, encoded)), nil
 }
 
 func (m *Manager) tokenAccount(data config, token string) (Account, bool) {
@@ -501,25 +574,23 @@ func (m *Manager) tokenAccount(data config, token string) (Account, bool) {
 	if err != nil {
 		return Account{}, false
 	}
-	mac := hmac.New(sha256.New, key)
-	_, _ = mac.Write([]byte(parts[0]))
 	signature, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil || !hmac.Equal(signature, mac.Sum(nil)) {
+	if err != nil || !hmac.Equal(signature, sessionSignature(key, parts[0])) || data.Revoked[revocationKey(parts[0])] > time.Now().Unix() {
 		return Account{}, false
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
 		return Account{}, false
 	}
-	var value struct {
-		Account string `json:"account"`
-		Expires int64  `json:"expires"`
-	}
+	var value sessionClaims
 	if json.Unmarshal(payload, &value) != nil || value.Expires <= time.Now().Unix() {
 		return Account{}, false
 	}
 	index := accountIndex(data.Accounts, value.Account)
-	if index < 0 || !data.Accounts[index].Enabled {
+	if index < 0 || data.Accounts[index].SessionVersion != value.Version || !data.Accounts[index].Enabled {
+		return Account{}, false
+	}
+	if value.ID == "" {
 		return Account{}, false
 	}
 	return data.Accounts[index], true

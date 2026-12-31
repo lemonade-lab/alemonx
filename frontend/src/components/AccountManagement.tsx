@@ -1,3 +1,4 @@
+import { PasswordControl } from './PasswordControl'
 import { TextInput } from './ui/fields'
 import { useCallback, useEffect, useState } from 'react'
 import { Trash2, UserPlus, UsersRound } from './icons'
@@ -59,7 +60,7 @@ export function AccountManagementPage() {
     }
   }
   return (
-    <SettingsPage title="账户" description="新增和删除登录账户">
+    <SettingsPage title="账户" description="新增、删除登录账户或重置普通账户密码">
       {loading && <SettingsMessage>正在读取账户配置…</SettingsMessage>}
       {error && <SettingsMessage tone="error">{error}</SettingsMessage>}
       {data && (
@@ -125,7 +126,7 @@ export function AccountManagementPage() {
             <div className="grid gap-2">
               {data.accounts.map(item => (
                 <article
-                  className="account-row flex items-center justify-between gap-2 rounded-lg border border-(--theme-border-default) bg-(--theme-surface-raised) p-3"
+                  className="account-row flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--theme-border-default) bg-(--theme-surface-raised) p-3"
                   key={item.account}
                 >
                   <div className="flex items-center gap-2">
@@ -136,6 +137,7 @@ export function AccountManagementPage() {
                       {item.superAdmin ? '超级管理员' : '普通账户'}
                     </small>
                   </div>
+                  {!item.superAdmin && <PasswordControl target={item.account} />}
                   {!item.superAdmin && (
                     <Button
                       variant="icon"

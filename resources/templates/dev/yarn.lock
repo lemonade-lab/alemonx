@@ -2,27 +2,29 @@
 # yarn lockfile v1
 
 
-"@alemonjs/db@^0.0.21":
-  version "0.0.21"
-  resolved "https://registry.npmmirror.com/@alemonjs/db/-/db-0.0.21.tgz#f2f183486f470620833b0dd4ae6f19910571246f"
-  integrity sha512-2hlHS2c1+23We++9hNFuZvccSWtDwAePlX8ZdjjZZ77xwnLcMmpKG2/Q1LmZ1OAIUe/HFPRJBqjja10rrjEqvw==
+"@alemonjs/db@^0.0.28":
+  version "0.0.28"
+  resolved "https://registry.npmmirror.com/@alemonjs/db/-/db-0.0.28.tgz#de1c981c7473b654536836a52375d19fa01578da"
+  integrity sha512-vA1umUXkeS5k7gw9lzh+wOnNyTCm/Bxdmf1iBiNSkGI0XZ7V2slj3Ti1ehmGD3Rw1bpKUe5c6JjNtql8KXTCGQ==
   dependencies:
     dayjs "^1.11.13"
+    fast-xml-parser "5.11.2"
     ioredis "^5.4.1"
+    s3mini "1.0.3"
     sequelize "^6.33.0"
 
-"@alemonjs/onebot@^2.1.23":
-  version "2.1.23"
-  resolved "https://registry.npmmirror.com/@alemonjs/onebot/-/onebot-2.1.23.tgz#d7adef8ceea627b36c587a842aa83ddb49817705"
-  integrity sha512-Cu/nF67IbP3lXQbEjMc/SWA1MYtOl8JRRefbVuBY6Iu6kHtxTXBQMnlt6ylq1oHS+Hm7zUHHphSatHnG4vm1wQ==
+"@alemonjs/onebot@^2.1.26":
+  version "2.1.26"
+  resolved "https://registry.npmmirror.com/@alemonjs/onebot/-/onebot-2.1.26.tgz#b80ccfebb3c37d9e405edde3f6a7b5666cd4dc2a"
+  integrity sha512-8jOv84oBb8t+DRvpEQ1Jkxrh9ABT4QfltURr1uVCxViEjlit1TWGO9aeV3/Ix36DDwWAiLt2KCtnAEKpYmLPRw==
   dependencies:
     dayjs "^1.11.13"
     ws "^8.18.1"
 
-"@alemonjs/qq-bot@^2.1.37":
-  version "2.1.37"
-  resolved "https://registry.npmmirror.com/@alemonjs/qq-bot/-/qq-bot-2.1.37.tgz#eb64461ec8abbf2aaf1486a64656ef88f0eddc13"
-  integrity sha512-mxC8eALtfF8VmcqAdlaRdUULLtBpXmWTg2Dy+DMeThEXfYXiPI+MljCVyO56ztb6vq1bWu4ugjG0zX+ETHYbHg==
+"@alemonjs/qq-bot@^2.1.66":
+  version "2.1.66"
+  resolved "https://registry.npmmirror.com/@alemonjs/qq-bot/-/qq-bot-2.1.66.tgz#da95d9cbdfbdf70ecf6a0a31e4e11f9d0d4d6c13"
+  integrity sha512-wtukTYloOr8uxYUtKqNLRWDyhU6ckNCBI6s4RLSlbDWdAMqpve9lJH0Mito+JMFoOdIL+0YsY0Ct3cTc1r97tw==
   dependencies:
     "@noble/curves" "^1.7.0"
     axios "^1.4.0"
@@ -258,6 +260,72 @@
   resolved "https://registry.npmmirror.com/@leichtgewicht/ip-codec/-/ip-codec-2.0.5.tgz#4fc56c15c580b9adb7dc3c333a134e540b44bfb1"
   integrity sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw==
 
+"@napi-rs/canvas-android-arm64@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-android-arm64/-/canvas-android-arm64-0.1.80.tgz#2779ca5c8aaeb46c85eb72d29f1eb34efd46fb45"
+  integrity sha512-sk7xhN/MoXeuExlggf91pNziBxLPVUqF2CAVnB57KLG/pz7+U5TKG8eXdc3pm0d7Od0WreB6ZKLj37sX9muGOQ==
+
+"@napi-rs/canvas-darwin-arm64@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-darwin-arm64/-/canvas-darwin-arm64-0.1.80.tgz#638eaa2d0a2a373c7d15748743182718dcd95c4b"
+  integrity sha512-O64APRTXRUiAz0P8gErkfEr3lipLJgM6pjATwavZ22ebhjYl/SUbpgM0xcWPQBNMP1n29afAC/Us5PX1vg+JNQ==
+
+"@napi-rs/canvas-darwin-x64@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-darwin-x64/-/canvas-darwin-x64-0.1.80.tgz#bd6bc048dbd4b02b9620d9d07117ed93e6970978"
+  integrity sha512-FqqSU7qFce0Cp3pwnTjVkKjjOtxMqRe6lmINxpIZYaZNnVI0H5FtsaraZJ36SiTHNjZlUB69/HhxNDT1Aaa9vA==
+
+"@napi-rs/canvas-linux-arm-gnueabihf@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-linux-arm-gnueabihf/-/canvas-linux-arm-gnueabihf-0.1.80.tgz#ce6bfbeb19d9234c42df5c384e5989aa7d734789"
+  integrity sha512-eyWz0ddBDQc7/JbAtY4OtZ5SpK8tR4JsCYEZjCE3dI8pqoWUC8oMwYSBGCYfsx2w47cQgQCgMVRVTFiiO38hHQ==
+
+"@napi-rs/canvas-linux-arm64-gnu@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-linux-arm64-gnu/-/canvas-linux-arm64-gnu-0.1.80.tgz#3b7a7832fef763826fa5fb740d5757204e52607d"
+  integrity sha512-qwA63t8A86bnxhuA/GwOkK3jvb+XTQaTiVML0vAWoHyoZYTjNs7BzoOONDgTnNtr8/yHrq64XXzUoLqDzU+Uuw==
+
+"@napi-rs/canvas-linux-arm64-musl@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-linux-arm64-musl/-/canvas-linux-arm64-musl-0.1.80.tgz#d8ccd91f31d70760628623cd575134ada17690a3"
+  integrity sha512-1XbCOz/ymhj24lFaIXtWnwv/6eFHXDrjP0jYkc6iHQ9q8oXKzUX1Lc6bu+wuGiLhGh2GS/2JlfORC5ZcXimRcg==
+
+"@napi-rs/canvas-linux-riscv64-gnu@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-linux-riscv64-gnu/-/canvas-linux-riscv64-gnu-0.1.80.tgz#927a3b859a0e3c691beaf52a19bc4736c4ffc9b8"
+  integrity sha512-XTzR125w5ZMs0lJcxRlS1K3P5RaZ9RmUsPtd1uGt+EfDyYMu4c6SEROYsxyatbbu/2+lPe7MPHOO/0a0x7L/gw==
+
+"@napi-rs/canvas-linux-x64-gnu@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-linux-x64-gnu/-/canvas-linux-x64-gnu-0.1.80.tgz#25c0416bcedd6fadc15295e9afa8d9697232050c"
+  integrity sha512-BeXAmhKg1kX3UCrJsYbdQd3hIMDH/K6HnP/pG2LuITaXhXBiNdh//TVVVVCBbJzVQaV5gK/4ZOCMrQW9mvuTqA==
+
+"@napi-rs/canvas-linux-x64-musl@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-linux-x64-musl/-/canvas-linux-x64-musl-0.1.80.tgz#de85d644e09120a60996bbe165cc2efee804551b"
+  integrity sha512-x0XvZWdHbkgdgucJsRxprX/4o4sEed7qo9rCQA9ugiS9qE2QvP0RIiEugtZhfLH3cyI+jIRFJHV4Fuz+1BHHMg==
+
+"@napi-rs/canvas-win32-x64-msvc@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas-win32-x64-msvc/-/canvas-win32-x64-msvc-0.1.80.tgz#6bb95885d9377912d71f1372fc1916fb54d6ef0a"
+  integrity sha512-Z8jPsM6df5V8B1HrCHB05+bDiCxjE9QA//3YrkKIdVDEwn5RKaqOxCJDRJkl48cJbylcrJbW4HxZbTte8juuPg==
+
+"@napi-rs/canvas@0.1.80":
+  version "0.1.80"
+  resolved "https://registry.npmmirror.com/@napi-rs/canvas/-/canvas-0.1.80.tgz#53615bea56fd94e07331ab13caa7a39efc4914ab"
+  integrity sha512-DxuT1ClnIPts1kQx8FBmkk4BQDTfI5kIzywAaMjQSXfNnra5UFU9PwurXrl+Je3bJ6BGsp/zmshVVFbCmyI+ww==
+  optionalDependencies:
+    "@napi-rs/canvas-android-arm64" "0.1.80"
+    "@napi-rs/canvas-darwin-arm64" "0.1.80"
+    "@napi-rs/canvas-darwin-x64" "0.1.80"
+    "@napi-rs/canvas-linux-arm-gnueabihf" "0.1.80"
+    "@napi-rs/canvas-linux-arm64-gnu" "0.1.80"
+    "@napi-rs/canvas-linux-arm64-musl" "0.1.80"
+    "@napi-rs/canvas-linux-riscv64-gnu" "0.1.80"
+    "@napi-rs/canvas-linux-x64-gnu" "0.1.80"
+    "@napi-rs/canvas-linux-x64-musl" "0.1.80"
+    "@napi-rs/canvas-win32-x64-msvc" "0.1.80"
+
 "@napi-rs/wasm-runtime@^1.1.4":
   version "1.2.5"
   resolved "https://registry.npmmirror.com/@napi-rs/wasm-runtime/-/wasm-runtime-1.2.5.tgz#8c728c07e2543d80e55ccb34158c4ae9d6bd13e8"
@@ -276,6 +344,11 @@
   version "1.8.0"
   resolved "https://registry.npmmirror.com/@noble/hashes/-/hashes-1.8.0.tgz#cee43d801fcef9644b11b8194857695acd5f815a"
   integrity sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==
+
+"@nodable/entities@^3.0.1":
+  version "3.1.0"
+  resolved "https://registry.npmmirror.com/@nodable/entities/-/entities-3.1.0.tgz#2ab366e0e607fdef8d65c5d84c58d191812bbd4b"
+  integrity sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==
 
 "@oxc-project/types@=0.153.0":
   version "0.153.0"
@@ -960,19 +1033,22 @@ aggregate-error@^4.0.1:
     clean-stack "^4.0.0"
     indent-string "^5.0.0"
 
-alemonjs@^2.1.109:
-  version "2.1.109"
-  resolved "https://registry.npmmirror.com/alemonjs/-/alemonjs-2.1.109.tgz#1de7c218ad0d2a88ee985d4af32db8b03d442333"
-  integrity sha512-jolGbiaz4cFgbILOyjDaP2M8a3YZBYlKdiiXaJkLvC1U7LK3C/pdL7daOUvsngV292QyKa/bw1ecWS51twy1Hg==
+alemonjs@^2.1.153:
+  version "2.1.153"
+  resolved "https://registry.npmmirror.com/alemonjs/-/alemonjs-2.1.153.tgz#d42f88238b793508bd25ed45beed1e70fa1caa5f"
+  integrity sha512-psl2WSh+SKeelkj2g965LQF6bEbiJRlZek/sEtGcxjKXUajt4AvV2/QanAuA8711VUfIQ4EhwjJX1L6v/beiAg==
   dependencies:
     "@koa/cors" "^5.0.0"
+    "@napi-rs/canvas" "0.1.80"
     axios "^1.14.0"
+    caller-path "^4.0.0"
     commander "^13.1.0"
     cron "^4.4.0"
     cross-spawn "^7.0.6"
     file-type "21.0.0"
     flatted "^3.3.3"
     https-proxy-agent "^9.0.0"
+    image-size "2.0.4"
     koa "^3.0.1"
     koa-router "^14.0.0"
     lodash-es "^4.18.1"
@@ -980,6 +1056,8 @@ alemonjs@^2.1.109:
     mime-types "^3.0.1"
     public-ip "^7.0.1"
     qrcode "^1.5.4"
+    s3mini "1.0.3"
+    semver "^7.8.5"
     ws "^8.18.0"
     yaml "^2.5.1"
 
@@ -999,6 +1077,11 @@ ansis@^4.3.1:
   version "4.4.0"
   resolved "https://registry.npmmirror.com/ansis/-/ansis-4.4.0.tgz#da57640507ba67c95fcf1e7409c5b636b184aa35"
   integrity sha512-9k3v7xcHwgdO/DruxGIg4HtjvlAZlcnsX/mzqUb1t3NkYnl9kK2UJ+Gq0io+vQf7iT//BD/HB/NBkUR1LWxoeA==
+
+anynum@^1.0.1:
+  version "1.0.1"
+  resolved "https://registry.npmmirror.com/anynum/-/anynum-1.0.1.tgz#2aac00e08dfad3726c1d462e60dbc2f831659a44"
+  integrity sha512-N6//FLET/tXYNM/F6ABca1oH6fWB+KlTt909Le28WMDBk8oaT4vY17DCrwg2MvmuqUKt3Ni4N5dGJ/EoBgcO6A==
 
 ast-types@^0.13.4:
   version "0.13.4"
@@ -1037,11 +1120,6 @@ b4a@^1.6.4, b4a@^1.8.1, b4a@^1.9.0:
   version "1.9.0"
   resolved "https://registry.npmmirror.com/b4a/-/b4a-1.9.0.tgz#6336313b6e76b299c397afa68676ec6ebc788845"
   integrity sha512-dpfcF9fDNR6++cthXR67iyhgqWy9CBouAvIWhIntzBG6cvK/cnIPiZQjBwi/ZqjjBEDGfoNDtmB0kTjroOJ3pQ==
-
-balanced-match@^1.0.0:
-  version "1.0.2"
-  resolved "https://registry.npmmirror.com/balanced-match/-/balanced-match-1.0.2.tgz#e83e3a7e3f300b34cb9d87f615fa0cbf357690ee"
-  integrity sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==
 
 bare-events@^2.5.4, bare-events@^2.7.0:
   version "2.9.2"
@@ -1099,14 +1177,6 @@ boolbase@^1.0.0:
   version "1.0.0"
   resolved "https://registry.npmmirror.com/boolbase/-/boolbase-1.0.0.tgz#68dff5fbe60c51eb37725ea9e3ed310dcc1e776e"
   integrity sha512-JZOSA7Mo9sNGB8+UjSgzdLtokWAky1zbztM3WRLCbZ70/3cTANmQmOdR7y2g+J0e2WXywy1yS468tY+IruqEww==
-
-brace-expansion@^1.1.7:
-  version "1.1.21"
-  resolved "https://registry.npmmirror.com/brace-expansion/-/brace-expansion-1.1.21.tgz#edf4fab5c64d051aea5a8def49aba1c7522279f3"
-  integrity sha512-9zeA+KLZNNzglF2TPKRQEDyx6Yby7daAkuy8MiPzpXPsYDWi/DRM8jmwUDxokQjYqBpv5DgPiwD4h4ZZSy1Ujw==
-  dependencies:
-    balanced-match "^1.0.0"
-    concat-map "0.0.1"
 
 browserslist@^4.0.0, browserslist@^4.28.8, browserslist@^4.28.9:
   version "4.29.3"
@@ -1183,6 +1253,25 @@ call-bound@^1.0.2, call-bound@^1.0.4:
   dependencies:
     call-bind-apply-helpers "^1.0.2"
     get-intrinsic "^1.3.0"
+
+caller-callsite@^5.0.0:
+  version "5.0.0"
+  resolved "https://registry.npmmirror.com/caller-callsite/-/caller-callsite-5.0.0.tgz#e95f38263a0aa0c74ed339bc417ef5281647bdd5"
+  integrity sha512-l3+xZHsuNlFjchy1nl1kpQwi7PhKHgtQ7MOx5ijHwlouAjnwRNjq3AlxH8SGuWiF5XAhb/mSH+c90LIDFjJKtA==
+  dependencies:
+    callsites "^4.0.0"
+
+caller-path@^4.0.0:
+  version "4.0.0"
+  resolved "https://registry.npmmirror.com/caller-path/-/caller-path-4.0.0.tgz#6509f6ba633c9db306bb6de9e86295383aa1e1af"
+  integrity sha512-18JFq7TTe4+cDKsyZETRk/IS9Xka3dRcU9VWm1C6XlkAjKPSR2bskpDSUHVQw7gvef34bi1gltzmCxToUw1oQw==
+  dependencies:
+    caller-callsite "^5.0.0"
+
+callsites@^4.0.0:
+  version "4.2.0"
+  resolved "https://registry.npmmirror.com/callsites/-/callsites-4.2.0.tgz#98761d5be3ce092e4b9c92f7fb8c8eb9b83cadc8"
+  integrity sha512-kfzR4zzQtAE9PC7CzZsjl3aBNbXWuXiSeOCdLcPpBfGW8YuCqQHcRPFDbr/BPVmd3EEPVpuFzLyuT/cUhPr4OQ==
 
 camelcase@^5.0.0:
   version "5.3.1"
@@ -1298,11 +1387,6 @@ commander@^13.1.0:
   version "13.1.0"
   resolved "https://registry.npmmirror.com/commander/-/commander-13.1.0.tgz#776167db68c78f38dcce1f9b8d7b8b9a488abf46"
   integrity sha512-/rFeCpNJQbhSZjGVwO9RFV3xPqbnERS8MmIQzCtD/zl6gpJuV/bMLuN92oG3F7d8oDEHHRrujSXNUr8fpjntKw==
-
-concat-map@0.0.1:
-  version "0.0.1"
-  resolved "https://registry.npmmirror.com/concat-map/-/concat-map-0.0.1.tgz#d8a96bd77fd68df7793a73036a3ba0d5405d477b"
-  integrity sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==
 
 content-disposition@~0.5.2:
   version "0.5.4"
@@ -1457,11 +1541,6 @@ csstype@^3.2.2:
   version "3.2.3"
   resolved "https://registry.npmmirror.com/csstype/-/csstype-3.2.3.tgz#ec48c0f3e993e50648c86da559e2610995cf989a"
   integrity sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==
-
-cuint@^0.2.2:
-  version "0.2.2"
-  resolved "https://registry.npmmirror.com/cuint/-/cuint-0.2.2.tgz#408086d409550c2631155619e9fa7bcadc3b991b"
-  integrity sha512-d4ZVpCW31eWwCMe1YT3ur7mUDnTXbgwyzaL320DrcRT45rfjYxkt5QWLrmOJ+/UEAI2+fQgKe/fCjR8l4TpRgw==
 
 data-uri-to-buffer@^6.0.2:
   version "6.0.2"
@@ -1819,6 +1898,26 @@ fast-fifo@^1.3.2:
   resolved "https://registry.npmmirror.com/fast-fifo/-/fast-fifo-1.3.2.tgz#286e31de96eb96d38a97899815740ba2a4f3640c"
   integrity sha512-/d9sfos4yxzpwkDkuN7k2SqFKtYNmCTzgfEpz82x34IM9/zc8KGxQoXg1liNC/izpRM/MBdt44Nmx41ZWqk+FQ==
 
+fast-xml-builder@^1.2.0:
+  version "1.3.4"
+  resolved "https://registry.npmmirror.com/fast-xml-builder/-/fast-xml-builder-1.3.4.tgz#4b10b75291015ac82667c710e78380ea1affc495"
+  integrity sha512-BKUAe8H4sxOXpBILAojILqaAyQnqHvBRajhRAO+in9Qojq/4Moq4X3r8e29XcU+0rbyohDkflx7K4QZHtB9gpg==
+  dependencies:
+    path-expression-matcher "^1.6.2"
+    xml-naming "^0.3.0"
+
+fast-xml-parser@5.11.2:
+  version "5.11.2"
+  resolved "https://registry.npmmirror.com/fast-xml-parser/-/fast-xml-parser-5.11.2.tgz#0d4987adf4e7934af11d82a73b2841eca9928a42"
+  integrity sha512-R9iDuNrQYeQut46cn2r2wHKn4HYzVDvDm5J1wW+koZewykv0yuO2HChTYeZtrULyHIDM9cj9TUXloCsueCQUog==
+  dependencies:
+    "@nodable/entities" "^3.0.1"
+    fast-xml-builder "^1.2.0"
+    is-unsafe "^2.0.0"
+    path-expression-matcher "^1.6.2"
+    strnum "^2.4.2"
+    xml-naming "^0.3.0"
+
 fd-slicer@~1.1.0:
   version "1.1.0"
   resolved "https://registry.npmmirror.com/fd-slicer/-/fd-slicer-1.1.0.tgz#25c7c89cb1f9077f8891bbe61d8f390eae256f1e"
@@ -2151,6 +2250,11 @@ ieee754@^1.2.1:
   resolved "https://registry.npmmirror.com/ieee754/-/ieee754-1.2.1.tgz#8eb7a10a63fff25d15a57b001586d177d1b0d352"
   integrity sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==
 
+image-size@2.0.4:
+  version "2.0.4"
+  resolved "https://registry.npmmirror.com/image-size/-/image-size-2.0.4.tgz#bbc1933173e4ee1adbbdf9d4958ded15fdb710e3"
+  integrity sha512-QRUkFFsRV/6fuESxb9Vkq+a0LkSrgKXuc2NEqfikiXxxN/G3tjWt5EVUlMaImRBZRZK/jRBEbYvpPYZL8t08Zw==
+
 import-without-cache@^0.4.0:
   version "0.4.1"
   resolved "https://registry.npmmirror.com/import-without-cache/-/import-without-cache-0.4.1.tgz#8d0f656f2810be80753cc00f13af39e1cf2eff3e"
@@ -2256,6 +2360,11 @@ is-regexp@^3.0.0:
   version "3.1.0"
   resolved "https://registry.npmmirror.com/is-regexp/-/is-regexp-3.1.0.tgz#0235eab9cda5b83f96ac4a263d8c32c9d5ad7422"
   integrity sha512-rbku49cWloU5bSMI+zaRaXdQHXnthP6DZ/vLnfdSKyL4zUzuWnomtOEiZZOd+ioQ+avFo/qau3KPTc7Fjy1uPA==
+
+is-unsafe@^2.0.0:
+  version "2.0.4"
+  resolved "https://registry.npmmirror.com/is-unsafe/-/is-unsafe-2.0.4.tgz#19bd2daa13037db0692e7a922161c31930d88aaf"
+  integrity sha512-H9vAIRrT2wGRwuNu3aj9L7RbsMfNT5tFa0UdnXs+hEedXa6Ai8WiXlqdeRsp6KMrH111S+NwyBlYEwDpSgXhlQ==
 
 isexe@^2.0.0:
   version "2.0.0"
@@ -2558,40 +2667,39 @@ luxon@~3.7.0:
   resolved "https://registry.npmmirror.com/luxon/-/luxon-3.7.2.tgz#d697e48f478553cca187a0f8436aff468e3ba0ba"
   integrity sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==
 
-lvyjs-plugin-postcss@^0.1.0:
-  version "0.1.0"
-  resolved "https://registry.npmmirror.com/lvyjs-plugin-postcss/-/lvyjs-plugin-postcss-0.1.0.tgz#11cb98235118d476f1abb2932a3183a07e49e717"
-  integrity sha512-P4bi4KgjMxizK7+8G+lItMpOkJ6fpi3Qoe4qj6AiAWQ+XNYh0D8Oy3pKm+tDR3KUV0k9sjSI4tkCzAeLgoUzWA==
+lvyjs-plugin-postcss@^0.2.0:
+  version "0.2.0"
+  resolved "https://registry.npmmirror.com/lvyjs-plugin-postcss/-/lvyjs-plugin-postcss-0.2.0.tgz#4233c8ba5643021dc5266dcf7ff2e46dd11063fc"
+  integrity sha512-Qk7WjqCJjZZ10GglFvhfnLYcYQvQKLC8glF2HuZZv50YAKoYJFxWmPIh1qJQaetXw5AF7wLS0mvYJ0hL7TBZZA==
   dependencies:
     autoprefixer "^10.4.20"
-    chokidar "^5.0.0"
-    picomatch "^4.0.3"
     postcss "^8.4.47"
     postcss-import "^16.1.0"
     postcss-load-config "^6.0.1"
-    postcss-url "^10.1.3"
     tsx "^4.23.12"
 
-lvyjs-plugin-tailwindcss@^0.1.1:
-  version "0.1.1"
-  resolved "https://registry.npmmirror.com/lvyjs-plugin-tailwindcss/-/lvyjs-plugin-tailwindcss-0.1.1.tgz#d589e7ae2bf9180b91540bf20bb6ea76651b15fc"
-  integrity sha512-9DNUcTcc3WLlbYiWex8+G0yImIbV2UnvNdTJqO616pb+Iq6ZN4IKDyQSvzsMaC+mrpnidgTR4d49Xg+pEyxMTg==
+lvyjs-plugin-tailwindcss@^0.2.0:
+  version "0.2.0"
+  resolved "https://registry.npmmirror.com/lvyjs-plugin-tailwindcss/-/lvyjs-plugin-tailwindcss-0.2.0.tgz#0f6e3a294acb3c2416c53f753e8269a62f244d6d"
+  integrity sha512-J5smDvYVDtnUykh45FaEDQ6RNOu2TDBmJ+rNzbVD6akccT+fhrcfwxfqEB1urdSK5y2pI9hsMimwG00TOAog3g==
   dependencies:
+    "@jridgewell/remapping" "^2.3.5"
     "@tailwindcss/node" "^4.3.3"
     "@tailwindcss/oxide" "^4.3.3"
-    chokidar "^5.0.0"
-    picomatch "^4.0.3"
     postcss "^8.4.47"
     postcss-value-parser "^4.2.0"
 
-lvyjs@^0.3.1:
-  version "0.3.1"
-  resolved "https://registry.npmmirror.com/lvyjs/-/lvyjs-0.3.1.tgz#d1d9dd50f07f7cf3383b91de1c24520db14f748c"
-  integrity sha512-HE+x5ytmY/0/80pflhM1XanNU49MxCvGL3qDcLyHOZRQJWMwh/v++P7b4gN1p6dIknZ1ty9WLo4BETRT+WHR6A==
+lvyjs@^0.4.0:
+  version "0.4.0"
+  resolved "https://registry.npmmirror.com/lvyjs/-/lvyjs-0.4.0.tgz#4259491a31faad3d135e8a81dc01260a3e7b6231"
+  integrity sha512-ujkrTj353R8rcUifhAnqMgInPN/IYRwqNGHU4VmJUFjROt4TTaNCsw7isPiV/HrQezte5/2kCkEqx8SFhrP9/g==
   dependencies:
     "@jridgewell/remapping" "^2.3.5"
     chokidar "^5.0.0"
     esbuild "~0.28.0"
+    picomatch "^4.0.3"
+    postcss "^8.4.47"
+    postcss-value-parser "^4.2.0"
     tsdown "^0.22.14"
     tsx "^4.23.12"
     typescript "^7.0.2"
@@ -2602,13 +2710,6 @@ magic-string@^0.30.21:
   integrity sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==
   dependencies:
     "@jridgewell/sourcemap-codec" "^1.5.5"
-
-make-dir@~3.1.0:
-  version "3.1.0"
-  resolved "https://registry.npmmirror.com/make-dir/-/make-dir-3.1.0.tgz#415e967046b3a7f1d185277d84aa58203726a13f"
-  integrity sha512-g3FeP20LNwhALb/6Cz6Dd4F2ngze0jz7tbzrD2wAV+o9FeNHe4rL+yK2md0J/fiSf1sa1ADhXqi5+oVwOM/eGw==
-  dependencies:
-    semver "^6.0.0"
 
 math-intrinsics@^1.1.0:
   version "1.1.0"
@@ -2664,11 +2765,6 @@ mime-types@^3.0.0, mime-types@^3.0.1:
   dependencies:
     mime-db "^1.54.0"
 
-mime@~2.5.2:
-  version "2.5.2"
-  resolved "https://registry.npmmirror.com/mime/-/mime-2.5.2.tgz#6e3dc6cc2b9510643830e5f19d5cb753da5eeabe"
-  integrity sha512-tqkh47FzKeCPD2PUiPB6pkbMzsCasjxAfC62/Wap5qrUWcb+sFasXUC5I3gYM5iBM8v/Qpn4UK0x+j0iHyFPDg==
-
 mimic-response@^3.1.0:
   version "3.1.0"
   resolved "https://registry.npmmirror.com/mimic-response/-/mimic-response-3.1.0.tgz#2d1d59af9c1b129815accc2c46a022a5ce1fa3c9"
@@ -2678,13 +2774,6 @@ mimic-response@^4.0.0:
   version "4.0.0"
   resolved "https://registry.npmmirror.com/mimic-response/-/mimic-response-4.0.0.tgz#35468b19e7c75d10f5165ea25e75a5ceea7cf70f"
   integrity sha512-e5ISH9xMYU0DzrT+jl8q2ze9D6eWBto+I8CNpe+VI+K2J/F/k3PdkdTdz4wvGVH4NTpo+NRYTVIuMQEMMcsLqg==
-
-minimatch@^3.1.5:
-  version "3.1.5"
-  resolved "https://registry.npmmirror.com/minimatch/-/minimatch-3.1.5.tgz#580c88f8d5445f2bd6aa8f3cadefa0de79fbd69e"
-  integrity sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==
-  dependencies:
-    brace-expansion "^1.1.7"
 
 mitt@^3.0.1:
   version "3.0.1"
@@ -2824,6 +2913,11 @@ path-exists@^4.0.0:
   version "4.0.0"
   resolved "https://registry.npmmirror.com/path-exists/-/path-exists-4.0.0.tgz#513bdbe2d3b95d7762e8c1137efa195c6c61b5b3"
   integrity sha512-ak9Qy5Q7jYb2Wwcey5Fpvg2KoAc/ZIhLSLOSBmRmygPsGwkVVt0fZa0qrtMz+m6tJTAHfZQ8FnmB4MG4LWy7/w==
+
+path-expression-matcher@^1.6.2:
+  version "1.6.2"
+  resolved "https://registry.npmmirror.com/path-expression-matcher/-/path-expression-matcher-1.6.2.tgz#567c73c07197e9dcef24e90edcdc571056599168"
+  integrity sha512-enSlaiat05iasnzmgNxRj8reFdj3puY2QpNgP1aPIaVfT6nn9ICuPoFlKHk8EN22HcwewshO+mN2DGbkCEOtqQ==
 
 path-is-absolute@1.0.1:
   version "1.0.1"
@@ -3110,16 +3204,6 @@ postcss-unique-selectors@^8.0.4:
   dependencies:
     postcss-selector-parser "^7.1.5"
 
-postcss-url@^10.1.3:
-  version "10.1.4"
-  resolved "https://registry.npmmirror.com/postcss-url/-/postcss-url-10.1.4.tgz#bfcc82bc4994b218617e13a5f1d935cbcbe32a5d"
-  integrity sha512-/oBzyLOHQvXvVr/7bzZOFD5lYTy1nomVE4aMA9eY5KQsHfWLDIzb86q8XoUsmrj2xKoGYMAvd884EzJEQzuXIw==
-  dependencies:
-    make-dir "~3.1.0"
-    mime "~2.5.2"
-    minimatch "^3.1.5"
-    xxhashjs "~0.2.2"
-
 postcss-value-parser@^4.0.0, postcss-value-parser@^4.2.0:
   version "4.2.0"
   resolved "https://registry.npmmirror.com/postcss-value-parser/-/postcss-value-parser-4.2.0.tgz#723c09920836ba6d3e5af019f92bc0971c02e514"
@@ -3257,7 +3341,12 @@ react-dom@^19.2.5:
   dependencies:
     scheduler "^0.28.0"
 
-react@^19.0.0, react@^19.2.5:
+react@^19:
+  version "19.3.1"
+  resolved "https://registry.npmmirror.com/react/-/react-19.3.1.tgz#26e9523fc36ea06be5050ebb780249a133260ad7"
+  integrity sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==
+
+react@^19.2.5:
   version "19.3.0"
   resolved "https://registry.npmmirror.com/react/-/react-19.3.0.tgz#e20aa3a14687075ce863351b5878b0608c3fbfb2"
   integrity sha512-E8LUcbtBWt20bbl2YoHfx4ZDBdxVTfOKtCZn9cDSJ4l6/nuoApcpIBcj47t2wZoVX8g2ZHuMHbiShgCR1T5Sog==
@@ -3393,6 +3482,11 @@ rolldown@~1.2.0:
     "@rolldown/binding-win32-arm64-msvc" "1.2.13"
     "@rolldown/binding-win32-x64-msvc" "1.2.13"
 
+s3mini@1.0.3:
+  version "1.0.3"
+  resolved "https://registry.npmmirror.com/s3mini/-/s3mini-1.0.3.tgz#fa1c151ecf6eab0969ddcd88d7797739c7d179f8"
+  integrity sha512-BTwXpSRMApk+djyN2FS1ZzYWrMr9cCrasAdgQQIlr0sC2xCKF4cD/XsSkH8iSeLLwkjAadmPq1zp5w92T+S+6Q==
+
 safe-buffer@5.2.1, safe-buffer@~5.2.0:
   version "5.2.1"
   resolved "https://registry.npmmirror.com/safe-buffer/-/safe-buffer-5.2.1.tgz#1eaf9fa9bdb1fdd4ec75f58f9cdb4e6b7827eec6"
@@ -3422,15 +3516,15 @@ scheduler@^0.28.0:
   resolved "https://registry.npmmirror.com/scheduler/-/scheduler-0.28.0.tgz#03d3ca348aeaf8b7502f64468f217b27523f9695"
   integrity sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==
 
-semver@^6.0.0:
-  version "6.3.1"
-  resolved "https://registry.npmmirror.com/semver/-/semver-6.3.1.tgz#556d2ef8689146e46dcea4bfdd095f3434dffcb4"
-  integrity sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==
-
 semver@^7.5.4, semver@^7.7.4:
   version "7.8.5"
   resolved "https://registry.npmmirror.com/semver/-/semver-7.8.5.tgz#39b646037dd50c14fb451e7e4cac58ed8b863f69"
   integrity sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==
+
+semver@^7.8.5:
+  version "7.8.6"
+  resolved "https://registry.npmmirror.com/semver/-/semver-7.8.6.tgz#67c0cda133a3ceb6f70b803e67625bf969000424"
+  integrity sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==
 
 sequelize-pool@^7.1.0:
   version "7.1.0"
@@ -3613,6 +3707,13 @@ strip-ansi@^6.0.0, strip-ansi@^6.0.1:
   integrity sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==
   dependencies:
     ansi-regex "^5.0.1"
+
+strnum@^2.4.2:
+  version "2.5.1"
+  resolved "https://registry.npmmirror.com/strnum/-/strnum-2.5.1.tgz#6b2f52021fa47589c3cf643afd80032dfa312b78"
+  integrity sha512-UM4nTLWzQiDBseVxUGxN0wJzIk0UU89Qi7pKXz9qISo+lhviJikTuikBsK/oFRlpvYHvSdz0TVoLyQ+sEpYwxA==
+  dependencies:
+    anynum "^1.0.1"
 
 strtok3@^10.2.2:
   version "10.3.5"
@@ -3967,12 +4068,10 @@ ws@^8.13.0, ws@^8.18.0, ws@^8.18.1, ws@^8.20.0:
   resolved "https://registry.npmmirror.com/ws/-/ws-8.22.0.tgz#40f16e1d7588ac0575041be5c49b8eb261c28e73"
   integrity sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==
 
-xxhashjs@~0.2.2:
-  version "0.2.2"
-  resolved "https://registry.npmmirror.com/xxhashjs/-/xxhashjs-0.2.2.tgz#8a6251567621a1c46a5ae204da0249c7f8caa9d8"
-  integrity sha512-AkTuIuVTET12tpsVIQo+ZU6f/qDmKuRUcjaqR+OIvm+aCBsZ95i7UVY5WJ9TMsSaZ0DA2WxoZ4acu0sPH+OKAw==
-  dependencies:
-    cuint "^0.2.2"
+xml-naming@^0.3.0:
+  version "0.3.1"
+  resolved "https://registry.npmmirror.com/xml-naming/-/xml-naming-0.3.1.tgz#e6efc5a78844b95bad49132bd5d8a7d1e639e51a"
+  integrity sha512-EJ9yNAfjrIz2z7chbVlj4CD3HkPxXNPD6U6LzhKEfIFlRmEHtl7CN6C0qdPGL4hplTuj2wePPgIZN8aklE/2Og==
 
 y18n@^4.0.0:
   version "4.0.3"

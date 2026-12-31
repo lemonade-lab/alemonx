@@ -168,3 +168,103 @@ func TestGitHubBindingLifecycle(t *testing.T) {
 		t.Fatal("administrator recovery must invalidate the GitHub binding and old sessions")
 	}
 }
+
+func TestPasswordSessions(t *testing.T) {
+	m, err := NewAt(filepath.Join(t.TempDir(), "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := m.Enable("root", "old", "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = m.CreateAccount("user", "old", "old"); err != nil {
+		t.Fatal(err)
+	}
+	user, err := m.Login("user", "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := "old"
+	key, err := m.GitHubBindingKey(user, &old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.SetGitHubBinding(user, key, 123, "example"); err != nil {
+		t.Fatal(err)
+	}
+	if m.ChangePassword(admin, "wrong", "new", "new") == nil || m.ChangePassword(admin, "old", "new", "bad") == nil {
+		t.Fatal("invalid change accepted")
+	}
+	if err = m.ChangePassword(admin, "old", "new", "new"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Authenticate(admin) || !m.Authenticate(user) {
+		t.Fatal("session isolation")
+	}
+	if _, err = m.Login("root", "old"); err == nil {
+		t.Fatal("old password accepted")
+	}
+	admin, err = m.Login("root", "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.ChangePassword(user, "old", "next", "next"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Authenticate(user) {
+		t.Fatal("old user session accepted")
+	}
+	user, err = m.Login("user", "next")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = m.UpdateAccount("user", &old, &old); err != nil {
+		t.Fatal(err)
+	}
+	if m.Authenticate(user) || !m.Authenticate(admin) {
+		t.Fatal("reset isolation")
+	}
+	if _, _, err = m.LoginWithGitHub(123); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIndividualSessionRevocation(t *testing.T) {
+	m, err := NewAt(filepath.Join(t.TempDir(), "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := m.Enable("admin", "secret", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := m.Login("admin", "secret")
+	if err != nil || a == b {
+		t.Fatal("logins must be unique")
+	}
+	if err = m.Logout(a); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := NewAt(m.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reopened.Authenticate(a) || !reopened.Authenticate(b) {
+		t.Fatal("incorrect session after reopening")
+	}
+	if _, err = m.CreateAccount("member", "secret", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	c, err := m.Login("member", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := "newSecret"
+	if _, err = m.UpdateAccount("member", &next, &next); err != nil {
+		t.Fatal(err)
+	}
+	if m.Authenticate(c) || !m.Authenticate(b) {
+		t.Fatal("password change did not isolate account")
+	}
+}

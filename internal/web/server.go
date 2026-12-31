@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -978,6 +979,7 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 	mux.HandleFunc("/api/v1/auth/login", s.authLoginHandler)
 	mux.HandleFunc(authGitHubLoginPath, s.authGitHubHandler)
 	mux.HandleFunc(authGitHubBindingPath, s.authGitHubHandler)
+	mux.HandleFunc("/api/v1/auth/password", s.authPasswordHandler)
 	mux.HandleFunc("/api/v1/auth/logout", s.authLogoutHandler)
 	mux.HandleFunc("/api/v1/auth/management", s.authManagementHandler)
 	mux.HandleFunc("/api/v1/auth/accounts/", s.authAccountHandler)
@@ -1171,7 +1173,9 @@ const authCookieName = "alx_session"
 const authGitHubLoginPath = "/api/v1/auth/github/login"
 const authGitHubBindingPath = "/api/v1/auth/github/binding"
 
-func (s *server) authToken(r *http.Request) string {
+func (s *server) authToken(r *http.Request) string { return workbenchToken(r) }
+
+func workbenchToken(r *http.Request) string {
 	if authorization := strings.TrimSpace(r.Header.Get("Authorization")); authorization != "" {
 		parts := strings.Fields(authorization)
 		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") && parts[1] != "" {
@@ -1219,7 +1223,9 @@ func (s *server) authSetupHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	// Operations roles are created only after a project explicitly opts in to
 	// advanced operations. Authentication itself must not create incident data.
-	s.setAuthCookie(w, token)
+	if !s.setAuthCookie(w, r, token) {
+		return
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{"enabled": true, "account": strings.TrimSpace(input.Account), "token": token})
 }
 
@@ -1241,8 +1247,27 @@ func (s *server) authLoginHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
-	s.setAuthCookie(w, token)
+	if !s.setAuthCookie(w, r, token) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "account": strings.TrimSpace(input.Account), "token": token})
+}
+
+func (s *server) authPasswordHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "该操作暂不支持。")
+		return
+	}
+	var input struct{ CurrentPassword, Password, Confirmation string }
+	if json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&input) != nil {
+		writeError(w, http.StatusBadRequest, "密码信息无效。")
+		return
+	}
+	if err := s.auth.ChangePassword(s.authToken(r), input.CurrentPassword, input.Password, input.Confirmation); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	clearAuthSession(w)
 }
 
 func (s *server) authLogoutHandler(w http.ResponseWriter, r *http.Request) {
@@ -1250,6 +1275,16 @@ func (s *server) authLogoutHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "该操作暂不支持。")
 		return
 	}
+	if s.auth != nil {
+		if err := s.auth.Logout(s.authToken(r)); err != nil {
+			writeError(w, 500, "撤销登录会话失败，请重试。")
+			return
+		}
+	}
+	clearAuthSession(w)
+}
+
+func clearAuthSession(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: authCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": false})
 }
@@ -1339,8 +1374,17 @@ func (s *server) authAccountHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) setAuthCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{Name: authCookieName, Value: token, Path: "/", MaxAge: int((12 * time.Hour).Seconds()), HttpOnly: true, SameSite: http.SameSiteStrictMode})
+func (s *server) setAuthCookie(w http.ResponseWriter, r *http.Request, token string) bool {
+	// A successful browser account switch retires the previous login in this jar only.
+	if old, err := r.Cookie(authCookieName); err == nil && old.Value != token {
+		if err := s.auth.Logout(old.Value); err != nil {
+			writeError(w, 500, "切换账户失败，请重试。")
+			return false
+		}
+	}
+
+	http.SetCookie(w, &http.Cookie{Name: authCookieName, Value: token, Path: "/", MaxAge: int((12 * time.Hour).Seconds()), HttpOnly: true, Secure: r.TLS != nil || strings.HasPrefix(r.Header.Get("Origin"), "https://"), SameSite: http.SameSiteStrictMode})
+	return true
 }
 
 func (s *server) requireSuperAdmin(w http.ResponseWriter, r *http.Request) bool {
@@ -6976,6 +7020,36 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 	if token == "" {
 		token = robotAppToken(root)
 	}
+	if s.auth != nil {
+		identity, err := s.auth.Status(s.authToken(r))
+		if err != nil {
+			writeError(w, 500, "无法读取工作台账户。")
+			return
+		}
+		if identity.Enabled {
+			if !identity.Authenticated {
+				writeError(w, 401, "请先登录工作台。")
+				return
+			}
+			list, err := workspace.LoadRobots(s.robotListWorkspace(), identity.RobotScope)
+			if err != nil {
+				writeError(w, 500, "无法读取账户机器人列表。")
+				return
+			}
+			allowed := false
+			for _, entry := range list.Projects {
+				if workspace.SameRobotPath(root, entry.Path) {
+					root = entry.Path
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				writeError(w, 403, "当前账户无权访问该机器人。")
+				return
+			}
+		}
+	}
 	info, err := s.robots.AppPort(root)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -6999,6 +7073,10 @@ func serveRobotAppProxy(w http.ResponseWriter, r *http.Request, target *url.URL,
 	// Every rewritten link, base href and redirect targets this prefix so the
 	// root travels inside the URL path.
 	appPrefix := mount + token + "/"
+	// Keep the workbench credential out of upstream headers and cookie names.
+	scope := sha256.Sum256([]byte("robot-app:" + token + "\x00" + workbenchToken(r)))
+	namespace := sha256.Sum256(scope[:])
+	cookiePrefix := "alxrobot_" + base64.RawURLEncoding.EncodeToString(namespace[:]) + "."
 	proxy := &httputil.ReverseProxy{
 		Director: func(request *http.Request) {
 			request.URL.Scheme = target.Scheme
@@ -7016,10 +7094,13 @@ func serveRobotAppProxy(w http.ResponseWriter, r *http.Request, target *url.URL,
 			request.URL.RawPath = ""
 			request.Host = target.Host
 			restoreBrowserAuthorization(request.Header, token)
+			request.Header.Set("X-ALX-Session-Scope", hex.EncodeToString(scope[:]))
 			request.Header.Del("Accept-Encoding")
 			request.Header.Del("Cookie")
 			for _, cookie := range r.Cookies() {
-				if cookie.Name != authCookieName {
+				name, scoped := strings.CutPrefix(cookie.Name, cookiePrefix)
+				if scoped && name != "" && name != authCookieName {
+					cookie.Name = name
 					request.AddCookie(cookie)
 				}
 			}
@@ -7034,6 +7115,9 @@ func serveRobotAppProxy(w http.ResponseWriter, r *http.Request, target *url.URL,
 				response.Header.Del("Location")
 				defer response.Header.Set("Location", location)
 			}
+			// Login, session refresh and deletion all travel through JSON APIs.
+			// Scope cookies before the HTML-only rewrite, including on redirects.
+			isolateBrowserHTTPCookies(response, cookiePrefix, appPrefix)
 			modifyRobotAppResponse(response, target, appPrefix, r.URL.Path, r)
 			return nil
 		},

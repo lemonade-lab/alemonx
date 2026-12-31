@@ -102,6 +102,16 @@ func TestAccountRobotsAndMCPUseIsolatedLists(t *testing.T) {
 		t.Fatalf("Bob received Alice's robots: %+v", list.Projects)
 	}
 
+	proxyStatus := func(token string) int {
+		r := httptest.NewRequest(http.MethodGet, robotAppMount+robotAppToken(robotPath)+"/", nil)
+		r.AddCookie(&http.Cookie{Name: authCookieName, Value: token})
+		out := httptest.NewRecorder()
+		s.robotAppHandler(out, r)
+		return out.Code
+	}
+	if proxyStatus(bob) != 403 {
+		t.Fatal("robot proxy must enforce account list")
+	}
 	post := func(token, action string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		return request(s.systemMCPHandler, http.MethodPost, token, map[string]string{"action": action}, status)
@@ -268,6 +278,9 @@ func TestAccountRobotsAndMCPUseIsolatedLists(t *testing.T) {
 	}
 	call(aliceMCP, "alemonjs_list_robots", nil, 200)
 	request(s.authLogoutHandler, http.MethodPost, bob, nil, http.StatusOK)
+	if proxyStatus(bob) != 401 {
+		t.Fatal("logged out workbench session is still accepted")
+	}
 	call(bobMCP, "alemonjs_list_robots", nil, http.StatusOK)
 
 	s.shutdownMCP()
@@ -296,6 +309,10 @@ func TestAccountRobotsAndMCPUseIsolatedLists(t *testing.T) {
 	call(bobMCP, "alemonjs_list_robots", nil, http.StatusOK)
 	call(aliceMCP, "alemonjs_list_robots", nil, http.StatusOK)
 
+	bob, err = reopened.Login("bob", password)
+	if err != nil {
+		t.Fatal(err)
+	}
 	newKey := issueToken(bob, "rotate")
 	call(bobMCP, "alemonjs_list_robots", nil, http.StatusUnauthorized)
 	call(newKey, "alemonjs_list_robots", nil, http.StatusOK)

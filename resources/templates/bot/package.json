@@ -12,13 +12,13 @@
     "delete": "pm2 delete pm2.config.cjs"
   },
   "devDependencies": {
-    "@alemonjs/onebot": "^2.1.23",
-    "@alemonjs/qq-bot": "^2.1.50",
+    "@alemonjs/onebot": "^2.1.26",
+    "@alemonjs/qq-bot": "^2.1.66",
     "@types/node": "^22",
-    "alemonjs": "^2.1.133"
+    "alemonjs": "^2.2.0"
   },
   "dependencies": {
-    "@alemonjs/db": "^0.0.21",
+    "@alemonjs/db": "^0.0.28",
     "jsxp": "^1.4.0"
   },
   "workspaces": [

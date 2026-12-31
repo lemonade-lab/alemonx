@@ -1,20 +1,20 @@
 {
   "description": "template code",
   "devDependencies": {
-    "@alemonjs/db": "^0.0.21",
-    "@alemonjs/onebot": "^2.1.23",
-    "@alemonjs/qq-bot": "^2.1.50",
+    "@alemonjs/db": "^0.0.28",
+    "@alemonjs/onebot": "^2.1.26",
+    "@alemonjs/qq-bot": "^2.1.66",
     "@types/koa-router": "^7.4.8",
     "@types/node": "^26.6.5",
     "@types/react": "^19.0.0",
-    "alemonjs": "^2.1.133",
+    "alemonjs": "^2.2.0",
     "cssnano": "^8.0.5",
     "jsxp": "^1.4.0",
     "koa-router": "^14.0.0",
-    "lvyjs": "^0.3.1",
-    "lvyjs-plugin-postcss": "^0.1.0",
-    "lvyjs-plugin-tailwindcss": "^0.1.1",
-    "react": "^19.0.0"
+    "lvyjs": "^0.4.0",
+    "lvyjs-plugin-postcss": "^0.2.0",
+    "lvyjs-plugin-tailwindcss": "^0.2.0",
+    "react": "^19"
   },
   "exports": {
     ".": "./lib/index.js",

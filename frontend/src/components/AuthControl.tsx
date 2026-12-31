@@ -1,3 +1,4 @@
+import { PasswordControl } from './PasswordControl'
 import { TextInput } from './ui/fields'
 import { RefreshButton } from './RefreshButton'
 import { authRequest, readAuthStatus, watchSession, type AuthStatus } from '../lib/workbenchAuth'
@@ -12,7 +13,6 @@ import {
 } from 'react'
 import { LockKeyhole, LogOut, UserRound, X } from './icons/core'
 import { Button } from './Button'
-import { desktopPlatform } from './nativeWindow'
 import { SettingsCard, SettingsMessage, SettingsPage } from './SettingsCard'
 import { WorkbenchGitHubFlow } from './WorkbenchGitHubFlow'
 import {
@@ -26,7 +26,7 @@ import {
 
 function notifyAuthChanged() {
   window.dispatchEvent(new Event('alx:auth-changed'))
-  if (desktopPlatform) {
+  if (typeof BroadcastChannel !== 'undefined') {
     const channel = new BroadcastChannel('alx-native-auth')
     channel.postMessage('changed')
     channel.close()
@@ -74,7 +74,7 @@ export function AuthGate({
   useEffect(() => {
     loadStatus(initialStatus)
     window.addEventListener('alx:auth-changed', refresh)
-    const channel = desktopPlatform
+    const channel = typeof BroadcastChannel !== 'undefined'
       ? new BroadcastChannel('alx-native-auth')
       : null
     if (channel) {
@@ -357,6 +357,7 @@ export function AuthControl({ embedded = false }: { embedded?: boolean }) {
           {status.account || '已登录'}
         </b>
       </p>
+      <PasswordControl key={status.account} onChanged={notifyAuthChanged} />
       {status.githubLogin ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="m-0 text-xs text-(--theme-text-secondary)">
