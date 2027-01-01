@@ -571,7 +571,7 @@ export function ReadonlyConsole({
                       setForegroundLogDomainsSelected([])
                     }}
                   >
-                    清除
+                    清除筛选
                   </Button>
                 </div>
                 <div className="smart-log-filter-row">

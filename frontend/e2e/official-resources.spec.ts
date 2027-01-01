@@ -164,7 +164,7 @@ test('configuration preserves custom apps and local editing while official catal
     'local-id'
   )
   await expect(
-    page.getByText('官方选项暂时无法读取，仍可选择本地连接。')
+    page.getByText('官方列表加载失败，可选择本地连接。')
   ).toBeVisible()
   await page.getByRole('button', { name: '高级', exact: true }).click()
   await page.locator('summary').filter({ hasText: '运行与模块' }).click()

@@ -562,7 +562,7 @@ test('empty robot workspace opens the new robot wizard', async ({ page }) => {
   const header = page.locator('.workbench-content-header')
   const rail = page.getByRole('navigation', { name: '工作台工具' })
   await header.getByRole('button', { name: '折叠侧边栏' }).click()
-  await page.getByRole('button', { name: '立即全新创建' }).click()
+  await page.getByRole('button', { name: '创建机器人' }).click()
   await expect(page).toHaveTitle('新手引导 · AlemonX')
   await expect(page).toHaveURL(/\/guide\/install\/step\/1$/)
   await expect(rail).toBeVisible()
@@ -589,8 +589,8 @@ test('empty robot workspace opens the new robot wizard', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await steps.getByRole('button', { name: '返回', exact: true }).click()
   await expect(page).toHaveURL(/\/guide$/)
-  await expect(guide.getByRole('heading', { name: '你现在想做什么？' })).toBeVisible()
-  await expect(header.getByText('选择目的', { exact: true })).toBeVisible()
+  await expect(guide.getByRole('heading', { name: '开始使用 ALemonX' })).toBeVisible()
+  await expect(header.getByText('选择操作', { exact: true })).toBeVisible()
   await header.getByRole('button', { name: '返回工作台' }).click()
   await expect(page).toHaveURL(/\/dashboard\/robot(?:\?|$)/)
   await expect(guide).toHaveCount(0)
@@ -682,13 +682,13 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(menu).toBeVisible()
   await expect(menu.locator('footer').getByRole('button')).toHaveCount(2)
   await expect(menu.getByRole('button', { name: '打开运维' })).toHaveCount(0)
-  for (const name of ['运行', '打开测试']) {
+  for (const name of ['运行', '打开插件测试台']) {
     const entry = menu.getByRole('button', { name, exact: true })
     await expect(entry).toHaveAccessibleDescription('实验版')
     await expect(entry.getByText('实验版', { exact: true })).toBeVisible()
   }
   await expect(
-    menu.getByRole('button', { name: '打开应用', exact: true })
+    menu.getByRole('button', { name: '打开应用控制台', exact: true })
       .getByText('实验版', { exact: true })
   ).toHaveCount(0)
   await expect(menu.getByRole('button', { name: '查看运行终端' })).toHaveCount(0)
@@ -720,10 +720,10 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(dropdown).toBeVisible()
   await expect(dropdown.getByRole('heading')).toHaveCount(0)
   await expect(dropdown.locator('.workbench-action-item')).toHaveText([
-    '运行实验版', '配置', '背包', '插件', '连接', 'Git 管理', '应用',
-    '测试实验版'
+    '运行实验版', '配置', '背包', '插件', '连接', 'Git 管理', '应用控制台',
+    '插件测试台实验版'
   ])
-  for (const name of ['运行', '打开测试']) {
+  for (const name of ['运行', '打开插件测试台']) {
     await expect(dropdown.getByRole('button', { name, exact: true }))
       .toHaveAccessibleDescription('实验版')
   }
@@ -884,6 +884,10 @@ test('robot runtime switches only after a fresh compatible preview is confirmed'
   await expect(page.getByText('Bun v1.4.4', { exact: true })).toBeVisible()
   await expect(page.getByText('Node.js v22.23.5', { exact: true })).toBeVisible()
   await expect(page.getByText('Bun v9.9.9', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: '转为前台运行 bun-worker' }).click()
+  const transfer = page.getByRole('dialog', { name: '转为前台运行 bun-worker' })
+  await expect(transfer.getByRole('button', { name: '转为前台运行' })).toBeVisible()
+  await transfer.getByRole('button', { name: '取消' }).click()
   for (const theme of ['light', 'dark']) {
     const palette = await page.evaluate(theme => {
       const root = document.documentElement
@@ -899,7 +903,9 @@ test('robot runtime switches only after a fresh compatible preview is confirmed'
       probe.remove()
       return { background, color, hoverBackground }
     }, theme)
-    for (const name of ['启动前台', '更新注册']) {
+    const foreground = page.getByRole('button', { name: '启动前台', exact: true })
+    await expect(foreground).toBeDisabled()
+    for (const name of ['更新后台服务']) {
       const button = page.getByRole('button', { name, exact: true })
       await expect(button).toBeEnabled()
       await expect(button).toHaveCSS('background-color', palette.background)

@@ -60,7 +60,7 @@ export function AccountManagementPage() {
     }
   }
   return (
-    <SettingsPage title="账户" description="新增、删除登录账户或重置普通账户密码">
+    <SettingsPage title="账户">
       {loading && <SettingsMessage>正在读取账户配置…</SettingsMessage>}
       {error && <SettingsMessage tone="error">{error}</SettingsMessage>}
       {data && (
@@ -121,7 +121,6 @@ export function AccountManagementPage() {
           <SettingsCard
             icon={<UsersRound className="size-4" />}
             title="账户列表"
-            description="超级管理员负责账户管理和 MCP 服务启停。"
           >
             <div className="grid gap-2">
               {data.accounts.map(item => (

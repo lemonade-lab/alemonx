@@ -148,8 +148,8 @@ export function ServiceControlCard() {
 
   if (container) {
     return (
-      <SettingsPage title="服务" description="Docker 容器由外部编排负责启动、重启与开机恢复。">
-        <SettingsCard icon={<Server className="size-4" />} title="容器运行方式" description="不在容器内注册 systemd、launchd 或开机自启服务。" />
+      <SettingsPage title="服务">
+        <SettingsCard icon={<Server className="size-4" />} title="容器运行方式" description="由 Docker 管理启动和重启" />
       </SettingsPage>
     )
   }
@@ -157,12 +157,10 @@ export function ServiceControlCard() {
   return (
     <SettingsPage
       title="服务"
-      description="管理 AlemonX 后台服务进程、开机保活与无登录运行。"
     >
       <SettingsCard
         icon={<Server className="size-4" />}
         title="AlemonX 服务"
-        description="工作台后台进程"
         actions={
           <RefreshButton
             label="刷新状态"

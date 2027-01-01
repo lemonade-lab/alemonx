@@ -96,7 +96,7 @@ export function GitRemotePanel({
                 disabled={busy || !addName.trim() || !addURL.trim()}
               >
                 <Plus className="mr-1 size-3.5" />
-                添加
+                添加远程仓库
               </button>
             </div>
           </div>
@@ -174,7 +174,7 @@ export function GitRemotePanel({
             </ul>
           ) : (
             <p className="grid min-h-20 place-items-center text-xs text-slate-500">
-              还没有配置远程仓库，在上方填写名称和地址后添加。
+              暂无远程仓库
             </p>
           )}
         </section>

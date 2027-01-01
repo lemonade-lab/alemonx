@@ -435,8 +435,8 @@ export function useWorkbenchContent(
       )}
       {section === 'runtime' && (
         <RuntimePanel
+          key={root}
           onConnect={() => selectPage('connections')}
-          onTest={() => void openTest()}
           overview={runtime}
           root={root}
           loading={runtimeLoading}

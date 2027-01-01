@@ -42,15 +42,11 @@ function activity(account: Account) {
 export function RobotJourney({
   root,
   processLabel,
-  onConnect,
-  onTest,
-  sandbox
+  onConnect
 }: {
   root: string
   processLabel: string
   onConnect: () => void
-  onTest: () => void
-  sandbox: boolean
 }) {
   const [status, setStatus] = useState<Snapshot>()
   const [error, setError] = useState(false)
@@ -120,7 +116,7 @@ export function RobotJourney({
   const online = accounts.filter(item => item.state === 'ready')
   const configured = status?.health?.configured ?? status?.configured
   const connection = error
-    ? '状态暂不可用'
+    ? '状态获取失败，正在重试'
     : !status
       ? '检测中…'
       : accounts.length
@@ -130,27 +126,8 @@ export function RobotJourney({
           : !mode
             ? '已配置，等待启动'
             : !status.health
-              ? '当前版本未上报状态'
+              ? '未获取连接状态'
               : '等待平台上报'
-  const hint = error
-    ? '无法确认运行状态，稍后自动重试。'
-    : !status
-      ? '正在读取机器人状态…'
-      : !accounts.length && !configured
-        ? '可先离线试发。接入真实平台时，选择连接包并填写账号配置，再启动机器人。'
-        : !mode
-          ? '启动机器人后，在聊天平台向它发送一条已启用的插件指令。'
-          : !status.health
-            ? '当前只能确认进程状态。可从运行日志核对平台是否登录。'
-            : !online.length
-              ? '请检查平台账号配置和登录日志。收到事件不代表连接仍在线。'
-              : online.some(a => a.failure)
-                ? '最近有回复失败，请检查日志中的平台权限和发送错误。'
-                : online.some(a => a.sent && a.sent >= a.received)
-                  ? '已记录成功收发。发送成功不代表对方已读。'
-                  : online.some(a => a.received)
-                    ? '已收到消息，尚未记录本次回复。请确认指令与已启用的插件匹配。'
-                    : '请在真实聊天平台发送一条已启用的插件指令，这里会自动更新收发记录。'
   return (
     <section
       className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
@@ -164,14 +141,11 @@ export function RobotJourney({
             disabled={sending}
             onClick={() => void sample()}
           >
-            {sending ? '试发中…' : '试发你好'}
+            {sending ? '模拟发送中…' : '模拟发送「你好」'}
           </Button>
-          <Button variant="secondary" onClick={onConnect}>
-            配置平台
-          </Button>
-          {sandbox && (
-            <Button variant="secondary" onClick={onTest}>
-              测试项目插件
+          {status && !configured && !accounts.length && (
+            <Button variant="secondary" onClick={onConnect}>
+              选择平台连接
             </Button>
           )}
         </div>
@@ -185,7 +159,7 @@ export function RobotJourney({
               : error
                 ? '待确认'
                 : status
-                  ? '未检测到运行进程'
+                  ? '未运行'
                   : '检测中…'
           ],
           [
@@ -224,19 +198,17 @@ export function RobotJourney({
           ))}
         </ul>
       )}
-      <p className="text-slate-600 dark:text-slate-300">{hint}</p>
-      <div
-        className="rounded-lg bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900 dark:bg-sky-950 dark:text-sky-100"
-        role="status"
-      >
-        {reply && (
-          <p className="text-sm font-medium">
-            你发出「你好」 · 模拟回复「{reply}」
-          </p>
-        )}
-        {failure && <p>离线试发失败 · {failure}</p>}
-        试发使用框架内置回声示例，不加载项目插件，也不会向聊天平台发送消息。
-      </div>
+      {(reply || failure) && (
+        <div
+          className="rounded-lg bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900 dark:bg-sky-950 dark:text-sky-100"
+          role="status"
+        >
+          {reply && (
+            <p className="text-sm font-medium">离线示例回复「{reply}」</p>
+          )}
+          {failure && <p>模拟发送失败 · {failure}</p>}
+        </div>
+      )}
     </section>
   )
 }

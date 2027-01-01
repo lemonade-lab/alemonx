@@ -90,7 +90,6 @@ export function EnvConfigForm({ content, onChange, onOpenText }: Props) {
       className="env-config-form max-w-190"
       icon={<KeyRound className="size-4" />}
       title="环境变量"
-      description="管理密钥、端口和第三方服务地址"
       actions={<OpenTextFileButton file=".env" onOpen={onOpenText} />}
     >
       <div className="grid gap-2">

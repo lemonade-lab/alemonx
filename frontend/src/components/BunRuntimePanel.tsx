@@ -76,7 +76,7 @@ export function BunRuntimePanel({ onChanged }: { onChanged: () => void }) {
           </dl>
           {data.container ? (
             <p className="m-0 text-xs text-(--theme-text-secondary)">
-              Docker 环境的运行时由镜像提供。
+              Bun 由 Docker 镜像提供
             </p>
           ) : ready && !managed ? (
             <p className="m-0 text-xs text-(--theme-text-secondary)">

@@ -143,7 +143,6 @@ export function RedisServicePanel() {
   return (
     <SettingsPage
       title={data.implementation || 'Redis'}
-      description="为机器人和插件自动管理的本地数据服务。"
     >
       {dialog}
       <SettingsCard
@@ -225,7 +224,7 @@ export function RedisServicePanel() {
           <SettingsCard
             icon={<Settings2 className="size-4" />}
             title="维护与配置"
-            description="通常无需修改；改端口、关闭或重启会影响机器人和插件。"
+            description="端口变更、停用或重启会影响机器人和插件。"
           >
             <div className="settings-redis-form">
               <label className="settings-redis-field">
@@ -248,7 +247,7 @@ export function RedisServicePanel() {
                   setChanged(true)
                 }}
                 label="启用 Local Redis"
-                hint="关闭后不会自动启动，也不会停止任何已有外部 Redis。"
+                hint="关闭自动启动不会停止外部 Redis。"
               />
               <SettingsSwitch
                 checked={autoStart}

@@ -1068,7 +1068,7 @@ test('Git clone keeps its themed footer visible on a narrow window', async ({
   await page.route('**/api/v1/checks', route => route.fulfill({ json: { checks: [] } }))
   await page.route('**/api/v1/robot/tasks', route => route.fulfill({ json: [] }))
   await page.goto('/dashboard/robot')
-  await page.getByRole('button', { name: '从 Git 克隆', exact: true }).click()
+  await page.getByRole('button', { name: '克隆 Git 仓库', exact: true }).click()
   await page.setViewportSize({ width: 390, height: 490 })
   const dialog = page.getByRole('dialog', { name: '从 Git 克隆机器人' }).last()
   const submit = dialog.getByRole('button', { name: '克隆并添加' })

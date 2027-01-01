@@ -104,12 +104,11 @@ export function GithubSettingsPanel() {
   return (
     <SettingsPage
       title="GitHub"
-      description="配置 GitHub OAuth 客户端与登录状态。"
     >
       <SettingsCard
         icon={<GithubMark className="size-4" />}
         title="GitHub OAuth App（Client ID）"
-        description="用于“使用 GitHub 登录”。项目内置默认值，这里可自定义覆盖，留空恢复默认。"
+        description="留空使用内置客户端"
         actions={
           <span className="settings-pill">当前来源：{sourceLabels[source]}</span>
         }
@@ -158,7 +157,6 @@ export function GithubSettingsPanel() {
       <SettingsCard
         icon={<GithubMark className="size-4" />}
         title="GitHub 登录状态"
-        description="授权后 GitHub API 配额提升至 5000 次/小时。"
       >
         {status ? (
           status.loggedIn ? (

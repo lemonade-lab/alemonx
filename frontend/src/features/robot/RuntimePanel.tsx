@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { RobotJourney } from './RobotJourney'
 import { TextInput } from '../../components/ui/fields'
 import { RefreshButton } from '../../components/RefreshButton'
@@ -34,7 +35,6 @@ import { isMissingConfigValue } from '../workbench/workbenchHelpers'
 export function RuntimePanel({
   overview,
   onConnect,
-  onTest,
   root,
   loading,
   busy,
@@ -54,7 +54,6 @@ export function RuntimePanel({
   developerMode
 }: {
   onConnect: () => void
-  onTest: () => void
   overview?: RuntimeOverview
   root: string
   loading: boolean
@@ -81,10 +80,11 @@ export function RuntimePanel({
   ) => Promise<boolean>
   developerMode: boolean
 }) {
+  const [livePM2, setLivePM2] = useState<boolean>()
   const runtimeControls = useRuntimeControls({
     root,
     onRefresh,
-    pm2Running,
+    pm2Running: livePM2 ?? pm2Running,
     foregroundRunning,
     developmentRunning,
     overview,
@@ -150,8 +150,8 @@ export function RuntimePanel({
       }
       description={
         overview
-          ? `${overview.version || '未设置版本'} · ${overview.runtime === 'bun' ? 'Bun' : 'Node.js'} · ${overview.packageManager} · ${overview.hasDevScript ? '已配置开发命令' : '未配置 dev 命令'}`
-          : '读取包信息、平台包与运行状态。'
+          ? `${overview.version || '未设置版本'} · ${overview.runtime === 'bun' ? 'Bun' : 'Node.js'} · ${overview.packageManager}${framework?.version ? ` · AlemonJS ${framework.version}` : ''}`
+          : undefined
       }
       actions={
         <div className="flex flex-wrap items-center gap-2 @max-[380px]/robot-panel:gap-1 @max-[380px]/robot-panel:[&_.secondary-button]:px-1!">
@@ -180,6 +180,7 @@ export function RuntimePanel({
       <ConfirmDialog
         open={Boolean(pending)}
         title={pending?.label ?? ''}
+        confirmLabel={pending?.label}
         message={pending?.note ?? ''}
         busy={busy}
         onCancel={() => setPending(null)}
@@ -188,11 +189,11 @@ export function RuntimePanel({
       <Modal
         open={Boolean(dependencyControl)}
         onClose={() => !dependencyControlBusy && setDependencyControl(null)}
-        ariaLabel="依赖控制"
+        ariaLabel="管理依赖"
       >
         <section className="modal-surface flex min-h-0 flex-col max-h-[calc(100dvh-48px)] w-full max-w-md gap-4 overflow-hidden">
           <header className="shrink-0">
-            <strong>依赖控制</strong>
+            <strong>管理依赖</strong>
             <p className="mt-1 text-xs text-slate-500">
               使用当前项目的包管理器修改 package.json 与锁文件。
             </p>
@@ -201,9 +202,9 @@ export function RuntimePanel({
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
-                  ['add', 'add'],
-                  ['link', 'link'],
-                  ['remove', 'remove']
+                  ['add', '安装依赖'],
+                  ['link', '链接本地包'],
+                  ['remove', '移除依赖']
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -300,7 +301,9 @@ export function RuntimePanel({
               disabled={!dependencyControl?.name.trim()}
               onClick={() => void executeDependencyControl()}
             >
-              执行
+              {dependencyControl?.mode === 'link'
+                ? '链接本地包'
+                : dependencyControl?.mode === 'remove' ? '移除依赖' : '安装依赖'}
             </Button>
           </footer>
         </section>
@@ -337,11 +340,6 @@ export function RuntimePanel({
                 <strong className="text-sm text-ink-950">
                   {loginChoice.label}
                 </strong>
-                <p className="mt-1 text-xs text-slate-500">
-                  {loginChoice.preflight.login
-                    ? `将使用 ${loginChoice.preflight.login} 登录连接启动。`
-                    : '尚未配置 login；可在这里完成连接配置后启动。'}
-                </p>
               </div>
               <Button variant="icon" size="inherit"
 
@@ -446,9 +444,6 @@ export function RuntimePanel({
                       连接配置
                     </strong>
                     <div className="flex items-center justify-between">
-                      <div className="text-[11px] text-slate-400">
-                        保存到 alemon.config.yaml
-                      </div>
                       <ConfigSourceLinks
                         source={connectionConfig.configSource}
                       />
@@ -465,8 +460,7 @@ export function RuntimePanel({
                 </section>
               ) : packageTarget && knownPlatform?.installed ? (
                 <p className="m-0 text-xs text-slate-500">
-                  该连接包没有声明可填写的 alemonjs.config，保存 login
-                  后即可启动。
+                  此连接包无需额外配置。
                 </p>
               ) : null}
             </div>
@@ -502,13 +496,17 @@ export function RuntimePanel({
                           ? '请先安装所选连接包。'
                           : `请先填写必填项：${missing.join('、')}`
                         : userLogin
-                          ? '会先保存当前连接配置，再启动机器人。'
-                          : '无 login 启动机器人。'
+                          ? '保存配置并启动'
+                          : '不登录平台，直接启动'
                     }
                     onClick={() => void startFromDialog()}
                   >
                     <Play className="size-4" />
-                    {loginDialogBusy || busy ? '启动中…' : '启动'}
+                    {loginDialogBusy || busy
+                      ? '启动中…'
+                      : userLogin
+                        ? '保存并启动'
+                        : loginChoice.preflight.login ? '清除登录设置并启动' : '不登录平台启动'}
                   </Button>
                 )
               })()}
@@ -517,21 +515,13 @@ export function RuntimePanel({
         </Modal>
       )}
       <section className="grid gap-3">
-        <RobotJourney key={root} root={root} onConnect={onConnect} onTest={onTest}
-          sandbox={!!framework?.sandbox}
-          processLabel={pm2Running ? 'PM2 后台' : foregroundRunning ? '前台' : developmentRunning ? '开发模式' : ''} />
-        {framework?.version && (
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-            <strong>AlemonJS {framework.version}</strong>
-            <span className="ml-2">
-              {framework.control ? '支持按需开启应用' : '应用需预设端口'} · {framework.sandbox ? '支持独立测试' : '未提供独立测试'}
-            </span>
-            {(!framework.control || !framework.sandbox) && (
-              <p className="mt-1 text-xs leading-5 text-slate-600">
-                {!framework.sandbox && '可在应用控制台的「消息调试」体验内置样本。'}
-                请在维护时安装包含所需功能的框架版本，重启后重新检测。
-              </p>
-            )}
+        <RobotJourney key={root} root={root} onConnect={onConnect}
+          processLabel={pm2LocalRunning ? 'PM2 后台' : foregroundRunning ? '前台' : developmentRunning ? '开发模式' : ''} />
+        {framework?.version && (!framework.control || !framework.sandbox) && (
+          <div className="text-xs text-(--theme-text-muted)">
+            AlemonJS {framework.version}
+            {!framework.control && ' · 需预设应用端口'}
+            {!framework.sandbox && ' · 不支持独立测试'}
           </div>
         )}
         {portStatus.length > 0 || portStatusBusy || portStatusError ? (
@@ -554,9 +544,6 @@ export function RuntimePanel({
                     }
                   />
                 </strong>
-                <span className="block text-xs text-slate-500">
-                  启动前会主动确认机器人要绑定的端口没有被其他进程占用。
-                </span>
               </div>
               <RefreshButton
                 label="重新检测"
@@ -632,14 +619,9 @@ export function RuntimePanel({
                   依赖
                   <StatusDot
                     active={overview?.dependenciesComplete}
-                    label={overview?.dependenciesComplete ? '已安装' : '未安装'}
+                    label={overview?.dependenciesComplete ? '已安装' : '待安装'}
                   />
                 </strong>
-                <span className="block text-xs text-slate-500">
-                  {overview?.dependenciesComplete
-                    ? '已就绪；运行、构建和升级会自动确认。'
-                    : '等待自动同步；直接运行、构建或升级即可。'}
-                </span>
               </div>
               <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
                 <Button variant="secondary" size="inherit"
@@ -655,7 +637,7 @@ export function RuntimePanel({
                   }
                 >
                   <Settings className="size-4" />
-                  控制
+                  管理依赖
                 </Button>
                 <Button variant="secondary" size="inherit"
                   className="gap-1.5"
@@ -669,7 +651,7 @@ export function RuntimePanel({
                   }
                 >
                   <RefreshCw className="size-4" />
-                  一键升级
+                  升级 AlemonJS
                 </Button>
               </div>
             </section>
@@ -687,11 +669,11 @@ export function RuntimePanel({
                     ? foregroundStopping
                       ? '正在停止…'
                       : foregroundRunning
-                        ? '正在运行，可随时停止。'
+                        ? '运行中'
                         : developmentRunning
-                          ? '当前正在开发运行，请先停止开发进程。'
-                          : '直接启动机器人，方便查看输出。'
-                    : '还没有前台运行命令。'}
+                          ? '请先停止开发进程'
+                          : pm2LocalRunning ? '后台运行中' : '未启动'
+                    : '缺少 app 命令'}
                 </span>
               </div>
               <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
@@ -702,7 +684,7 @@ export function RuntimePanel({
                   title="查看前台运行日志"
                 >
                   <ClipboardList className="size-4" />
-                  日志
+                  前台日志
                 </Button>
                 {overview?.hasAppScript ? (
                   <button
@@ -735,7 +717,7 @@ export function RuntimePanel({
                     {foregroundStopping
                       ? '正在停止…'
                       : foregroundRunning
-                        ? '停止运行'
+                        ? '停止前台'
                         : '启动前台'}
                   </button>
                 ) : developerMode ? (
@@ -751,7 +733,7 @@ export function RuntimePanel({
                     }
                   >
                     <Settings className="size-4" />
-                    修复
+                    补全启动命令
                   </Button>
                 ) : null}
               </div>
@@ -773,14 +755,14 @@ export function RuntimePanel({
                   {developmentStopping
                     ? '正在停止…'
                     : developmentRunning
-                      ? '正在运行，可随时停止。'
+                      ? '运行中'
                       : foregroundRunning
-                        ? '当前正在前台运行，请先停止前台进程。'
+                        ? '请先停止前台进程'
                         : pm2LocalRunning
-                          ? '当前正在后台运行，请先停止后台服务。'
+                          ? '请先停止后台进程'
                           : overview?.hasDevScript
-                            ? '适合改代码、排查问题。'
-                            : '还没有开发命令。'}
+                            ? '未启动'
+                            : '缺少 dev 命令'}
                 </span>
               </div>
               <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
@@ -845,7 +827,7 @@ export function RuntimePanel({
                     }
                   >
                     <Settings className="size-4" />
-                    修复
+                    补全开发命令
                   </Button>
                 )}
               </div>
@@ -853,6 +835,8 @@ export function RuntimePanel({
           </section>
         )}
         <PM2RuntimeCard
+          foregroundRunning={foregroundRunning}
+          onRunningChange={setLivePM2}
           root={root}
           onOpenLogs={onOpenPM2Logs}
           onProcessAction={(action, processID) =>

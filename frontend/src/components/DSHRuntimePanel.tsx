@@ -21,7 +21,6 @@ export function DSHRuntimePanel() {
   return (
     <SettingsPage
       title="DSH 管理"
-      description="DeepSeek Harness 为机器人工作区提供对话、模型和插件设置。"
     >
       <SettingsCard
         icon={<Terminal />}
@@ -74,7 +73,7 @@ export function DSHRuntimePanel() {
       <SettingsCard
         icon={<PackageOpen />}
         title="版本更新"
-        description="检查 npm 最新版。内置 DSH 随工作台更新，包含配套的工作区和审批插件。"
+        description="内置版随工作台更新"
         actions={
           <Button
             loading={update.isFetching}
@@ -98,7 +97,7 @@ export function DSHRuntimePanel() {
           )
         )}
         {data?.external ? (
-          <p>当前使用 ALX_DSH_BIN 指定的外部程序，请通过原安装渠道更新。</p>
+          <p>外部 DSH 请从原渠道更新。</p>
         ) : (
           <details
             className="mt-3 text-sm"

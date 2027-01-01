@@ -596,9 +596,6 @@ export function RobotConfigForm({
               })}
             </tbody>
           </table>
-          <p className="m-0 px-1 pt-2 text-xs text-slate-600">
-            在背包列表拖拽已启用插件可调整加载顺序。
-          </p>
         </div>
       ) : (
         <p className="m-0 text-xs text-slate-600">暂无模块</p>
@@ -740,7 +737,6 @@ export function RobotConfigForm({
       className="robot-config-form"
       icon={<Settings className="size-4" />}
       title="机器人配置"
-      description="管理当前机器人的运行与连接参数"
       actions={
         <>
           {advancedSwitch}
@@ -751,8 +747,7 @@ export function RobotConfigForm({
       {root && !invalidConfig && <ConfigEffect state={inspection} />}
       {invalidConfig && (
         <p className="m-0 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          配置包含无法解析的
-          YAML；为避免覆盖原内容，已暂停可视化编辑。请切换到文本模式修复后再继续。
+          YAML 格式有误，已暂停表单编辑。请切换到文本模式修复。
         </p>
       )}
       {extensionConfig}
@@ -784,7 +779,7 @@ export function RobotConfigForm({
               onChange={event => set('autoPort', event.target.value)}
             >
               <option value="">关闭</option>
-              <option value="true">开启：冲突时自动尝试下一端口</option>
+              <option value="true">冲突时自动换端口</option>
             </NativeSelect>
           </label>
           {field(

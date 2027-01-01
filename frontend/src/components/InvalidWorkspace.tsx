@@ -81,12 +81,11 @@ export function InvalidDirectoryDialog({
           </Button>
         </header>
         <p>
-          这里缺少 <code>package.json</code>
-          ，因此不能作为已有机器人管理。你可以选择一个已有机器人目录，或在这里创建新机器人。
+          目录中缺少 <code>package.json</code>。
         </p>
         <footer>
           <Button variant="secondary" size="inherit" onClick={onClose}>
-            重新选择
+            重新选择目录
           </Button>
           <Button variant="primary" size="inherit" onClick={onCreate}>
             前往引导创建

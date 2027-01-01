@@ -148,7 +148,7 @@ export function GitBranchPanel({
         </ul>
       ) : (
         <p className="py-6 text-center text-xs text-slate-500">
-          还没有分支。在顶部输入名称，创建你的第一个分支。
+          暂无分支
         </p>
       )}
     </section>

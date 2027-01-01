@@ -468,8 +468,7 @@ export function RedisBrowser({
           </label>
         </div>
         <p className="text-xs text-(--theme-text-secondary)">
-          地址留空使用本地 Redis，可在上方“本地服务”中管理。自定义连接使用普通
-          TCP，不支持 TLS / Cluster。大值会拒绝返回，不做截断保存。
+          留空使用本地 Redis。远程连接使用明文 TCP，不支持 TLS 或集群。
         </p>
       </DataDialog>
       <div className={workbench ? 'hidden' : 'flex flex-wrap items-end gap-2'}>
@@ -534,7 +533,7 @@ export function RedisBrowser({
             <p className="text-xs">
               {scanned
                 ? '本批为空；游标非 0 时可继续扫描。'
-                : '点击“扫描键”连接服务'}
+                : '尚未扫描'}
             </p>
           )}
         </aside>
@@ -658,11 +657,11 @@ export function RedisBrowser({
             className="rounded-md border border-(--theme-border-default) p-3"
           >
             <h3 className="text-sm font-medium">命令工作台</h3>
-            <p className="my-2 text-xs text-(--theme-text-secondary)">
-              使用 JSON 数组保留空格和换行。支持 SET、HSET / HDEL、LPUSH /
-              LSET、SADD / SREM、ZADD / ZREM 等。集合可用 HSCAN / SSCAN / ZSCAN
-              的返回游标继续读取。禁止 FLUSH、EVAL、CONFIG。
-            </p>
+            <details className="my-2 text-xs text-(--theme-text-secondary)">
+              <summary className="cursor-pointer">命令格式与限制</summary>
+              <p>用 JSON 数组保留空格和换行。支持 SET、HSET、LPUSH、SADD、ZADD 等命令，禁止 FLUSH、EVAL 和 CONFIG。</p>
+              <p>用 HSCAN、SSCAN 或 ZSCAN 返回的游标继续读取。超大值不会截断保存。</p>
+            </details>
             <label className="text-xs">
               Redis 命令
               <TextArea

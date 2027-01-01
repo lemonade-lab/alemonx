@@ -397,7 +397,7 @@ export function SystemPluginCenter({
         <section className="grid gap-1.5">
           <PluginUploadDropzone
             label="拖入或点击上传"
-            hint="支持 .zip / .tar.gz / .tgz，上传内含 alx.json 的 Setup 插件安装包。"
+            hint="安装包须包含 alx.json，支持 .zip、.tar.gz、.tgz。"
             busy={uploadingPluginArchive}
             onFile={file => void uploadPluginArchive(file)}
           />
@@ -673,7 +673,6 @@ export function SystemPluginCenter({
                 ? '正在加载插件市场…'
                 : '正在加载插件列表…'
             }
-            description="正在获取最新数据，请稍候。"
           />
         ) : (
           /* 空状态 */
@@ -690,7 +689,7 @@ export function SystemPluginCenter({
             }
             description={
               !sidebarLayout
-                ? '将插件目录放入 plugins 后刷新即可'
+                ? '暂无本地插件'
                 : pluginView === 'market'
                   ? '稍后再试，或检查网络连接。'
                   : '前往市场下载插件后会显示在这里。'
@@ -705,7 +704,6 @@ export function SystemPluginCenter({
               <Loader2 className="size-6 animate-spin text-slate-400 dark:text-slate-500" />
             }
             title="正在加载已登记的源码…"
-            description="正在获取开发插件列表，请稍候。"
           />
         ) : (
           <EmptyState
@@ -713,7 +711,6 @@ export function SystemPluginCenter({
               <Code2 className="size-6 text-slate-400 dark:text-slate-500" />
             }
             title="还没有已登记的源码"
-            description="点击上方“添加新源码”，选择本地插件目录开始开发。"
           />
         ))}
 

@@ -695,7 +695,7 @@ export function BackpackPanel({
             description={
               failed
                 ? '请检查 packages 目录后刷新重试。'
-                : '克隆或导入本地插件后会显示在这里。npm 插件请在「配置 → 高级 → 运行与模块」中查看加载状态。'
+                : 'npm 插件见「配置 → 高级 → 运行与模块」'
             }
           />
         )}

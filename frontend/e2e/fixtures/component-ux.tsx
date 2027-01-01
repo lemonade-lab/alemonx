@@ -1,6 +1,6 @@
 import { ConfigFieldsEditor } from '../../src/components/PackageConfigFields'
-import { QQ9Composer } from '../../src/components/ChatComposer'
-import { useState, useRef } from 'react'
+import { RobotJourney } from '../../src/features/robot/RobotJourney'
+import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EnvConfigForm } from '../../src/components/EnvConfigForm'
 import { ConfirmDialog } from '../../src/components/ConfirmDialog'
@@ -8,9 +8,6 @@ export function ComponentFixture() {
   const [content, onChange] = useState(
     '# comment\nexport BOT_TOKEN=demo\nA=1\nB=2\n'
   )
-  const [text, setText] = useState('')
-  const [sent, setSent] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   return (
     <main>
@@ -50,32 +47,11 @@ export function ComponentFixture() {
         onCancel={() => setOpen(false)}
         onConfirm={() => {}}
       />
-      <QQ9Composer
-        currentConversation={{
-          id: 'demo',
-          label: '群',
-          private: false,
-          event: {},
-          updatedAt: 1
-        }}
-        currentScope="group"
-        isQQ
-        state="connected"
-        text={text}
-        setText={setText}
-        contacts={['小李', '小王'].map(label => ({
-          id: label,
-          label,
-          source: 'member',
-          lastInteractionAt: 1
-        }))}
-        attachment={null}
-        setAttachment={() => {}}
-        attachmentInput={input}
-        send={async () => setSent(n => n + 1)}
-        openHistory={() => {}}
+      <RobotJourney
+        root="/tmp/ux-robot"
+        processLabel="前台"
+        onConnect={() => {}}
       />
-      <output aria-label="发送次数">{sent}</output>
     </main>
   )
 }

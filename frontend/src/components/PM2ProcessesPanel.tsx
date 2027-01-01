@@ -102,7 +102,6 @@ export function PM2ProcessesPanel({
       open
       minimized={minimized}
       title="PM2 进程"
-      subtitle="当前机器人的 PM2 守护进程管理的全部服务"
       icon={
         <Activity className="size-4 shrink-0 text-brand-600 dark:text-brand-200" />
       }
@@ -137,9 +136,6 @@ export function PM2ProcessesPanel({
             <strong className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               PM2 进程
             </strong>
-            <small className="hidden text-xs text-slate-400 sm:inline">
-              当前机器人的 PM2 守护进程管理的全部服务
-            </small>
           </div>
           <div className="flex items-center gap-1">
             <button
@@ -174,7 +170,7 @@ export function PM2ProcessesPanel({
           </div>
         ) : !items.length ? (
           <div className="grid min-h-0 place-items-center p-8 text-xs text-slate-400">
-            当前没有正在运行的 PM2 进程。
+            暂无 PM2 进程
           </div>
         ) : (
           <div className="min-h-0 overflow-auto">
@@ -343,7 +339,7 @@ export function PM2ProcessesPanel({
         open={Boolean(pendingAction)}
         title={pendingAction?.label ?? ''}
         message={pendingAction?.note ?? ''}
-        confirmLabel={'确认'}
+        confirmLabel={pendingAction?.label}
         cancelLabel="取消"
         destructive={pendingAction?.action === 'pm2-process-delete'}
         busy={actionBusy}

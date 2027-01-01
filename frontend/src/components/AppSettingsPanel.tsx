@@ -137,7 +137,7 @@ export function AppSettingsPanel({
         open={stopConfirm}
         title="停止 AlemonX"
         message="确认停止 AlemonX 服务并关闭工作台连接吗？"
-        confirmLabel="确认"
+        confirmLabel="停止工作台"
         busy={stopBusy}
         onCancel={() => setStopConfirm(false)}
         onConfirm={() => {
@@ -155,13 +155,13 @@ function GeneralSettings() {
     (state: RootState) => state.workspace.developerMode
   )
   return (
-    <SettingsPage title="通用" description="外观和开发模式更改后立即生效。">
+    <SettingsPage title="通用">
       <SettingsCard title="外观" actions={<ThemeToggle embedded />} />
       <SettingsCard title="工作台">
         <SettingsSwitch
           align="end"
           label="开发模式"
-          hint="显示源码、终端与发布工具。"
+          hint="显示源码、终端和发布工具"
           checked={developerMode}
           onChange={enabled => setDeveloperMode(enabled)}
         />

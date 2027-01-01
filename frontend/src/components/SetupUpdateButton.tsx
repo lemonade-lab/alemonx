@@ -302,8 +302,8 @@ export function SetupUpdateButton({
       setUploadProgress(100)
       setMessage(
         result.version
-          ? `已暂存 ${result.version}，点击「确认安装并重启」应用。`
-          : '更新包已上传，点击「确认安装并重启」应用。'
+          ? `${result.version} 已就绪`
+          : '更新包已就绪'
       )
     } catch (reason) {
       setUploadProgress(null)
@@ -355,7 +355,6 @@ export function SetupUpdateButton({
       {embedded && open && (
         <header className="settings-page-head">
           <h2 className="settings-page-title">更新</h2>
-          <p className="settings-page-desc">检查并安装 AlemonX 新版本。</p>
         </header>
       )}
       {open && (
@@ -463,7 +462,7 @@ export function SetupUpdateButton({
                         {busy && !data.downloadReady && (
                           <DownloadProgress
                             label="正在下载并校验更新包"
-                            detail="由 AlemonX 从发布源下载；完成校验后才会提示安装。"
+                            detail="下载并校验后可安装。"
                           />
                         )}
                       </>
@@ -491,8 +490,7 @@ export function SetupUpdateButton({
                   <SettingsMessage>正在读取可用发布版本…</SettingsMessage>
                 ) : releasesError ? (
                   <SettingsMessage tone="error">
-                    暂时无法读取 GitHub
-                    发布列表；你仍可直接选择已下载的本地安装包。
+                    版本列表加载失败，可手动选择安装包。
                   </SettingsMessage>
                 ) : (
                   <>
@@ -520,7 +518,7 @@ export function SetupUpdateButton({
                           rel="noreferrer"
                           onClick={() =>
                             setBrowserDownloadNotice(
-                              '下载已交给浏览器，请在浏览器下载栏查看实际进度；完成后回到这里选择 .zip 安装包。'
+                              '浏览器下载完成后，选择 .zip 安装包。'
                             )
                           }
                         >

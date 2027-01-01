@@ -112,7 +112,7 @@ export function NetworkMirrorsDialog({
       }
     >
       <p className="text-sm text-(--theme-text-secondary)">
-        按从上到下的顺序尝试镜像，全部不可用时访问官方源。
+        按顺序尝试，全部失败后使用官方源。
       </p>
       {entries.map((entry, i) => (
         <div key={i} role="group" aria-label={`镜像 ${i + 1}`}>

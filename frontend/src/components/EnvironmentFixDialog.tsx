@@ -162,7 +162,7 @@ export function EnvironmentFixDialog({
               <DownloadProgress
                 className="mt-5"
                 label={`正在安装 ${check.name}`}
-                detail="安装期间请保持此窗口打开，完成后将自动更新环境状态。"
+                detail="安装中，请保持窗口打开。"
               />
             )
           ) : (
@@ -170,7 +170,7 @@ export function EnvironmentFixDialog({
               {canInstallOnServer && installing && (
                 <DownloadProgress
                   label={`正在安装 ${check.name}`}
-                  detail="安装期间请保持此窗口打开，完成后将自动更新环境状态。"
+                  detail="安装中，请保持窗口打开。"
                 />
               )}
               {options.map(option => (

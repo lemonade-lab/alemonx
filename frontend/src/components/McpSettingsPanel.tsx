@@ -221,7 +221,7 @@ export function McpSettingsPanel() {
                             {path}
                           </label>
                         ))}
-                        <p>不勾选时允许全部机器人。仅影响工作台 HTTP 密钥。</p>
+                        <p>留空允许全部机器人，仅限 HTTP 密钥。</p>
                       </div>
                     </details>
                   )}

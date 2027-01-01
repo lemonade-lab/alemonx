@@ -91,8 +91,8 @@ export function ControlCard({
       : primary === 'build'
         ? [
             { id: 'manifest', label: '包配置' },
-            { id: 'git', label: 'GIT 发布' },
-            { id: 'npm', label: 'NPM 发布' }
+            { id: 'git', label: 'Git 发布' },
+            { id: 'npm', label: 'npm 发布' }
           ]
         : primary === 'plugins' ||
             primary === 'connections' ||
@@ -179,23 +179,23 @@ export function ControlCard({
   const quickActions = [
     {
       id: 'app',
-      label: '应用',
-      accessibleLabel: appLaunching ? '正在启动应用…' : '打开应用',
+      label: '应用控制台',
+      accessibleLabel: appLaunching ? '正在启动应用…' : '打开应用控制台',
       title: appLaunching
         ? '正在启动应用，请稍候…'
-        : '打开应用（按需开启应用服务）',
+        : '打开应用控制台',
       icon: appLaunching ? spinner : <Monitor className="size-3.5" />,
       disabled: appLaunching,
       onClick: onOpenApp
     },
     {
       id: 'test',
-      label: '测试',
+      label: '插件测试台',
       experimental: true,
-      accessibleLabel: testLaunching ? '正在启动测试…' : '打开测试',
+      accessibleLabel: testLaunching ? '正在启动测试…' : '打开插件测试台',
       title: testLaunching
         ? '正在启动测试，请稍候…'
-        : '打开独立测试台（不会停止机器人）',
+        : '打开插件测试台',
       icon: testLaunching ? spinner : <FlaskConical className="size-3.5" />,
       disabled: testLaunching,
       onClick: onOpenTest

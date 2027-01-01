@@ -339,7 +339,7 @@ export function GitCloneDialog({
                 HTTPS 授权
               </strong>
               <p className="text-xs leading-5 text-slate-500">
-                该仓库需要身份验证。请输入代码平台账号和个人访问令牌后重试；令牌只用于本次克隆，不会写入仓库地址、配置或操作日志。
+                此仓库需要账号和个人访问令牌。
               </p>
             </div>
             <label className="grid gap-1 text-xs font-semibold text-(--theme-text-secondary)">
@@ -369,8 +369,7 @@ export function GitCloneDialog({
                 placeholder="PAT / Access Token"
               />
               <small className="font-normal leading-5 text-slate-500">
-                GitHub 请使用有仓库读取权限的 token；Gitee
-                请使用私人令牌。密码登录通常已不被支持。
+                使用有仓库读取权限的个人令牌。
               </small>
             </label>
             <footer className="flex justify-end gap-2 border-t border-slate-200 pt-3">

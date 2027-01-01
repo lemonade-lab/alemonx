@@ -272,7 +272,7 @@ export function OperationTasksPage({
                 ? current.canCancel
                 : current.canRetry) && (
                 <small className="px-0.5 text-xs text-slate-500">
-                  请到对应功能页面操作此任务
+                  请在原页面操作
                 </small>
               )}
               {current.root && !current.account && (

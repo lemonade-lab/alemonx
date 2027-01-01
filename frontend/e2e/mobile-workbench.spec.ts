@@ -198,6 +198,9 @@ for (const viewport of [
     if (viewport.width === 390) {
       await robotPanel.getByRole('button', { name: '添加本地机器人目录' }).click()
       const picker = page.locator('.directory-picker')
+      const enter = picker.getByRole('button', { name: '进入文件夹 机器人目录' })
+      await expect(enter).toBeInViewport()
+      await enter.click({ trial: true })
       await picker.getByText('机器人目录', { exact: true }).click({ button: 'right' })
       const directoryMenu = page.getByRole('menu', { name: '目录操作' })
       await expect(directoryMenu).toHaveCSS('border-radius', menuRadius)

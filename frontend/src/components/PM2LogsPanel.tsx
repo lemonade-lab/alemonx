@@ -790,7 +790,7 @@ export function PM2LogsPanel({
         )}
         {daysTruncated && (
           <div className="pm2-audit-notice" role="status">
-            日期列表仅覆盖可读取的日志范围。
+            仅显示有日志的日期
           </div>
         )}
         {!!data?.undatedExcluded && (
@@ -821,7 +821,7 @@ export function PM2LogsPanel({
                 ? '标准错误中没有匹配记录。标准输出也可能包含错误日志，请切换到「全部」查找。'
                 : committedQuery || date || source !== 'all'
                   ? '没有匹配的日志，请调整筛选条件。'
-                  : '暂无日志，进程产生输出后会显示在这里。'}
+                  : '暂无日志'}
             </div>
           ) : (
             <>

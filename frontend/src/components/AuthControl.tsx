@@ -202,7 +202,7 @@ export function AuthGate({
             身份认证
           </strong>
           <p className="mt-1 text-xs leading-5 text-(--theme-text-secondary)">
-            此 alx 服务已开启账户保护，请登录后继续。
+            请登录工作台
           </p>
         </div>
         <form className="grid gap-3" onSubmit={event => void login(event)}>
@@ -390,7 +390,7 @@ export function AuthControl({ embedded = false }: { embedded?: boolean }) {
   ) : (
     <>
       <p className="m-0 text-xs leading-5 text-(--theme-text-secondary)">
-        开启后，访问本机管理 API 前必须登录。
+        访问管理 API 需登录
       </p>
       <label className="grid gap-1.5 text-xs font-semibold text-(--theme-text-secondary)">
         账户
@@ -466,12 +466,10 @@ export function AuthControl({ embedded = false }: { embedded?: boolean }) {
         (embedded ? (
           <SettingsPage
             title="认证"
-            description="控制本机管理 API 的账户保护。"
           >
             <SettingsCard
               icon={<LockKeyhole className="size-4" />}
               title={status?.enabled ? '身份认证已开启' : '开启身份认证'}
-              description="开启后，访问本机管理 API 前必须登录。"
             >
               {content}
             </SettingsCard>

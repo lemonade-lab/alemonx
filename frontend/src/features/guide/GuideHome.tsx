@@ -37,7 +37,7 @@ export function GuideHome({
           <GuideFlowNavigation
             target={stepsTarget}
             title={group === 'deploy' ? '部署引导' : '开发引导'}
-            steps={['选择目的']}
+            steps={['选择操作']}
             currentStep={0}
             onBack={onBack}
             onSelect={() => {
@@ -45,7 +45,7 @@ export function GuideHome({
               onSelect(null)
             }}
           />
-          <GuideProgress target={progressTarget} text="选择目的" />
+          <GuideProgress target={progressTarget} text="选择操作" />
           <PurposeGroup group={group} onSelect={onSelect} />
         </>
       ) : (
@@ -138,24 +138,13 @@ function PurposeGroup({
   group: string
   onSelect: (id: string) => void
 }) {
-  const options =
-    group === 'deploy'
-      ? [
-          [
-            'install',
-            '源码版(推荐)',
-            '创建一个可用于生产环境的机器人源码项目。'
-          ],
-          ['mobile', '手机版(简单)', '下载 Android 端的 通用 APK 安装包。'],
-          ['web', 'Web版(困难)', '下载 alx，或使用 Docker 部署 alx。']
-        ]
-      : [
-          [
-            'develop',
-            '开发机器人',
-            '创建一个可自由选择语言、依赖和工具的开发项目。'
-          ]
-        ]
+  const options = group === 'deploy'
+    ? [
+        ['install', '创建源码版机器人'],
+        ['mobile', '下载 Android 安装包'],
+        ['web', '部署 Web 版']
+      ]
+    : [['develop', '创建开发项目']]
 
   return (
     <section className="wizard purpose-group">
@@ -166,23 +155,21 @@ function PurposeGroup({
               部署向导
             </p>
             <h1>
-              {group === 'deploy' ? '你要部署哪一种版本？' : '开始开发机器人'}
+              {group === 'deploy' ? '选择部署方式' : '开始开发机器人'}
             </h1>
-            <p className="text-(--theme-text-muted) text-[0.95rem] leading-[1.65] mt-3.5">
-              选择一种方式，接下来只会展示与它有关的步骤。
-            </p>
             <div className="question-options" role="list">
-              {options.map(([id, title, note]) => (
+              {options.map(([id, title]) => (
                 <button
                   type="button"
                   className="guide-choice-card"
                   key={id}
+                  aria-label={title}
                   onClick={() => onSelect(id)}
                 >
                   <i>{guideIcons[id] ?? <Code2 />}</i>
                   <span>
                     <strong>{title}</strong>
-                    <small>{note}</small>
+
                   </span>
                   <b aria-hidden="true">
                     <ArrowRight />

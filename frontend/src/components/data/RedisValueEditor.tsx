@@ -199,7 +199,7 @@ export function RedisValueEditor(props: Props) {
   if (props.type === 'stream')
     return (
       <p className="text-xs text-(--theme-text-secondary)">
-        Stream 以只读预览显示；当前版本不提供追加或修改入口。
+        Stream 仅供查看
       </p>
     )
   return null

@@ -117,7 +117,7 @@ test('platform search, pagination, npm target and safe detail use no legacy mark
   await page.setViewportSize({ width: 390, height: 844 })
   const requests = await mount(page)
   await expect(page.getByRole('button', { name: /展示名称/ })).toBeVisible()
-  await page.screenshot({ path: '/tmp/alemonx-market-mobile.png' })
+  await page.screenshot({ path: test.info().outputPath('market-mobile.png') })
   await expect(page.getByText('已安装', { exact: true })).toBeVisible()
   await page.getByRole('textbox', { name: '搜索资源' }).fill('数据 & 中文')
   await page.getByRole('button', { name: '搜索', exact: true }).click()
@@ -132,7 +132,7 @@ test('platform search, pagination, npm target and safe detail use no legacy mark
     .toBe(true)
   await page.getByRole('button', { name: /展示名称/ }).click()
   await page.getByRole('combobox', { name: '安装版本' }).selectOption('1.0.0')
-  await page.getByRole('button', { name: '安装', exact: true }).click()
+  await page.getByRole('button', { name: '切换至 1.0.0', exact: true }).click()
   await expect(page.locator('body')).toHaveAttribute(
     'data-operation',
     JSON.stringify({ action: 'install-module', pkg: '@example/data@1.0.0' })

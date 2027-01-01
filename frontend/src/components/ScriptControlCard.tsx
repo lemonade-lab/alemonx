@@ -92,7 +92,7 @@ export function ScriptControlCard({
     const records = (await load(true)) ?? []
     const item = records.find(candidate => candidate.name === script)
     if (!item?.taskId) {
-      setError('该脚本暂时没有执行日志。')
+      setError('暂无脚本日志')
       return
     }
     onOpenLogs(item.taskId)
@@ -151,7 +151,7 @@ export function ScriptControlCard({
       {!collapsed &&
         (items.length === 0 ? (
           <div className="px-4 py-8 text-center text-xs text-slate-500">
-            package.json 暂未声明脚本。
+            未配置脚本
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -190,7 +190,7 @@ export function ScriptControlCard({
                     ) : (
                       <Play className="size-3.5" />
                     )}
-                    {item.running ? '停止' : '执行'}
+                    {item.running ? '停止脚本' : '运行脚本'}
                   </Button>
                   <Button
                     variant="ghost"
@@ -220,7 +220,7 @@ export function ScriptControlCard({
                     }}
                   >
                     <Pencil className="size-3.5" />
-                    编辑
+                    编辑脚本
                   </Button>
                 </div>
               </div>
@@ -236,7 +236,7 @@ export function ScriptControlCard({
           <header className="shrink-0">
             <strong>编辑脚本</strong>
             <p className="mt-1 text-xs text-slate-500">
-              保存后在下一次执行时生效；已运行的脚本不会被改动。
+              下次运行脚本时生效。
             </p>
           </header>
           <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-1">

@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 界面遇到问题
               </strong>
               <p className="text-xs leading-5 text-red-700/80 dark:text-red-300/80">
-                出现了一次未预期的错误。刷新后如仍复现，请把下方信息反馈给开发者。
+                页面加载失败，请刷新页面重试。
               </p>
             </div>
             <pre tabIndex={0} className="max-h-40 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg border border-red-200 bg-white/60 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/60 dark:text-red-100">
@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </pre>
             <footer className="flex justify-end gap-2">
               <RefreshButton
-                label="刷新"
+                label="刷新页面"
                 onClick={() => window.location.reload()}
               />
             </footer>

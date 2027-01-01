@@ -51,7 +51,6 @@ export function NpmrcConfigForm({ content, onChange, onOpenText }: Props) {
       className="npmrc-config-form max-w-190"
       icon={<Package className="size-4" />}
       title="npm 源"
-      description="配置当前机器人的包下载源"
       scrollBody
       actions={<OpenTextFileButton file=".npmrc" onOpen={onOpenText} />}
     >

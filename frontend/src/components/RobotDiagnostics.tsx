@@ -346,7 +346,7 @@ export function RobotDiagnostics({ root }: { root: string }) {
                             : ' · 仅在工作台记录'}
                         </p>
                         <p className="text-xs">
-                          仅记录和通知，不会调用 AI、修改文件或重启进程。
+                          仅记录异常并通知
                         </p>
                         {monitoring.total > 0 ? (
                           <>
@@ -371,10 +371,6 @@ export function RobotDiagnostics({ root }: { root: string }) {
                                 </p>
                               </details>
                             ))}
-                            <p className="text-xs">
-                              可通过工作台 MCP 的 alemonjs_get_robot_incident
-                              查询异常详情。
-                            </p>
                           </>
                         ) : (
                           <p>暂无异常记录。</p>

@@ -290,7 +290,7 @@ export function BackpackPackageManager({
       <div className="grid gap-3">
         {!item.valid ? (
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-            这个目录没有有效的 package.json，因此只能从文件系统修复或移除。
+            package.json 无效，请修复或移除目录。
           </p>
         ) : tab === 'overview' ? (
           <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
@@ -317,7 +317,7 @@ export function BackpackPackageManager({
             ) : null}
             <div className="flex gap-2 justify-end">
               <RefreshButton
-                label="重新检查"
+                label="刷新插件状态"
                 onClick={() => void refetchStatus()}
               />
               <Button variant="secondary" size="inherit" className="text-xs" onClick={onOpenLogs}>
@@ -337,7 +337,7 @@ export function BackpackPackageManager({
               </p>
             ) : readmeError || !readme ? (
               <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-500">
-                这个插件没有 README.md；请在“配置”页查看可用设置。
+                暂无 README.md
               </p>
             ) : (
               <MarkdownPage markdown={readme.output} />
@@ -349,7 +349,7 @@ export function BackpackPackageManager({
           ) : error || !data || !data.fields?.length ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
               <p className="m-0 text-sm text-slate-500">
-                该插件没有可填写的可视化配置。使用方式请查看“文档”页。
+                暂无可编辑配置
               </p>
               <ConfigSourceLinks source={data?.configSource} />
             </div>
@@ -411,7 +411,7 @@ export function BackpackPackageManager({
             </div>
             {!changes?.items.length ? (
               <span className="text-xs text-slate-500">
-                当前没有可查看的 Git 改动。
+                暂无 Git 改动
               </span>
             ) : (
               <div className="grid gap-2">
@@ -592,8 +592,7 @@ export function BackpackPackageManager({
                       </div>
                     )}
                     <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
-                      选择任意 commit 即可切换。强制切换会永久覆盖此插件的本地
-                      Git 修改。
+                      强制切换会永久覆盖本地 Git 修改。
                     </p>
                   </>
                 ) : (

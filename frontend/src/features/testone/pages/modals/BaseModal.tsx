@@ -11,7 +11,7 @@ interface Props {
   open: boolean
   titleIcon: ReactNode
   title: ReactNode
-  description: ReactNode
+  description?: ReactNode
   children: ReactNode
   width?: number
   onCancel: () => void
@@ -41,6 +41,7 @@ export default function BaseModal({
     >
       <DialogContent
         className="testone-modal rounded-lg text-sm"
+        {...(!description ? { 'aria-describedby': undefined } : {})}
         style={{ width }}
         onOpenAutoFocus={event => {
           previousFocus.current =
@@ -65,9 +66,9 @@ export default function BaseModal({
             <DialogTitle className="text-lg font-semibold text-[var(--editor-foreground)] flex items-center gap-2">
               {title}
             </DialogTitle>
-            <DialogDescription className="text-[11px] mt-0.5 text-[var(--descriptionForeground)]">
+            {description && <DialogDescription className="text-[11px] mt-0.5 text-[var(--descriptionForeground)]">
               {description}
-            </DialogDescription>
+            </DialogDescription>}
           </div>
         </header>
         {children}

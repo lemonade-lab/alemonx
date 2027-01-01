@@ -278,7 +278,7 @@ export function SQLiteBrowser({
       )}
       {systemDatabase && (
         <p role="status" className="text-sm">
-          系统运维数据库 · 强制只读，请通过对应业务功能修改数据。
+          系统运维库 · 只读
         </p>
       )}
       {fixedPath ? (
@@ -378,15 +378,14 @@ export function SQLiteBrowser({
           </nav>
           {!saved.length && (
             <p className="text-xs">
-              尚无已保存连接。填写服务器文件路径，测试成功后命名保存。
+              暂无已保存的连接
             </p>
           )}
         </div>
       )}
       {!fixedPath && (
         <p className="text-xs text-(--theme-text-secondary)">
-          连接服务器上的已有 SQLite
-          文件，可选系统运维库（只读）。仅记录连接名称和路径，不创建文件。忘记连接不会删除数据库文件。
+          仅连接已有文件，移除连接不会删除数据库。
         </p>
       )}
       <div className="grid min-w-0 gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
@@ -508,9 +507,7 @@ export function SQLiteBrowser({
             )}
           </div>
           <p className="text-xs text-(--theme-text-secondary)">
-            每次执行一条语句，8
-            秒超时。取消写入请求不保证撤销已提交的变更。大整数建议 CAST 为
-            TEXT；BLOB 以 base64 显示。
+            单条 SQL · 8 秒超时。取消不会撤销已提交的写入。
           </p>
           {error && (
             <p
@@ -533,7 +530,7 @@ export function SQLiteBrowser({
           )}
           {browsing && !primaryKeys.length && (
             <p className="text-xs">
-              此表没有声明主键或是视图，请通过 SQL 编辑器指定唯一条件后修改。
+              无主键或视图，请使用 SQL 按唯一条件修改。
             </p>
           )}
           {selected && browsing && (

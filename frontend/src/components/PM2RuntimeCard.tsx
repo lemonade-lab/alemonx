@@ -1,5 +1,5 @@
 import { TextInput } from './ui/fields'
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { operationErrorMessage } from '../lib/operationErrorMessage'
 import cn from 'classnames'
 import {
@@ -20,11 +20,15 @@ import { StatusDot } from './ProjectIndicators'
 import { type PM2RegistrationSettings } from './dashboardProjectUtils'
 
 export function PM2RuntimeCard({
+  foregroundRunning,
+  onRunningChange,
   root,
   onOpenLogs,
   onProcessAction
 }: {
   root: string
+  foregroundRunning: boolean
+  onRunningChange: (running: boolean) => void
   onOpenLogs: () => void
   onProcessAction: (action: string, processID: number) => Promise<boolean>
 }) {
@@ -45,13 +49,24 @@ export function PM2RuntimeCard({
   const [pendingAction, setPendingAction] = useState<{
     action: string
     label: string
+    confirmLabel: string
     note: string
     process: PM2Process
   } | null>(null)
   const [envText, setEnvText] = useState('')
 
+  const snapshotRevision = useRef(0)
+  const updateProcesses = useCallback((processes: PM2Process[]) => {
+    snapshotRevision.current++
+    setItems(processes)
+    onRunningChange(processes.some(item =>
+      ['online', 'launching', 'waiting restart', 'stopping'].includes(item.status)
+    ))
+  }, [onRunningChange])
+
   const refreshProcesses = useCallback(async () => {
     if (!root) return
+    const revision = ++snapshotRevision.current
     try {
       const response = await fetch(
         `/api/v1/robot/pm2-processes?${new URLSearchParams({ root, scope: 'project' })}`
@@ -60,14 +75,16 @@ export function PM2RuntimeCard({
         items?: PM2Process[]
         error?: string
       }
+      if (revision !== snapshotRevision.current) return
       if (!response.ok)
         throw new Error(result.error || '无法读取 PM2 进程状态。')
-      setItems(result.items ?? [])
+      updateProcesses(result.items ?? [])
       setStreamError('')
     } catch (reason) {
+      if (revision !== snapshotRevision.current) return
       setStreamError(operationErrorMessage(reason, '无法读取 PM2 进程状态。'))
     }
-  }, [root, setItems, setStreamError])
+  }, [root, updateProcesses, setStreamError])
 
   const loadSettings = useCallback(async () => {
     if (!root) return
@@ -114,7 +131,7 @@ export function PM2RuntimeCard({
           setStreamError(payload.error)
           return
         }
-        setItems(payload.items ?? [])
+        updateProcesses(payload.items ?? [])
         setStreamError('')
       } catch {
         // The browser reconnects EventSource automatically; ignore one bad frame.
@@ -122,7 +139,7 @@ export function PM2RuntimeCard({
     }
     stream.onerror = () => setStreamError('PM2 状态连接暂时中断，正在重连…')
     return () => stream.close()
-  }, [refreshProcesses, root, setItems, setStreamError])
+  }, [refreshProcesses, root, updateProcesses, setStreamError])
 
   const parseEnvironment = () => {
     const env: Record<string, string> = {}
@@ -180,7 +197,7 @@ export function PM2RuntimeCard({
       if (!response.ok) throw new Error(result.error || '注册后台服务失败。')
       setRegisterOpen(false)
       setNeedsApply(false)
-      await loadSettings()
+      await Promise.all([refreshProcesses(), loadSettings()])
     } catch (reason) {
       setRegisterOpen(false)
       setTransferError(operationErrorMessage(reason, '注册后台服务失败。'))
@@ -230,10 +247,10 @@ export function PM2RuntimeCard({
     icon: WorkbenchIcon
     label: string
   }> => {
-    const remove = { action: 'pm2-process-delete', icon: Trash2, label: '删除' }
+    const remove = { action: 'pm2-process-delete', icon: Trash2, label: '移除进程' }
     if (status === 'online') {
       return [
-        { action: 'pm2-to-foreground', icon: Play, label: '切到前台' },
+        { action: 'pm2-to-foreground', icon: Play, label: '转为前台运行' },
         { action: 'pm2-process-stop', icon: X, label: '停止' },
         { action: 'pm2-process-reload', icon: RefreshCw, label: '重载' },
         { action: 'pm2-process-restart', icon: RefreshCw, label: '重启' },
@@ -243,40 +260,42 @@ export function PM2RuntimeCard({
     return [{ action: 'pm2-process-start', icon: Play, label: '启动' }, remove]
   }
 
+  const registerLabel = foregroundRunning
+    ? '转为后台运行'
+    : needsApply
+      ? '应用后台配置'
+      : settings?.registered
+        ? '更新后台服务'
+        : '启动后台服务'
+
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-3">
         <div className="grid gap-1">
           <strong className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-            后台运行
+            PM2 后台运行
             <StatusDot active={items.some(item => item.status === 'online')} />
           </strong>
-          <span className="text-xs text-slate-500">
-            {items.length
-              ? `已连接 PM2，实时显示 ${items.length} 个后台进程。`
-              : '尚未注册后台进程；注册后会在此实时显示。'}
-          </span>
+          {items.length > 0 && (
+            <span className="text-xs text-slate-500">{items.length} 个进程</span>
+          )}
         </div>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           <Button variant="secondary" size="inherit"
             className="gap-1.5"
-            disabled={!settings || settingsBusy}
+            disabled={!settings || settingsBusy || actionBusy}
             onClick={() => setSettingsOpen(true)}
           >
             <Settings className="size-4" />
-            修改
+            编辑配置
           </Button>
           <Button variant="primary" size="inherit"
             className="gap-1.5"
-            disabled={!settings || settingsBusy}
+            disabled={!settings || settingsBusy || actionBusy}
             onClick={() => setRegisterOpen(true)}
           >
             <Play className="size-4" />
-            {needsApply
-              ? '应用配置'
-              : settings?.registered
-                ? '更新注册'
-                : '注册'}
+            {registerLabel}
           </Button>
         </div>
       </header>
@@ -288,7 +307,7 @@ export function PM2RuntimeCard({
       )}
       {items.length === 0 ? (
         <div className="grid min-h-28 place-items-center px-4 py-8 text-center text-xs text-slate-500">
-          暂无后台进程。点击右上角“注册”即可按当前常规配置创建服务。
+          暂无后台进程
         </div>
       ) : (
         <div className="divide-y divide-slate-100">
@@ -334,6 +353,7 @@ export function PM2RuntimeCard({
               <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
                 {processActionsFor(item.status).map(
                   ({ action, icon: ProcessIcon, label }) => {
+                    if (action === 'pm2-process-start' && foregroundRunning) return null
                     return (
                       <button
                         aria-label={`${label} ${item.name}`}
@@ -342,15 +362,16 @@ export function PM2RuntimeCard({
                           action === 'pm2-process-delete' &&
                             'text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950'
                         )}
-                        disabled={actionBusy}
+                        disabled={actionBusy || settingsBusy}
                         key={action}
                         onClick={() =>
                           setPendingAction({
                             action,
                             label: `${label} ${item.name}`,
+                            confirmLabel: label,
                             note: action === 'pm2-to-foreground'
-                              ? '将停止选中的后台进程并用项目的 app 命令启动前台。期间会短暂离线，若启动失败且确认可安全恢复，将重新启动原后台服务。'
-                              : `${label} PM2 进程 #${item.id}${action === 'pm2-process-delete' ? '；删除后可重新注册。' : '。'}`,
+                              ? '将停止此后台进程并在前台启动机器人，期间会短暂离线。'
+                              : `${label} PM2 进程 #${item.id}${action === 'pm2-process-delete' ? '；移除后可重新注册。' : '。'}`,
                             process: item
                           })
                         }
@@ -365,10 +386,10 @@ export function PM2RuntimeCard({
                 <Button variant="secondary" size="inherit"
                   className="gap-1.5"
                   onClick={onOpenLogs}
-                  title="日志"
+                  title="查看后台日志"
                 >
                   <ClipboardList className="size-3.5" />
-                  <span>日志</span>
+                  <span>后台日志</span>
                 </Button>
               </div>
             </div>
@@ -378,15 +399,11 @@ export function PM2RuntimeCard({
       <Modal
         open={settingsOpen}
         onClose={() => !settingsBusy && setSettingsOpen(false)}
-        ariaLabel="修改后台运行配置"
+        ariaLabel="编辑后台配置"
       >
         <section className="modal-surface flex min-h-0 flex-col w-full max-w-lg gap-4 overflow-hidden">
           <header className="shrink-0">
-            <strong>修改后台运行</strong>
-            <p className="mt-1 text-xs text-slate-500">
-              仅显示常规配置，其他 PM2
-              参数由系统生成。保存后需点击“应用配置”才会影响运行中的进程。
-            </p>
+            <strong>编辑后台配置</strong>
           </header>
           <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-1">
             <label className="grid gap-1.5 text-xs font-medium text-slate-600">
@@ -468,8 +485,7 @@ export function PM2RuntimeCard({
                 />
               </span>
               <span className="settings-switch-copy">
-                <strong>自动重启</strong>
-                <small>进程意外退出时由 PM2 自动恢复。</small>
+                <strong>异常退出后自动重启</strong>
               </span>
             </label>
             <label className="grid gap-1.5 text-xs font-medium text-slate-600">
@@ -494,24 +510,22 @@ export function PM2RuntimeCard({
                   : void saveSettings()
               }
             >
-              保存
+              保存配置
             </Button>
           </footer>
         </section>
       </Modal>
       <ConfirmDialog
         open={registerOpen}
-        title={
-          needsApply
-            ? '应用后台配置'
+        title={registerLabel}
+        message={`${settings?.name ?? '当前项目'} · ${settings?.script ?? './index.js'}。${
+          foregroundRunning
+            ? '将停止前台进程并由 PM2 启动，期间会短暂离线。'
             : settings?.registered
-              ? '更新后台注册'
-              : '注册后台服务'
-        }
-        message={`将以 ${settings?.name ?? '当前配置'}、${settings?.script ?? './index.js'} 注册到 PM2，并立即启动或更新服务。将先检查后台环境。切换时前台会短暂离线，若接管失败且确认可以安全启动，将恢复原前台任务。`}
-        confirmLabel={
-          needsApply ? '应用配置' : settings?.registered ? '更新注册' : '注册'
-        }
+              ? '将更新 PM2 配置并启动或重启服务，运行中的机器人会短暂离线。'
+              : '将通过 PM2 启动后台服务。'
+        }`}
+        confirmLabel={registerLabel}
         busy={settingsBusy}
         onCancel={() => !settingsBusy && setRegisterOpen(false)}
         onConfirm={() =>
@@ -539,7 +553,7 @@ export function PM2RuntimeCard({
         open={Boolean(pendingAction)}
         title={pendingAction?.label ?? ''}
         message={pendingAction?.note ?? ''}
-        confirmLabel={'确认'}
+        confirmLabel={pendingAction?.confirmLabel}
         destructive={pendingAction?.action === 'pm2-process-delete'}
         busy={actionBusy}
         onCancel={() => !actionBusy && setPendingAction(null)}

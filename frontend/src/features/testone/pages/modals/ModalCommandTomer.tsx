@@ -234,7 +234,7 @@ const ModalCommandTimer = ({
               />
             </label>
             <p className="text-xs text-[var(--descriptionForeground)] leading-relaxed">
-              关闭后仅执行一轮所有指令，自动停止
+              关闭后仅执行一轮
             </p>
           </div>
 
@@ -439,7 +439,7 @@ const ModalCommandTimer = ({
             {/* 顺序预览 */}
             <div className="mt-2">
               <div className="text-[11px] font-medium mb-1 text-[var(--descriptionForeground)] flex items-center gap-1">
-                📌 即将执行的指令顺序（预览）
+                指令执行顺序
               </div>
               {nextSequence.length > 0 ? (
                 <div className="flex flex-col gap-1">

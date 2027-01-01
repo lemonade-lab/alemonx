@@ -68,7 +68,7 @@ export function NodeNVMPanel({ onChanged }: { onChanged: () => void }) {
 
       {status?.fixed ? (
         <p className="m-0 rounded-lg bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-700 dark:bg-sky-950/35 dark:text-sky-200">
-          使用内置的 NodeJS。终端、构建和运行任务都使用上方“当前使用”的版本；如需变更，请进行系统更新。
+          内置 Node.js 随系统更新
         </p>
       ) : <>
       <div className="grid gap-2">

@@ -15,6 +15,13 @@ test.beforeEach(async ({ page }) => {
     </script>`
     })
   )
+  await page.route('**/api/v1/robot/journey?*', route =>
+    route.fulfill({
+      json: route.request().method() === 'POST'
+        ? { reply: '你好' }
+        : { configured: false }
+    })
+  )
   await page.goto('/ux-regression')
 })
 test('配置编辑保留注释和焦点，提示重复键，危险操作优先聚焦取消', async ({
@@ -38,24 +45,13 @@ test('配置编辑保留注释和焦点，提示重复键，危险操作优先�
   await expect(page.getByText('危险操作')).toBeFocused()
 })
 
-test('提及候选支持键盘，确认选词与换行都不会误发', async ({ page }) => {
-  const input = page.getByLabel('消息内容')
-  const count = page.getByLabel('发送次数')
-  await input.fill('你好 @')
-  await input.press('ArrowDown')
-  await expect(page.getByRole('option', { selected: true })).toContainText(
-    '小王'
-  )
-  await input.press('Enter')
-  await expect(input).toHaveValue('你好 @小王 ')
-  await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
-  await input.press('Shift+Enter')
-  await expect(count).toHaveText('0')
-  await page.getByRole('button', { name: '提及成员' }).click()
-  await input.press('Escape')
-  await expect(page.getByRole('listbox')).toHaveCount(0)
-  await input.press('Enter')
-  await expect(count).toHaveText('1')
+test('模拟发送与平台连接分开，操作后才显示模拟结果', async ({ page }) => {
+  const panel = page.getByRole('region', { name: '运行与连接' })
+  await expect(panel.getByText('未配置平台')).toBeVisible()
+  await expect(panel.getByRole('button', { name: '选择平台连接' })).toBeVisible()
+  await expect(panel.getByText(/离线示例回复/)).toHaveCount(0)
+  await panel.getByRole('button', { name: '模拟发送「你好」' }).click()
+  await expect(panel.getByText('离线示例回复「你好」')).toBeVisible()
 })
 
 test('定位配置错误会展开分组并跳到出错的数组项', async ({ page }) => {

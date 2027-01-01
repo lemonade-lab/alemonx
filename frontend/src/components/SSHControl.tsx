@@ -127,9 +127,6 @@ export function SSHControl({
           <strong className="text-xs text-(--theme-text-primary)">
             还没有 SSH 公钥
           </strong>
-          <span className="text-[11px] leading-4 text-(--theme-text-muted)">
-            生成后可添加到 GitHub、Gitee 等代码托管平台。
-          </span>
           <Button
             variant="primary"
             className="gap-1.5 justify-self-end"
@@ -146,11 +143,8 @@ export function SSHControl({
         aria-label="添加 SSH 公钥教程"
       >
         <strong className="text-xs text-(--theme-text-primary)">
-          下一步：添加公钥到代码平台
+          添加公钥到代码平台
         </strong>
-        <span className="text-[11px] leading-4 text-(--theme-text-muted)">
-          粘贴公钥并保存后，即可使用 SSH 克隆和推送。
-        </span>
         <div className="flex gap-2">
           <a
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline"
@@ -212,8 +206,7 @@ export function SSHControl({
     <ConfirmDialog
       open={confirmGenerate}
       title="生成 SSH 密钥"
-      subtitle="将只在本机生成一对 Ed25519 密钥。私钥不会上传、展示或写入项目。"
-      message="生成后请复制公钥并添加到 GitHub、Gitee 等代码托管平台，才能使用 SSH 地址拉取或推送仓库。"
+      message="在本机生成 Ed25519 密钥。只将公钥添加到代码平台，私钥留在本机。"
       confirmLabel="生成密钥"
       busy={busy}
       onCancel={() => setConfirmGenerate(false)}

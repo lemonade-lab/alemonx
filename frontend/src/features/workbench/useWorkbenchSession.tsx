@@ -548,7 +548,7 @@ export function useWorkbenchSession({
     isFetching: runtimeLoading,
     refetch: refetchRuntime
   } = useRobotRuntimeQuery(root, { skip: !root })
-  const { data: pm2Status, refetch: refetchPM2Status } = useRobotPM2StatusQuery(
+  const { currentData: pm2Status, refetch: refetchPM2Status } = useRobotPM2StatusQuery(
     root,
     {
       // Always query once a root is selected. Skipping on pm2Configured meant a
@@ -581,9 +581,10 @@ export function useWorkbenchSession({
   const [startRobotTask] = useStartRobotTaskMutation()
   const [loadAppPort] = useLazyAppPortQuery()
   const [saveAppPort] = useSaveAppPortMutation()
-  const { data: botAppPages = [] } = useBotAppPagesQuery(root, {
+  const { currentData: appPages } = useBotAppPagesQuery(root, {
     skip: !root
   })
+  const botAppPages = Array.isArray(appPages) ? appPages : []
   const [writeRobotFile] = useWriteRobotFileMutation()
   const [writePackageConfig] = useWritePackageConfigMutation()
   const [saveRobotLogin] = useSaveRobotLoginMutation()

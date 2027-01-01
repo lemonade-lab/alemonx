@@ -482,7 +482,7 @@ export function ResourceExplorer({
         </section>
       ) : (
         <p className="m-auto p-6 text-sm text-(--theme-text-muted)">
-          请先在主页添加机器人目录。
+          请先添加机器人目录。
         </p>
       )}
       <ConfirmDialog

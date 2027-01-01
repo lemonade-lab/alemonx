@@ -55,7 +55,6 @@ export default function ModalTaskDeleteConfirm({
           </span>
         </>
       }
-      description="删除后需重新创建；此任务当前状态会实时刷新"
       okText="🗑️ 删除任务"
       onOk={() => onConfirm(task.id)}
       width={340}

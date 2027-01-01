@@ -56,7 +56,7 @@ export function GitSettingsDialog({
         <div className="grid min-h-0 gap-3 overflow-auto p-4">
           {identity && (
             <p className="text-xs text-slate-500">
-              仅修改当前仓库的提交姓名和邮箱。
+              仅对当前仓库生效
             </p>
           )}
           <label className="grid gap-1 text-xs text-slate-600">

@@ -120,7 +120,7 @@ test('foreground log bursts retain order and switch cleanly to the new task', as
     }
   })
   await page.goto('/dashboard/robot')
-  await page.getByRole('button', { name: '日志', exact: true }).click()
+  await page.getByRole('button', { name: '前台日志', exact: true }).click()
   const logs = page.getByRole('dialog', { name: '日志', exact: true })
   await expect(logs.getByText(/snapshot/)).toBeVisible()
   await page.evaluate(() => {

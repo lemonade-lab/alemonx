@@ -134,7 +134,7 @@ export function FlowView({
       ? [
           '选择部署方式',
           '检查 Node.js 与 Git',
-          '选择下载镜像',
+          '选择下载源',
           '选择版本',
           '选择安装包'
         ]
@@ -155,7 +155,7 @@ export function FlowView({
         : ['选择镜像']
   const totalSteps = goal
     ? [
-        '选择目的',
+        '选择操作',
         ...(goal.id === 'web'
           ? webSteps
           : goal.id === 'build'
@@ -164,7 +164,7 @@ export function FlowView({
               ? downloadSteps
               : goal.steps)
       ]
-    : ['选择目的']
+    : ['选择操作']
   const flowStep = step - 1
   const environmentVariant =
     goal?.id === 'web'
@@ -377,22 +377,22 @@ export function FlowView({
   const developerPage = () => {
     const choices = (
       title: string,
-      items: Array<[string, string, string]>,
+      items: Array<[string, string]>,
       key: keyof typeof config
     ) => (
       <>
         <h1>{title}</h1>
         <div className="grid gap-2.5 my-5">
-          {items.map(([value, label, note]) => (
+          {items.map(([value, label]) => (
             <button
               className={
                 String(config[key]) === value ? 'choice selected' : 'choice'
               }
               key={value}
+              aria-pressed={String(config[key]) === value}
               onClick={() => choose(key, value)}
             >
               <strong>{label}</strong>
-              <small>{note}</small>
             </button>
           ))}
         </div>
@@ -404,8 +404,7 @@ export function FlowView({
       case 1:
         return (
           <>
-            <h1>给项目起个名字</h1>
-            <p>会在你选择的保存位置中新建一个同名文件夹。</p>
+            <h1>项目名称和位置</h1>
             <div className="project-fields">
               <label>
                 项目名称
@@ -421,69 +420,44 @@ export function FlowView({
         )
       case 2:
         return choices(
-          '你想用哪种语言？',
-          [
-            ['js', 'JavaScript（推荐新手）', '写法更简单，先把机器人跑起来。'],
-            ['ts', 'TypeScript', '会在写代码时提前提醒常见错误。']
-          ],
+          '项目语言',
+          [['js', 'JavaScript'], ['ts', 'TypeScript']],
           'language'
         )
       case 3:
         return choices(
-          '需要代码小助手吗？',
-          [
-            ['yes', '需要', 'ESLint 像拼写检查，会提醒容易写错的地方。'],
-            ['no', '暂时不要（默认）', '项目更简单，以后随时可以加。']
-          ],
+          '代码检查',
+          [['yes', '安装 ESLint'], ['no', '跳过 ESLint']],
           'eslint'
         )
       case 4:
         return choices(
-          '要给项目留存档吗？',
-          [
-            ['yes', '要（推荐）', 'Git 会记录每次修改，写错了也方便回退。'],
-            ['no', '暂时不要', '不会创建版本记录。']
-          ],
+          '版本管理',
+          [['yes', '初始化 Git 仓库'], ['no', '跳过 Git']],
           'git'
         )
       case 5:
         return choices(
-          '要让机器人在后台运行吗？',
-          [
-            [
-              'yes',
-              '要，使用 PM2（默认）',
-              'PM2 是帮你守着机器人的小管家：关掉终端后，它仍会继续运行。'
-            ],
-            ['no', '暂时不要', '开发时在终端里直接运行，更容易看懂。']
-          ],
+          '运行方式',
+          [['yes', 'PM2 后台运行'], ['no', '前台运行']],
           'pm2'
         )
       case 6:
         return useBun ? (
           <>
-            <h1>用什么安装项目依赖？</h1>
-            <p>Bun 负责运行项目和管理依赖。</p>
+            <h1>包管理器 · Bun</h1>
           </>
         ) : (
           choices(
-            '用什么安装项目依赖？',
-            [
-              [
-                'yarn',
-                'Yarn（推荐）',
-                '没有 Yarn 时会临时使用，不会修改电脑的全局安装。'
-              ],
-              ['npm', 'npm', 'Node.js 自带，不需要额外安装。'],
-              ['pnpm', 'pnpm', '更省磁盘空间，需要电脑已经安装。']
-            ],
+            '选择包管理器',
+            [['yarn', 'Yarn'], ['npm', 'npm'], ['pnpm', 'pnpm（需预装）']],
             'manager'
           )
         )
       case 7:
         return (
           <>
-            <h1>选择扩展包</h1>
+            <h1>选择扩展包（可选）</h1>
             <div className="my-5 grid gap-3">
               <OfficialExtensionChoices
                 label="项目扩展"
@@ -516,6 +490,7 @@ export function FlowView({
                     config.image === value ? 'choice selected' : 'choice'
                   }
                   key={value}
+                  aria-pressed={config.image === value}
                   onClick={() => choose('image', value)}
                 >
                   <strong>{label}</strong>
@@ -528,47 +503,37 @@ export function FlowView({
       case 9:
         return config.image === 'react' ? (
           choices(
-            '图片用什么方式做样式？',
-            [
-              ['css', '原生 CSS（推荐）', '最容易理解，不需要再学额外工具。'],
-              ['tailwind', 'Tailwind CSS', '安装 Tailwind 与 CSS 压缩工具。'],
-              ['sass', 'Sass / SCSS', '安装 Sass。'],
-              ['less', 'Less', '安装 Less。']
-            ],
+            '图片样式',
+            [['css', '原生 CSS'], ['tailwind', 'Tailwind CSS'], ['sass', 'Sass / SCSS'], ['less', 'Less']],
             'style'
           )
         ) : (
           <>
-            <h1>不需要样式工具</h1>
-            <p>未选择 React / JSX 图片模板，不会安装额外样式依赖。</p>
+            <h1>当前模板无需样式工具</h1>
           </>
         )
       case 10:
         return (
           <>
-            <h1>下载开发技能吗？</h1>
-            <p>
-              开发技能像一本 AlemonJS 的使用说明。安装后，Codex
-              等工具更容易按推荐方式帮你写代码。
-            </p>
+            <h1>AlemonJS 开发技能</h1>
             <div className="grid gap-2.5 my-5">
               <button
                 className={
                   config.skills === 'yes' ? 'choice selected' : 'choice'
                 }
+                aria-pressed={config.skills === 'yes'}
                 onClick={() => choose('skills', 'yes')}
               >
-                <strong>下载（推荐）</strong>
-                <small>下载 alemonjs-dev-skill，后续可随时更新。</small>
+                <strong>下载 alemonjs-dev-skill</strong>
               </button>
               <button
                 className={
                   config.skills === 'no' ? 'choice selected' : 'choice'
                 }
+                aria-pressed={config.skills === 'no'}
                 onClick={() => choose('skills', 'no')}
               >
-                <strong>暂时不下载</strong>
-                <small>不会影响机器人运行，以后也可以安装。</small>
+                <strong>跳过下载</strong>
               </button>
             </div>
             <a
@@ -595,7 +560,7 @@ export function FlowView({
                     className="primary-button"
                     href={`/dashboard/robot?root=${encodeURIComponent(creation.path)}`}
                   >
-                    前往管理机器人
+                    打开机器人
                   </a>
                 )}
               </>
@@ -665,8 +630,7 @@ export function FlowView({
     if (flowStep === 1)
       return (
         <>
-          <h1>机器人放在哪里？</h1>
-          <p>修改机器人名称后，保存位置会同步更新。</p>
+          <h1>机器人名称和位置</h1>
           <div className="project-fields">
             <label>
               机器人名称
@@ -683,8 +647,7 @@ export function FlowView({
     if (flowStep === 2)
       return (
         <>
-          <h1>选择扩展包</h1>
-          <p>按需选择要一起安装的扩展包，也可以直接跳过。</p>
+          <h1>选择扩展包（可选）</h1>
           <div className="my-5 grid gap-3">
             <OfficialExtensionChoices
               label="机器人扩展"
@@ -707,22 +670,19 @@ export function FlowView({
         </h1>
         {creation?.status === 'ready' ? (
           <>
-            <p>机器人已安装至：{creation.path}</p>
+            <p>安装位置：{creation.path}</p>
             {creation.path && (
               <a
                 className="primary-button"
                 href={`/dashboard/robot?root=${encodeURIComponent(creation.path)}`}
               >
-                前往管理机器人
+                打开机器人
               </a>
             )}
           </>
         ) : (
           <>
-            <p>
-              将使用默认 JavaScript 模板、Git 存档，不附加开发技能、图片工具或
-              PM2。
-            </p>
+
             <div className="config-summary">
               <span>
                 位置：
@@ -730,7 +690,7 @@ export function FlowView({
               </span>
               <span>运行时：{useBun ? 'Bun' : 'Node.js'}</span>
               <span>依赖安装：{useBun ? 'Bun' : 'Yarn'}</span>
-              <span>项目存档：初始化 Git</span>
+              <span>JavaScript · Git</span>
               <span>
                 扩展包：
                 {installExtensions.length
@@ -741,7 +701,7 @@ export function FlowView({
                             ?.name ?? id
                       )
                       .join('、')
-                  : '未选择，可先离线体验，暂不收发平台消息'}
+                  : '未选择'}
               </span>
             </div>
           </>
@@ -757,24 +717,24 @@ export function FlowView({
           <h1>选择部署方式</h1>
           <div className="grid gap-2.5 my-5">
             <button
+              aria-pressed={webEdition === 'clean'}
               className={webEdition === 'clean' ? 'choice selected' : 'choice'}
               onClick={() => {
                 setWebEdition('clean')
                 automaticCheck.current = null
               }}
             >
-              <strong>纯净版</strong>
-              <small>检查 Node.js 与 Git 后启动 alx</small>
+              <strong>下载独立程序</strong>
             </button>
             <button
+              aria-pressed={webEdition === 'docker'}
               className={webEdition === 'docker' ? 'choice selected' : 'choice'}
               onClick={() => {
                 setWebEdition('docker')
                 automaticCheck.current = null
               }}
             >
-              <strong>Docker 版</strong>
-              <small>检查 Docker 后使用 Docker Compose 快速启动</small>
+              <strong>使用 Docker Compose 部署</strong>
             </button>
           </div>
         </>
@@ -783,8 +743,7 @@ export function FlowView({
     if (webEdition === 'clean' && flowStep === 2)
       return (
         <>
-          <h1>选择下载镜像</h1>
-          <p>选择下载来源后继续；随后选择版本与安装包。</p>
+          <h1>选择下载源</h1>
           <div className="grid gap-2.5 my-5">
             {goal?.mirrors?.map(mirror => (
               <button
@@ -816,7 +775,6 @@ export function FlowView({
       return (
         <>
           <h1>选择版本</h1>
-          <p>默认已选择最新正式版本。确认后继续选择适合电脑的安装包。</p>
           {releasePicker()}
         </>
       )
@@ -824,7 +782,6 @@ export function FlowView({
     return (
       <>
         <h1>Docker Compose 快速启动</h1>
-        <p>下一步会生成 docker-compose.yml 并启动服务。</p>
       </>
     )
   }
@@ -835,6 +792,7 @@ export function FlowView({
           <h1>选择构建方式</h1>
           <div className="grid gap-2.5 my-5">
             <button
+              aria-pressed={buildMode === 'npm'}
               className={buildMode === 'npm' ? 'choice selected' : 'choice'}
               onClick={() => {
                 setBuildMode('npm')
@@ -842,9 +800,9 @@ export function FlowView({
               }}
             >
               <strong>NPM 构建</strong>
-              <small>使用 npm 生成应用构建产物</small>
             </button>
             <button
+              aria-pressed={buildMode === 'git'}
               className={buildMode === 'git' ? 'choice selected' : 'choice'}
               onClick={() => {
                 setBuildMode('git')
@@ -852,7 +810,6 @@ export function FlowView({
               }}
             >
               <strong>Git 化构建</strong>
-              <small>遵循 main、release 分支与版本标签标准</small>
             </button>
           </div>
         </>
@@ -874,7 +831,6 @@ export function FlowView({
       return (
         <>
           <h1>下载 Android 安装包</h1>
-          <p>手机版目前仅提供 Android 通用 APK，不经过 GitHub。</p>
           {browserDownloadNotice && (
             <DownloadProgress
               handoff
@@ -888,8 +844,7 @@ export function FlowView({
     if (flowStep === 0)
       return (
         <>
-          <h1>选择下载镜像</h1>
-          <p>选择一个下载来源后继续；下一页再选要下载的版本。</p>
+          <h1>选择下载源</h1>
           <div className="grid gap-2.5 my-5">
             {goal?.mirrors?.map(mirror => (
               <button
@@ -921,10 +876,9 @@ export function FlowView({
       return (
         <>
           <h1>选择下载版本</h1>
-          <p>默认已选择最新正式版本。确认后继续选择安装包。</p>
           {releasePicker()}
           <p className="selected-download">
-            下载镜像：{selectedMirror?.name ?? '尚未选择'}
+            下载源：{selectedMirror?.name ?? '尚未选择'}
           </p>
         </>
       )
@@ -1008,7 +962,7 @@ export function FlowView({
   } | null {
     if (!goal || step === 0) return null
     const continueAction = (disabled = false) => ({
-      label: '继续',
+      label: '下一步',
       disabled,
       onClick: next
     })
@@ -1019,7 +973,7 @@ export function FlowView({
     }
     if (isInstaller || isDeveloper) {
       if (isInstaller && flowStep === 2 && !installExtensions.length)
-        return { label: '跳过', disabled: false, onClick: next }
+        return { label: '跳过扩展包', disabled: false, onClick: next }
       const confirmationStep = isInstaller ? 3 : 11
       if (flowStep < confirmationStep) return continueAction()
       if (flowStep !== confirmationStep || creation?.status === 'ready')
@@ -1041,7 +995,7 @@ export function FlowView({
     if (isWeb) {
       if (flowStep === 0) return continueAction(!webEdition)
       if (flowStep === 2 && webEdition === 'docker')
-        return { label: '生成并启动', disabled: true }
+        return { label: '生成配置并启动 Docker', disabled: true }
       if (webEdition !== 'clean') return null
       if (flowStep === 2) return continueAction(!selectedMirror)
       if (flowStep === 3) return continueAction(!releaseURL)
@@ -1049,7 +1003,7 @@ export function FlowView({
         const href = selectedAssetURL
           ? mirrorURL(selectedMirror, selectedAssetURL)
           : ''
-        return { label: '开始下载', href, disabled: !href }
+        return { label: '下载安装包', href, disabled: !href }
       }
       return null
     }
@@ -1069,9 +1023,9 @@ export function FlowView({
 
   const action = stepAction()
   const purposeOptions = [
-    ['deploy', '部署', '部署源码版、手机版或 Web 版。'],
-    ['develop', '开发', '按需选择并创建 AlemonJS 开发模板。'],
-    ['manage', '管理', '如果已有可用项目, 点击进入管理面板。']
+    ['deploy', '部署机器人'],
+    ['develop', '创建开发项目'],
+    ['manage', '管理已有机器人']
   ]
   return (
     <section className="wizard">
@@ -1092,7 +1046,7 @@ export function FlowView({
         text={
           goal
             ? `第 ${step + 1} / ${totalSteps.length} 步 · ${totalSteps[step]}`
-            : '选择目的'
+            : '选择操作'
         }
       />
       <section
@@ -1107,19 +1061,17 @@ export function FlowView({
             {!goal || step === 0 ? (
               <div className="guide-question guide-choice-screen mx-auto max-w-140 text-center">
                 <p className="guide-choice-eyebrow">ALemonX</p>
-                <h1>你现在想做什么？</h1>
-                <p className="guide-choice-description">
-                  选择一个目标；引导会只展示必要步骤，并在需要时检查你的环境。
-                </p>
+                <h1>开始使用 ALemonX</h1>
                 <div className="question-options" role="list">
                   {loading ? (
                     <p>正在准备选项…</p>
                   ) : (
-                    purposeOptions.map(([id, title, note]) => (
+                    purposeOptions.map(([id, title]) => (
                       <button
                         type="button"
                         className="guide-choice-card"
                         key={id}
+                        aria-label={title}
                         onClick={() =>
                           id === 'deploy'
                             ? navigate('/guide/group/deploy')
@@ -1129,7 +1081,7 @@ export function FlowView({
                         <i>{icons[id] ?? '·'}</i>
                         <span>
                           <strong>{title}</strong>
-                          <small>{note}</small>
+
                         </span>
                         <b aria-hidden="true">→</b>
                       </button>
@@ -1165,7 +1117,7 @@ export function FlowView({
                 rel="noreferrer"
                 onClick={() =>
                   setBrowserDownloadNotice(
-                    '下载已交给浏览器，请在浏览器下载栏查看实际进度。'
+                    '已开始浏览器下载'
                   )
                 }
               >

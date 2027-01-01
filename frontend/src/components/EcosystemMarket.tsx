@@ -166,7 +166,7 @@ export function EcosystemMarket({
                       {item.name}
                       {fact?.installed && (
                         <small className="ml-2 text-emerald-600">
-                          已安装 {fact?.version}
+                          <span>已安装</span> {fact.version}
                           {type !== 'connector' &&
                             ' · ' +
                               (fact.enabled ? '已启用' : '未启用') +
@@ -374,7 +374,7 @@ function ResourceDetail({
               )}
               {versionsLoading && <small>正在读取 npm 版本…</small>}
               {versionsError && (
-                <small>版本列表读取失败，可重试或安装默认版本。</small>
+                <small>版本加载失败，可重试或安装默认版本。</small>
               )}
               {!npm && (
                 <label className="grid gap-1">
@@ -386,7 +386,6 @@ function ResourceDetail({
                     value={branch}
                     onChange={event => setBranch(event.target.value.trim())}
                   />
-                  <small>安装后可在背包管理分支与提交。</small>
                   {!branchValid && (
                     <small role="alert">请输入有效的 Git 分支。</small>
                   )}
@@ -482,7 +481,7 @@ function ResourceDetail({
                     ).then(success => {
                       setSaveMessage(
                         success
-                          ? '配置已写入文件。连接参数重新登录后使用，插件热更新取决于插件自身。'
+                          ? '配置已保存'
                           : '配置保存失败。'
                       )
                       if (success) {
@@ -498,7 +497,7 @@ function ResourceDetail({
                 <p role="status">{saveMessage}</p>
               </section>
             ) : (
-              <p>安装后可在此读取本地配置；Git 插件也可在背包中管理配置。</p>
+              <p>安装后可配置</p>
             ))}
         </>
       )}

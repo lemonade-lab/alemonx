@@ -289,7 +289,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
             </Button>
           ))}
           {!profiles.length && (
-            <p className="text-xs">尚无保存的连接，选择数据库类型开始。</p>
+            <p className="text-xs">暂无已保存的连接</p>
           )}
         </aside>
         <div className="flex flex-wrap gap-2">
@@ -329,7 +329,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
         <DataDialog
           open={connectionDialog}
           title="配置 SQL 连接"
-          description="选择数据库类型，测试连接后保存或直接打开。密码仅用于本次窗口。"
+          description="密码仅在当前窗口有效"
           busy={busy}
           onClose={() => setConnectionDialog(false)}
           footer={
@@ -611,8 +611,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
             )}
           </div>
           <p className="text-xs text-(--theme-text-secondary)">
-            每次一条 SQL，8
-            秒超时；不支持手动事务、批量脚本和存储过程。写入立即提交，取消不保证撤销。请使用最小权限数据库账号。查询草稿不持久化。
+            单条 SQL · 8 秒超时 · 草稿不保存。写入立即提交，取消不保证撤销。
           </p>
           {result && <DataResults result={result} />}
           {browsing && (
@@ -642,7 +641,7 @@ export function ConnectWorkspace({ suggestions }: { suggestions: string[] }) {
       <ConfirmDialog
         open={navigation !== null}
         title="切换查询上下文"
-        message="切换连接、数据库或分组会清除当前查询草稿与结果，避免旧 SQL 在新目标误执行。是否放弃草稿并继续？"
+        message="切换后将清除查询草稿和结果，确认切换？"
         onCancel={() => setNavigation(null)}
         onConfirm={() => {
           if (navigation) navigate(navigation)

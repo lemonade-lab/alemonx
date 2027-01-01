@@ -380,7 +380,7 @@ export function GitReleasePanelNext({
                   1. 选择源码提交
                 </strong>
                 <p className="m-0 text-xs leading-5 text-slate-500">
-                  只会构建这次已提交的代码，不会包含你还没提交的本地修改。
+                  仅构建已提交的代码。
                 </p>
               </div>
               <label className="release-field grid gap-1 text-xs font-semibold text-slate-500">
@@ -458,7 +458,7 @@ export function GitReleasePanelNext({
                   正在构建
                 </strong>
                 <p className="m-0 text-xs leading-5 text-slate-500">
-                  正在隔离目录中安装依赖并执行 build。完成前不能选择产物。
+                  正在安装依赖并构建…
                 </p>
               </div>
             </section>
@@ -593,7 +593,7 @@ export function GitReleasePanelNext({
             status.localHead !== status.remoteHead && (
               <details className="m-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                 <summary className="cursor-pointer font-semibold">
-                  查看实际比较的提交 SHA
+                  查看提交 SHA
                 </summary>
                 <div className="mt-2 grid gap-1 font-mono text-[11px]">
                   <span>本地 HEAD：{status.localHead}</span>

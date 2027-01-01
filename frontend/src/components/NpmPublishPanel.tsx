@@ -193,10 +193,9 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
         className="npm-publish-panel max-w-190"
         icon={<Package className="size-4" />}
         title="NPM 发布"
-        description="正在读取 npm 官方仓库与本机登录状态"
       >
         <p className="grid min-h-32 place-items-center text-sm text-slate-500">
-          正在读取 npm 官方仓库与本机登录状态…
+          正在检查 npm 发布状态…
         </p>
       </RobotPanel>
     )
@@ -206,11 +205,10 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
         className="npm-publish-panel max-w-190"
         icon={<Package className="size-4" />}
         title="NPM 发布"
-        description="检查包信息、发布状态与登录凭据"
       >
         <section className="grid min-h-32 place-items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
           <p className="m-0">无法读取 npm 发布状态。</p>
-          <RefreshButton label="重新检查" onClick={() => void refresh()} />
+          <RefreshButton label="重新检查发布状态" onClick={() => void refresh()} />
         </section>
       </RobotPanel>
     )
@@ -229,7 +227,6 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
       className="npm-publish-panel max-w-190"
       icon={<Package className="size-4" />}
       title={status.name || '未命名包'}
-      description="npm 发布 · 管理标签、预览与发布状态"
       actions={
         <div className="flex flex-wrap items-end justify-end gap-2">
           <label className="grid gap-1 text-[11px] font-semibold text-slate-500">
@@ -312,7 +309,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
             发布源码
           </strong>
           <small className="text-xs text-slate-500">
-            npm 会从这个已提交版本打包，不会包含尚未提交的文件。
+            仅打包已提交的代码。
           </small>
         </div>
         <label className="grid min-w-[min(100%,16.25rem)] max-w-full gap-1 text-[11px] font-semibold text-slate-500">
@@ -365,7 +362,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
                 先登录 npm
               </strong>
               <span className="text-xs text-amber-800">
-                登录后刷新此页，即可继续发布。
+                登录后刷新发布状态。
               </span>
             </div>
           </div>
@@ -473,7 +470,7 @@ export function NpmPublishPanel({ root, busy, onRun }: Props) {
       {scripts.length > 0 && (
         <details className="rounded-lg border border-slate-200 bg-slate-50 p-3">
           <summary className="cursor-pointer text-xs font-semibold text-slate-700">
-            发布时 npm 会运行的脚本
+            发布脚本
           </summary>
           <div className="mt-2 grid gap-1">
             {scripts.map(script => (

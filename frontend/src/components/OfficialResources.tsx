@@ -376,7 +376,7 @@ export function ConnectionCatalog({
       </label>
       {catalogError && (
         <small className="text-(--theme-text-secondary)">
-          官方选项暂时无法读取，仍可选择本地连接。
+          官方列表加载失败，可选择本地连接。
         </small>
       )}
       {pending && (

@@ -439,9 +439,9 @@ export function DirectoryPicker({
             )}
           </aside>
           <main className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">
-            <header className="grid grid-cols-[minmax(0,1fr)_100px] border-b border-slate-200 px-4 py-2 text-[11px] font-semibold text-slate-400">
+            <header className="grid grid-cols-[minmax(0,1fr)_auto] border-b border-slate-200 px-4 py-2 text-[11px] font-semibold text-slate-400">
               <span>名称</span>
-              <span>种类</span>
+              <span>操作</span>
             </header>
             <div className="grid content-start gap-0.5 overflow-auto p-2">
               {directoryError && (
@@ -456,91 +456,106 @@ export function DirectoryPicker({
                 </div>
               )}
               {items.map(item => (
-                <button
-                  className={cn(
-                    'grid min-h-9 grid-cols-[minmax(0,1fr)_100px] items-center rounded-md px-2 text-left text-xs transition',
-                    selected.includes(item.path)
-                      ? 'bg-slate-200 text-slate-900'
-                      : 'text-slate-700 hover:bg-slate-100',
-                    selectionMode === 'directory' &&
-                      item.kind === 'file' &&
-                      'cursor-default opacity-55 hover:bg-transparent'
-                  )}
-                  key={item.path}
-                  onClick={event => {
-                    // Touch devices do not reliably dispatch dblclick. A
-                    // short second tap is the mobile equivalent, and must not
-                    // re-select the directory after navigation has started.
-                    if (openedDirectoryByTapRef.current) {
-                      openedDirectoryByTapRef.current = false
-                      return
-                    }
-                    if (selectionMode === 'directory' && item.kind === 'file')
-                      return
-                    if (selectionMode === 'file' && item.kind === 'directory') {
-                      visit(item.path)
-                      return
-                    }
-                    if (destinationProject && selected[0] === item.path) {
-                      setSelected([])
-                      return
-                    }
-                    // 指定格式以当前目录为范围；点击匹配文件只是快捷地选中它所在目录。
-                    selectDirectory(
-                      selectionMode === 'extension' && item.kind === 'file'
-                        ? (data?.path ?? item.path)
-                        : item.path,
-                      event
-                    )
-                  }}
-                  onDoubleClick={() =>
-                    item.kind === 'directory' && visit(item.path)
-                  }
-                  onPointerUp={event => {
-                    if (
-                      event.pointerType !== 'touch' ||
-                      item.kind !== 'directory'
-                    )
-                      return
-                    const timestamp = performance.now()
-                    const previous = lastDirectoryTapRef.current
-                    lastDirectoryTapRef.current = {
-                      path: item.path,
-                      timestamp
-                    }
-                    if (
-                      previous?.path === item.path &&
-                      timestamp - previous.timestamp <= 450
-                    ) {
-                      openedDirectoryByTapRef.current = true
-                      lastDirectoryTapRef.current = null
-                      visit(item.path)
-                    }
-                  }}
-                  onContextMenu={event => {
-                    if (item.kind !== 'directory') return
-                    event.preventDefault()
-                    event.stopPropagation()
-                    setSelected([item.path])
-                    setContextMenu({
-                      x: event.clientX,
-                      y: event.clientY,
-                      target: item
-                    })
-                  }}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    {item.kind === 'directory' ? (
-                      <Folder className="size-4 shrink-0 text-slate-500" />
-                    ) : (
-                      <FileText className="size-4 shrink-0 text-slate-400" />
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" key={item.path}>
+                  <button
+                    className={cn(
+                      'grid min-h-9 min-w-0 items-center rounded-md px-2 text-left text-xs transition',
+                      selected.includes(item.path)
+                        ? 'bg-slate-200 text-slate-900'
+                        : 'text-slate-700 hover:bg-slate-100',
+                      selectionMode === 'directory' &&
+                        item.kind === 'file' &&
+                        'cursor-default opacity-55 hover:bg-transparent'
                     )}
-                    <span className="truncate">{item.name}</span>
-                  </span>
-                  <small className="text-[11px] text-slate-400">
-                    {item.kind === 'directory' ? '文件夹' : '文件'}
-                  </small>
-                </button>
+                    type="button"
+                    aria-pressed={item.kind === 'directory' && selectionMode === 'file' ? undefined : selected.includes(item.path)}
+                    onClick={event => {
+                      // Touch devices do not reliably dispatch dblclick. A
+                      // short second tap is the mobile equivalent, and must not
+                      // re-select the directory after navigation has started.
+                      if (openedDirectoryByTapRef.current) {
+                        openedDirectoryByTapRef.current = false
+                        return
+                      }
+                      if (selectionMode === 'directory' && item.kind === 'file')
+                        return
+                      if (selectionMode === 'file' && item.kind === 'directory') {
+                        visit(item.path)
+                        return
+                      }
+                      if (destinationProject && selected[0] === item.path) {
+                        setSelected([])
+                        return
+                      }
+                      // 指定格式以当前目录为范围；点击匹配文件只是快捷地选中它所在目录。
+                      selectDirectory(
+                        selectionMode === 'extension' && item.kind === 'file'
+                          ? (data?.path ?? item.path)
+                          : item.path,
+                        event
+                      )
+                    }}
+                    onDoubleClick={() =>
+                      item.kind === 'directory' && visit(item.path)
+                    }
+                    onPointerUp={event => {
+                      if (
+                        event.pointerType !== 'touch' ||
+                        item.kind !== 'directory'
+                      )
+                        return
+                      const timestamp = performance.now()
+                      const previous = lastDirectoryTapRef.current
+                      lastDirectoryTapRef.current = {
+                        path: item.path,
+                        timestamp
+                      }
+                      if (
+                        previous?.path === item.path &&
+                        timestamp - previous.timestamp <= 450
+                      ) {
+                        openedDirectoryByTapRef.current = true
+                        lastDirectoryTapRef.current = null
+                        visit(item.path)
+                      }
+                    }}
+                    onContextMenu={event => {
+                      if (item.kind !== 'directory') return
+                      event.preventDefault()
+                      event.stopPropagation()
+                      setSelected([item.path])
+                      setContextMenu({
+                        x: event.clientX,
+                        y: event.clientY,
+                        target: item
+                      })
+                    }}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {item.kind === 'directory' ? (
+                        <Folder className="size-4 shrink-0 text-slate-500" />
+                      ) : (
+                        <FileText className="size-4 shrink-0 text-slate-400" />
+                      )}
+                      <span className="truncate">{item.name}</span>
+                    </span>
+                  </button>
+                  {item.kind === 'directory' ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="inherit"
+                      className="min-h-9 gap-1 px-2 text-xs"
+                      aria-label={`进入文件夹 ${item.name}`}
+                      onClick={() => visit(item.path)}
+                    >
+                      进入
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  ) : (
+                    <span className="text-center text-xs text-(--theme-text-muted)">文件</span>
+                  )}
+                </div>
               ))}
             </div>
           </main>
@@ -553,7 +568,6 @@ export function DirectoryPicker({
         >
           {destinationProject ? (
             <div className="min-w-0 flex-auto basis-48 text-xs text-slate-500">
-              <div>单击选中，再次单击取消，双击进入文件夹</div>
               <div
                 className="truncate font-medium text-(--theme-text-primary)"
                 title={preview}
@@ -587,7 +601,7 @@ export function DirectoryPicker({
                   ? '使用所选目录'
                   : '使用当前目录'
                 : multiple
-                  ? '添加'
+                  ? `添加所选目录（${selected.length}）`
                   : selectionMode === 'file'
                     ? '选择文件'
                     : '选择'}
@@ -664,7 +678,7 @@ export function DirectoryPicker({
                 className="primary-button"
                 disabled={!newFolderName.trim()}
               >
-                新建
+                创建文件夹
               </button>
             </footer>
           </form>

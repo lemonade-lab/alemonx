@@ -52,8 +52,7 @@ export function SQLiteRowEditor({
   return (
     <DataDialog open title="编辑 SQLite 行" onClose={onClose}>
       <p className="text-xs">
-        填写 JSON 值：文本使用双引号，数字直接填写，空值为
-        null。仅生成变更字段的 SQL，主键和生成列不更新。
+        使用 JSON 值，文本需加双引号。仅更新已修改的非主键、非生成列。
       </p>
       {primary.length > 0 && (
         <p className="text-xs wrap-anywhere">

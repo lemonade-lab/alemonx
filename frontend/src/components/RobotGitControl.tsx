@@ -554,7 +554,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
           </Button>
         </div>
         <p className="text-xs text-slate-500">
-          保存包含新增文件和暂存内容。恢复后保留记录，确认无误后可删除。
+          含新增和暂存文件，恢复后保留记录。
           {!atRepositoryRoot && '请在仓库根目录使用临时保存。'}
         </p>
         {workingData?.stashes?.map(stash => (
@@ -617,9 +617,6 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
           <strong className="text-sm font-semibold text-slate-800">
             版本标签
           </strong>
-          <span className="text-xs text-slate-500">
-            创建带说明的本地标签；确认后可单独推送。
-          </span>
         </div>
         <small className="shrink-0 text-xs text-(--theme-text-muted)">
           {data?.tags.length ?? 0} 个
@@ -875,7 +872,7 @@ export function RobotGitControl({ project, projects, onSelectProject, onOpenFile
             此机器人目录尚未初始化 Git
           </strong>
           <span className="text-xs text-slate-500">
-            填写本项目的 Git 信息后初始化；不会修改你的全局 Git 身份。
+            仅设置当前仓库的 Git 身份。
           </span>
           <div className="mx-auto grid w-full max-w-md gap-3 text-left">
             <label className="grid gap-1 text-xs font-semibold text-slate-600">

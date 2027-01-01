@@ -59,18 +59,9 @@ export default function ModalStopAllConfirm({
         </>
       }
       onOk={onConfirm}
-      description="此操作会对全部循环任务生效"
       okText="🛑 停止全部"
     >
       <div className="space-y-3">
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <div className="flex-1">
-            <h2 className="text-lg font-semibold text-[var(--editor-foreground)] flex items-center gap-2"></h2>
-            <p className="text-[11px] mt-1 text-[var(--descriptionForeground)] leading-relaxed"></p>
-          </div>
-        </div>
-
         {/* Stats Summary */}
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-md bg-[var(--editor-inactiveSelection)]/60 p-2 flex flex-col">
@@ -97,9 +88,6 @@ export default function ModalStopAllConfirm({
             <div className="text-2xl mb-2">🎉</div>
             <div className="text-sm text-[var(--editor-foreground)]">
               当前没有运行中的循环任务
-            </div>
-            <div className="text-[11px] mt-1 text-[var(--descriptionForeground)]">
-              可随时创建新的任务
             </div>
           </div>
         ) : (

@@ -149,7 +149,7 @@ export function EnvironmentPage({
 
       {showGeneral && checking && (
         <p className="m-0 py-3 text-xs leading-5 text-slate-500">
-          正在读取 Git 和系统工具状态。
+          正在检查系统工具…
         </p>
       )}
 
@@ -157,7 +157,7 @@ export function EnvironmentPage({
         <div className="grid gap-1.5 py-3">
           {report?.container && (
             <p className="m-0 text-xs leading-5 text-slate-500 dark:text-slate-400">
-              Docker 环境的运行库由镜像提供；这里仅展示检查结果。
+              Docker 运行库由镜像提供
             </p>
           )}
           {orderedChecks.map(check => {
