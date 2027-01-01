@@ -29,6 +29,7 @@ export function PM2RuntimeCard({
   onProcessAction: (action: string, processID: number) => Promise<boolean>
 }) {
   const [items, setItems] = useState<PM2Process[]>([])
+  const [transferError, setTransferError] = useState('')
   const [streamError, setStreamError] = useState('')
   const [settings, setSettings] = useState<PM2RegistrationSettings | null>(
     null
@@ -163,6 +164,7 @@ export function PM2RuntimeCard({
   }
   const register = async (overwrite = false) => {
     if (!settings || settingsBusy) return
+    setTransferError('')
     setSettingsBusy(true)
     try {
       const response = await fetch('/api/v1/robot/pm2-registration', {
@@ -180,7 +182,8 @@ export function PM2RuntimeCard({
       setNeedsApply(false)
       await loadSettings()
     } catch (reason) {
-      setStreamError(operationErrorMessage(reason, '注册后台服务失败。'))
+      setRegisterOpen(false)
+      setTransferError(operationErrorMessage(reason, '注册后台服务失败。'))
     } finally {
       setSettingsBusy(false)
     }
@@ -188,12 +191,27 @@ export function PM2RuntimeCard({
   const confirmProcessAction = async () => {
     if (!pendingAction || actionBusy) return
     setActionBusy(true)
+    setTransferError('')
     try {
+      if (pendingAction.action === 'pm2-to-foreground') {
+        const { id, pid } = pendingAction.process
+        const response = await fetch('/api/v1/robot/pm2-registration', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ root, foreground: { id, pid } })
+        })
+        const result = (await response.json()) as { error?: string }
+        if (!response.ok) throw new Error(result.error || '切换到前台失败。')
+        await refreshProcesses()
+        return
+      }
       if (
         await onProcessAction(pendingAction.action, pendingAction.process.id)
       ) {
         await refreshProcesses()
       }
+    } catch (reason) {
+      setTransferError(operationErrorMessage(reason, '后台操作未完成。'))
     } finally {
       setActionBusy(false)
       setPendingAction(null)
@@ -215,6 +233,7 @@ export function PM2RuntimeCard({
     const remove = { action: 'pm2-process-delete', icon: Trash2, label: '删除' }
     if (status === 'online') {
       return [
+        { action: 'pm2-to-foreground', icon: Play, label: '切到前台' },
         { action: 'pm2-process-stop', icon: X, label: '停止' },
         { action: 'pm2-process-reload', icon: RefreshCw, label: '重载' },
         { action: 'pm2-process-restart', icon: RefreshCw, label: '重启' },
@@ -261,6 +280,7 @@ export function PM2RuntimeCard({
           </Button>
         </div>
       </header>
+      {transferError && <p role="alert" className="text-sm text-red-600">{transferError}</p>}
       {streamError && (
         <p className="m-0 border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800">
           {streamError}
@@ -328,7 +348,9 @@ export function PM2RuntimeCard({
                           setPendingAction({
                             action,
                             label: `${label} ${item.name}`,
-                            note: `${label} PM2 进程 #${item.id}${action === 'pm2-process-delete' ? '；删除后可重新注册。' : '。'}`,
+                            note: action === 'pm2-to-foreground'
+                              ? '将停止选中的后台进程并用项目的 app 命令启动前台。期间会短暂离线，若启动失败且确认可安全恢复，将重新启动原后台服务。'
+                              : `${label} PM2 进程 #${item.id}${action === 'pm2-process-delete' ? '；删除后可重新注册。' : '。'}`,
                             process: item
                           })
                         }
@@ -486,7 +508,7 @@ export function PM2RuntimeCard({
               ? '更新后台注册'
               : '注册后台服务'
         }
-        message={`将以 ${settings?.name ?? '当前配置'}、${settings?.script ?? './index.js'} 注册到 PM2，并立即启动或更新服务。若当前存在前台运行，会先停止前台进程释放端口。`}
+        message={`将以 ${settings?.name ?? '当前配置'}、${settings?.script ?? './index.js'} 注册到 PM2，并立即启动或更新服务。将先检查后台环境。切换时前台会短暂离线，若接管失败且确认可以安全启动，将恢复原前台任务。`}
         confirmLabel={
           needsApply ? '应用配置' : settings?.registered ? '更新注册' : '注册'
         }

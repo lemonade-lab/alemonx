@@ -38,6 +38,9 @@ export type TestoneRecordSummary = {
 }
 
 export function testoneChatKey(opts: TestoneChatOptions): string {
+  // The server already partitions records by robot root. The ephemeral
+  // sandbox port changes whenever the last window closes.
+  if (currentRoot) return `sandbox:${opts.type}:${opts.chatId}`
   return `${opts.host}:${opts.port}:${opts.type}:${opts.chatId}`
 }
 

@@ -1,3 +1,4 @@
+import { RobotJourney } from './RobotJourney'
 import { TextInput } from '../../components/ui/fields'
 import { RefreshButton } from '../../components/RefreshButton'
 import { RobotRuntimeSwitch } from '../../components/RobotRuntimeSwitch'
@@ -32,6 +33,8 @@ import { isMissingConfigValue } from '../workbench/workbenchHelpers'
 
 export function RuntimePanel({
   overview,
+  onConnect,
+  onTest,
   root,
   loading,
   busy,
@@ -50,6 +53,8 @@ export function RuntimePanel({
   onSavePackageConfig,
   developerMode
 }: {
+  onConnect: () => void
+  onTest: () => void
   overview?: RuntimeOverview
   root: string
   loading: boolean
@@ -80,6 +85,8 @@ export function RuntimePanel({
     root,
     onRefresh,
     pm2Running,
+    foregroundRunning,
+    developmentRunning,
     overview,
     onSavePackageConfig,
     onSaveLogin,
@@ -121,6 +128,7 @@ export function RuntimePanel({
     connectionValues,
     updateConnectionValue,
     startFromDialog,
+    framework,
     portStatus,
     portStatusBusy,
     portStatusError,
@@ -509,6 +517,23 @@ export function RuntimePanel({
         </Modal>
       )}
       <section className="grid gap-3">
+        <RobotJourney key={root} root={root} onConnect={onConnect} onTest={onTest}
+          sandbox={!!framework?.sandbox}
+          processLabel={pm2Running ? 'PM2 后台' : foregroundRunning ? '前台' : developmentRunning ? '开发模式' : ''} />
+        {framework?.version && (
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+            <strong>AlemonJS {framework.version}</strong>
+            <span className="ml-2">
+              {framework.control ? '支持按需开启应用' : '应用需预设端口'} · {framework.sandbox ? '支持独立测试' : '未提供独立测试'}
+            </span>
+            {(!framework.control || !framework.sandbox) && (
+              <p className="mt-1 text-xs leading-5 text-slate-600">
+                {!framework.sandbox && '可在应用控制台的「消息调试」体验内置样本。'}
+                请在维护时安装包含所需功能的框架版本，重启后重新检测。
+              </p>
+            )}
+          </div>
+        )}
         {portStatus.length > 0 || portStatusBusy || portStatusError ? (
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
@@ -686,10 +711,10 @@ export function RuntimePanel({
                         ? 'secondary-button gap-1.5'
                         : 'primary-button gap-1.5'
                     }
-                    disabled={busy || foregroundStopping}
+                    disabled={busy || foregroundStopping || (!foregroundRunning && (developmentRunning || pm2LocalRunning))}
                     title={
                       developmentRunning || pm2LocalRunning
-                        ? '启动会自动停止当前正在运行的进程。'
+                        ? '请先停止当前正在运行的进程，避免重复登录。'
                         : ''
                     }
                     onClick={() =>
@@ -782,10 +807,10 @@ export function RuntimePanel({
                         ? 'secondary-button gap-1.5'
                         : 'primary-button gap-1.5'
                     }
-                    disabled={busy || developmentStopping}
+                    disabled={busy || developmentStopping || (!developmentRunning && (foregroundRunning || pm2LocalRunning))}
                     title={
                       foregroundRunning || pm2LocalRunning
-                        ? '启动会自动停止当前正在运行的进程。'
+                        ? '请先停止当前正在运行的进程，避免重复登录。'
                         : ''
                     }
                     onClick={() =>

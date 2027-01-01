@@ -225,8 +225,7 @@ export function Dashboard({
           onClose={() => {
             setTestContentOpen(false)
             setTestMinimized(false)
-            // 关闭仅断开测试台界面与 WebSocket；测试服务与机器人运行状态
-            // 由用户在运行控制中显式管理，不能随窗口生命周期被停止。
+            // 最后一个测试连接关闭后，工作台只回收独立沙盒。
           }}
         />
       )}
@@ -267,7 +266,8 @@ export function Dashboard({
                     service.port || (service.protocol === 'https:' ? 443 : 80)
                   )
                   if (
-                    configured.configured &&
+                    (configured.configured ||
+                      configured.source === 'control') &&
                     servicePort === configured.port
                   ) {
                     const path = `${service.pathname}${service.search}${service.hash}`

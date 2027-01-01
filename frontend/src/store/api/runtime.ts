@@ -129,19 +129,32 @@ export const robotPM2ProcessesEndpoint = /* @__PURE__ */ queryEndpoint<
 })
 export const useRobotPM2ProcessesQuery = robotPM2ProcessesEndpoint.useRead
 
+type AppPortInfo = {
+  port: number
+  configured: boolean
+  configuredPort?: number
+  actualPort?: number
+  drifted?: boolean
+  source?: string
+}
+
 export const appPortEndpoint = /* @__PURE__ */ queryEndpoint<
-  {
-    port: number
-    configured: boolean
-    configuredPort?: number
-    actualPort?: number
-    drifted?: boolean
-    source?: string
-  },
+  AppPortInfo,
   string
 >('appPort', {
   query: root => `robot/app-port?${new URLSearchParams({ root })}`
 })
+export const useStartAppService = mutationEndpoint<AppPortInfo, string>(
+  'startAppService',
+  {
+    query: root => ({
+      url: `robot/app-port?${new URLSearchParams({ root })}`,
+      method: 'POST',
+      body: { action: 'server.start' },
+      timeout: 10000
+    })
+  }
+).useWrite
 export const useAppPortQuery = appPortEndpoint.useRead
 export const useLazyAppPortQuery = appPortEndpoint.useLazy
 
@@ -172,6 +185,18 @@ export const robotAppPortProbeEndpoint = /* @__PURE__ */ queryEndpoint<
 })
 export const useRobotAppPortProbeQuery = robotAppPortProbeEndpoint.useRead
 
+export const useStartSandbox = mutationEndpoint<
+  { port: number; sandbox: boolean },
+  string
+>('startSandbox', {
+  query: root => ({
+    url: `robot/test-port?${new URLSearchParams({ root })}`,
+    method: 'POST',
+    body: { action: 'sandbox.start' },
+    timeout: 45000
+  })
+}).useWrite
+
 export const testPortEndpoint = /* @__PURE__ */ queryEndpoint<
   {
     port: number
@@ -198,7 +223,7 @@ export const robotTestPortProbeEndpoint = /* @__PURE__ */ queryEndpoint<
 export const useRobotTestPortProbeQuery = robotTestPortProbeEndpoint.useRead
 
 export const robotPortsEndpoint = /* @__PURE__ */ queryEndpoint<
-  { items: RobotPortStatus[] },
+  { items: RobotPortStatus[]; framework?: { version: string; sandbox: boolean; control: boolean } },
   string
 >('robotPorts', {
   query: root => `robot/ports?${new URLSearchParams({ root })}`

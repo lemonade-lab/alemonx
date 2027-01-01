@@ -328,6 +328,7 @@ type runtimePortState struct {
 }
 
 type server struct {
+	sandboxes          sandboxPool
 	disableSelfUpdate  bool
 	version            string
 	frontendBuild      string
@@ -557,6 +558,7 @@ func (r *ServerRuntime) Shutdown(ctx context.Context) error {
 	var shutdownErr error
 	r.once.Do(func() {
 		s := r.server
+		s.sandboxes.shutdown()
 		s.closeTerminalSessions()
 		// Legacy maintenance records can still exist while the read-only archive
 		// migration is in progress. Preserve their checkpoints on shutdown rather
@@ -1066,6 +1068,7 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 	mux.HandleFunc("/api/v1/robot/test-port", s.robotTestPortHandler)
 	mux.HandleFunc("/api/v1/robot/qrcode", s.robotQRCodeHandler)
 	mux.HandleFunc("/api/v1/robot/ports", s.robotPortsHandler)
+	mux.HandleFunc("/api/v1/robot/journey", s.journeyHandler)
 	mux.HandleFunc("/api/v1/robot/test/", s.robotTestHandler)
 	mux.HandleFunc("/api/v1/robot/runtime", s.robotRuntimeHandler)
 	mux.HandleFunc("/api/v1/robot/monitoring", s.robotMonitoringHandler)
@@ -4855,9 +4858,13 @@ func (s *server) robotPM2RegistrationHandler(w http.ResponseWriter, r *http.Requ
 	root := strings.TrimSpace(r.URL.Query().Get("root"))
 	if r.Method == http.MethodPut || r.Method == http.MethodPost {
 		var input struct {
-			Root      string                        `json:"root"`
-			Settings  robot.PM2RegistrationSettings `json:"settings"`
-			Overwrite bool                          `json:"overwrite"`
+			Root       string                        `json:"root"`
+			Settings   robot.PM2RegistrationSettings `json:"settings"`
+			Foreground *struct {
+				ID  int `json:"id"`
+				PID int `json:"pid"`
+			} `json:"foreground"`
+			Overwrite bool `json:"overwrite"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 			writeError(w, http.StatusBadRequest, "请求内容无法识别。")
@@ -4877,22 +4884,27 @@ func (s *server) robotPM2RegistrationHandler(w http.ResponseWriter, r *http.Requ
 			writeJSON(w, http.StatusOK, settings)
 			return
 		}
-		_, finish, release, scopeErr := s.beginRobotWork(r.Context(), root, "pm2-register")
+		action := "pm2-register"
+		if input.Foreground != nil {
+			action = "pm2-to-foreground"
+		}
+		ctx, finish, release, scopeErr := s.beginRobotWork(r.Context(), root, action)
 		if scopeErr != nil {
 			writeError(w, http.StatusConflict, scopeErr.Error())
 			return
 		}
 		defer release()
-		// Registering starts or reloads PM2, so it must follow the same
-		// foreground-stop and port-release guard as the normal PM2 action.
-		s.stopLocalForStart(root)
-		if info, portErr := s.robots.AppPort(root); portErr == nil && info.Configured && !s.autoPortEnabled(root) && !s.waitPortFreeOn(info.Port, 0) {
-			finish(errors.New("应用端口仍被占用"))
-			writeError(w, http.StatusConflict, "应用端口仍被占用；请停止当前机器人自己的进程后重试。")
+		if target := input.Foreground; target != nil {
+			err := finish(s.switchToForeground(ctx, root, target.ID, target.PID))
+			if err != nil {
+				writeError(w, http.StatusConflict, err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, robot.Result{Path: root, Output: "已切换到前台"})
 			return
 		}
 		startedAt := time.Now()
-		result, err := s.robots.RegisterPM2(root, input.Settings, input.Overwrite)
+		result, err := s.registerBackground(ctx, root, input.Settings, input.Overwrite)
 		err = finish(err)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
@@ -4931,7 +4943,7 @@ func (s *server) robotAppPortHandler(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, infoErr.Error())
 				return
 			}
-			if !info.Configured {
+			if !info.Available() {
 				writeError(w, http.StatusConflict, "请先为当前机器人配置应用端口（serverPort）。")
 				return
 			}
@@ -4956,10 +4968,38 @@ func (s *server) robotAppPortHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		Port int `json:"port"`
+		Port   int    `json:"port"`
+		Action string `json:"action"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		writeError(w, http.StatusBadRequest, "请求内容无法识别。")
+		return
+	}
+	if input.Action != "" {
+		if input.Action != "server.start" || input.Port != 0 {
+			writeError(w, http.StatusBadRequest, "仅支持按需开启应用服务。")
+			return
+		}
+		if _, err := s.runtimeProjectKey(r, root); err != nil {
+			writeError(w, 403, err.Error())
+			return
+		}
+		info, err := s.robots.RuntimeAppPort(root, input.Action, 0)
+		if err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		if info.Runtime == nil && !info.Configured {
+			if e := s.guardLegacyPort(root); e != nil {
+				writeError(w, http.StatusConflict, e.Error())
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, info)
+		return
+	}
+	if err := s.guardLegacyPort(root); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	result, err := s.robots.SaveAppPort(root, input.Port)
@@ -4970,15 +5010,34 @@ func (s *server) robotAppPortHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-func (s *server) effectiveAppPort(root string) (robot.AppPortInfo, error) {
-	info, err := s.robots.AppPort(root)
+func (s *server) guardLegacyPort(root string) error {
+	info, err := s.robots.RuntimeAppPort(root, "server.status", 0)
 	if err != nil {
+		return err
+	}
+	if info.Runtime != nil {
+		return errors.New("实例已支持按需开启，请重新打开应用。端口配置未修改。")
+	}
+	reason, blocked := s.localStartBlockedByPM2(root)
+	if s.developmentRunning(root) || blocked {
+		caps := s.robots.FrameworkCapabilities(root)
+		if caps.Control {
+			return errors.New("已安装支持按需开启的框架，当前实例尚未提供控制通道。请在下次计划重启后使用。配置未修改。" + reason)
+		}
+		return fmt.Errorf("AlemonJS %s 当前无法按需开启。请在维护时安装支持运行控制的版本，或停机后配置端口。配置未修改。%s", caps.Version, reason)
+	}
+	return nil
+}
+
+func (s *server) effectiveAppPort(root string) (robot.AppPortInfo, error) {
+	info, err := s.robots.RuntimeAppPort(root, "server.status", 0)
+	if err != nil || info.Source == "control" {
 		return info, err
 	}
 	s.mu.RLock()
 	state := s.runtimePorts[root]
 	s.mu.RUnlock()
-	if state.App > 0 {
+	if info.Configured && state.App > 0 {
 		info.ActualPort = state.App
 		info.Port = state.App
 		info.Drifted = state.App != info.ConfiguredPort
@@ -5069,10 +5128,29 @@ func (s *server) robotTestPortHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		Port int `json:"port"`
+		Port   int    `json:"port"`
+		Action string `json:"action"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		writeError(w, http.StatusBadRequest, "请求内容无法识别。")
+		return
+	}
+	if input.Action != "" {
+		if input.Action != "sandbox.start" {
+			writeError(w, 400, "未知的测试操作")
+			return
+		}
+		key, err := s.runtimeProjectKey(r, root)
+		if err != nil {
+			writeError(w, 403, err.Error())
+			return
+		}
+		port, err := s.startSandbox(r.Context(), key, root)
+		if err != nil {
+			writeError(w, 409, err.Error())
+			return
+		}
+		writeJSON(w, 200, map[string]any{"sandbox": true, "port": port})
 		return
 	}
 	result, err := s.robots.SaveTestPort(root, input.Port)
@@ -5137,11 +5215,15 @@ func (s *server) robotPortsHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	app, appErr := s.effectiveAppPort(root)
+	if appErr == nil && !app.Configured && app.ActualPort > 0 && app.Runtime != nil {
+		ports = append(ports, robot.RobotPort{Kind: "app", Label: "应用端口", Port: app.ActualPort})
+	}
 	items := make([]robotPortStatus, 0, len(ports))
 	for _, info := range ports {
 		port, configuredPort, actualPort, drifted, source := info.Port, info.Port, info.Port, false, "config"
 		if info.Kind == "app" {
-			if effective, effectiveErr := s.effectiveAppPort(root); effectiveErr == nil {
+			if effective, effectiveErr := app, appErr; effectiveErr == nil && effective.Port > 0 {
 				port, configuredPort, actualPort, drifted, source = effective.Port, effective.ConfiguredPort, effective.ActualPort, effective.Drifted, effective.Source
 			}
 		} else if info.Kind == "test" {
@@ -5155,6 +5237,7 @@ func (s *server) robotPortsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		occupied, occupants := sniffPort(port)
 		item.Occupied = occupied
+		item.Owned = occupied && len(occupants) > 0
 		for _, occupant := range occupants {
 			if item.PID == 0 && occupant.PID > 0 {
 				item.PID = occupant.PID
@@ -5162,13 +5245,13 @@ func (s *server) robotPortsHandler(w http.ResponseWriter, r *http.Request) {
 			if item.Process == "" {
 				item.Process = occupant.Process
 			}
-			if s.portOccupantOwnedByRoot(root, occupant) {
-				item.Owned = true
+			if !s.portOccupantOwnedByRoot(root, occupant) {
+				item.Owned = false
 			}
 		}
 		items = append(items, item)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "framework": s.robots.FrameworkCapabilities(root)})
 }
 
 func (s *server) robotAppsHandler(w http.ResponseWriter, r *http.Request) {
@@ -5566,6 +5649,19 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		if !accept() {
 			return
 		}
+		// Never install over an active process or implicitly switch owners.
+		if s.developmentRunning(input.Root) {
+			reject(http.StatusConflict, "当前目录已有前台或开发进程正在运行；请先停止后再启动。")
+			return
+		}
+		if reason, blocked := s.localStartBlockedByPM2(input.Root); blocked {
+			reject(http.StatusConflict, reason)
+			return
+		}
+		if info, e := s.robots.RuntimeAppPort(input.Root, "server.status", 0); e != nil || info.Runtime != nil {
+			reject(http.StatusConflict, "已有运行实例或状态不明，未重复启动。")
+			return
+		}
 		// Starting a robot owns the dependency lifecycle. A new clone or a
 		// changed workspace must not make beginners detour to a separate
 		// "install dependencies" button before they can run it.
@@ -5578,15 +5674,6 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		if s.developmentRunning(input.Root) {
 			reject(http.StatusConflict, "当前目录已有前台或开发进程正在运行；请先停止后再启动。")
 			return
-		}
-		// An app launch takes over its own configured web port from PM2. A test
-		// launch is isolated to the configured CBP port and must not interrupt a
-		// running application merely because it belongs to the same project.
-		if readyKind == "app" {
-			if err := s.stopPM2ForStart(input.Root); err != nil {
-				reject(http.StatusConflict, "停止后台（PM2）服务失败："+err.Error())
-				return
-			}
 		}
 		// Only the explicitly selected ready port participates in start-up. Never
 		// infer or free a framework default: several robot directories may exist.
@@ -5620,6 +5707,12 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 			return
 		}
 		configureManagedProcess(command)
+		if script == "dev" {
+			if command.Env == nil {
+				command.Env = os.Environ()
+			}
+			command.Env = append(command.Env, "ALEMON_RUNTIME_KIND=dev")
+		}
 		if readyKind != "test" {
 			configureRobotCBPFileTransport(&command.Env, input.Root)
 		}
@@ -5683,24 +5776,6 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		writeJSON(w, http.StatusAccepted, created)
 		return
 	}
-	prepareBackgroundStart := func() bool {
-		if input.Action == "pm2" || input.Action == "pm2-reload" {
-			// "谁最后启动谁为准": a running local process holds the app port, so a
-			// background start first stops the local process and waits for release.
-			// An absent serverPort is intentionally not substituted with a global
-			// default: it may belong to another robot directory.
-			s.stopLocalForStart(input.Root)
-			if info, err := s.robots.AppPort(input.Root); err == nil && info.Configured && !s.autoPortEnabled(input.Root) && !s.waitPortFreeOn(info.Port, 0) {
-				return false
-			}
-		}
-		return true
-	}
-	const portBusy = "应用端口仍被占用；请停止当前机器人自己的进程后重试。"
-	if account == "" && !prepareBackgroundStart() {
-		reject(http.StatusConflict, portBusy)
-		return
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	progress := new(robot.PackageProgress)
 	ctx = robot.WithPackageProgress(ctx, progress)
@@ -5715,11 +5790,14 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		cancel()
 		return
 	}
-	if accepted && !prepareBackgroundStart() {
-		release()
-		cancel()
-		reject(http.StatusConflict, portBusy)
-		return
+	switch input.Action {
+	case "pm2", "pm2-reload", "pm2-restart", "pm2-process-start", "pm2-process-reload", "pm2-process-restart":
+		if s.developmentRunning(input.Root) {
+			release()
+			cancel()
+			reject(http.StatusConflict, "前台仍在运行，请使用「注册」或「更新注册」安全切换到后台。")
+			return
+		}
 	}
 	created.CanCancel = input.ExpectedPID == 0
 	created.CanRetry = created.CanCancel && account == "" && input.Token == ""
@@ -5825,10 +5903,6 @@ func (s *server) prependOperationLocked(created operationTask) {
 	}
 }
 
-// startTestSandbox launches the isolated testone sandbox: it probes a free
-// loopback port, builds a temporary no-login config (via CFG_PATH) that also
-// carries that port, and tracks the process separately from the robot's
-// original dev/app process. Closing the test window stops it.
 // watchPortReadiness keeps the browser from polling a port while a dev/app
 // process boots. It emits one terminal readiness event for the task; the
 // process lifecycle itself remains represented by ordinary task events. kind
@@ -5967,7 +6041,7 @@ func (s *server) localStartBlockedByPM2(root string) (string, bool) {
 	if err != nil {
 		return "无法读取后台（PM2）服务状态；为免端口冲突，请先在“后台运行”中确认服务已停止，再启动本机进程。", true
 	}
-	if status.Running {
+	if status.Running || (status.Managed && status.Status != "stopped" && status.Status != "errored") {
 		return "当前目录正在后台（PM2）运行；请先在“后台运行”中停止服务，再启动本机进程。", true
 	}
 	return "", false
@@ -5980,30 +6054,6 @@ func (s *server) pm2StartBlockedByLocal(root string) (string, bool) {
 		return "", false
 	}
 	return "当前目录正在本机（开发/前台）运行；请先停止本机进程，再启动后台服务。", true
-}
-
-// stopPM2ForStart stops the background PM2 service for a root so a new local
-// process can take over the app port ("last one to start wins"). It tolerates
-// a PM2 state read failure: if the config exists we attempt the stop anyway.
-func (s *server) stopPM2ForStart(root string) error {
-	status, err := s.pm2StatusFor(root)
-	if err == nil && !status.Running {
-		return nil
-	}
-	// pm2-delete removes the process entirely, which is more reliable than a
-	// graceful stop for guaranteeing the port is released before a local start.
-	_, stopErr := s.robots.Run(root, "pm2-delete", "", "", "", "", "", true)
-	return stopErr
-}
-
-// stopLocalForStart stops a supervised local (dev/app) process so a new
-// background PM2 service can take over the app port.
-func (s *server) stopLocalForStart(root string) error {
-	if !s.developmentRunning(root) {
-		return nil
-	}
-	s.stopDevelopment(root, "本机进程")
-	return nil
 }
 
 // robotStartPortBlockers proactively sniffs the ports the robot will bind
@@ -6044,14 +6094,15 @@ func (s *server) robotStartPortBlockers(root, readyKind string) []string {
 		if !occupied {
 			continue
 		}
-		owned := false
+		owned := len(occupants) > 0
 		var first portOccupant
 		for _, occupant := range occupants {
 			if first.PID == 0 {
 				first = occupant
 			}
-			if s.portOccupantOwnedByRoot(root, occupant) {
-				owned = true
+			if !s.portOccupantOwnedByRoot(root, occupant) {
+				first = occupant
+				owned = false
 				break
 			}
 		}
@@ -6080,33 +6131,35 @@ func (s *server) autoPortEnabled(root string) bool {
 	return err == nil && enabled
 }
 
-// portOccupantOwnedByRoot reports whether the process holding a port belongs
-// to this robot directory. Recognised owners are processes whose working
-// directory is the project, a supervised dev/app process group, or a persisted
-// stray process from an earlier run. The
-// "谁最后启动谁为准" flow is allowed to stop those; everything else is a
-// genuine clash that must be reported before starting.
+// Trust a live control endpoint or a verified process family. A working
+// directory alone can also belong to an unrelated terminal or another app.
 func (s *server) portOccupantOwnedByRoot(root string, occupant portOccupant) bool {
-	if occupant.CWD != "" {
-		cwd := filepath.Clean(occupant.CWD)
-		cleanedRoot := filepath.Clean(root)
-		if cwd == cleanedRoot || strings.HasPrefix(cwd, cleanedRoot+string(filepath.Separator)) {
-			return true
-		}
-	}
 	if occupant.PID > 0 {
 		pgid := processPGID(occupant.PID)
 		s.mu.RLock()
 		dev := s.development[root]
 		s.mu.RUnlock()
 		if dev.Command != nil && dev.Command.Process != nil {
-			if processDescendsFrom(occupant.PID, dev.Command.Process.Pid) || (dev.PGID > 0 && pgid == dev.PGID) {
+			if (dev.PGID > 0 && pgid == dev.PGID) || processDescendsFrom(occupant.PID, dev.Command.Process.Pid) {
 				return true
 			}
 		}
 		for _, marker := range loadPersistedProcesses() {
 			if marker.Root == root && marker.PGID > 0 && (marker.PGID == occupant.PID || marker.PGID == pgid) {
 				return true
+			}
+		}
+		if info, err := s.robots.RuntimeAppPort(root, "server.status", 0); err == nil && info.Runtime != nil && info.Runtime.PID == occupant.PID {
+			return true
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		processes, err := s.robots.FreshProjectProcesses(ctx, root)
+		if err == nil {
+			for _, proc := range processes {
+				if proc.PID > 1 && processDescendsFrom(occupant.PID, proc.PID) {
+					return true
+				}
 			}
 		}
 	}
@@ -6255,9 +6308,13 @@ func (s *server) forgetProcess(root, taskID string) {
 // caller finish its stop task immediately instead of waiting for an exit that
 // already happened.
 func (s *server) stopDevelopment(root, mode string) bool {
+	return s.stopDevelopmentTask(root, mode, "")
+}
+
+func (s *server) stopDevelopmentTask(root, mode, expectedID string) bool {
 	s.mu.Lock()
 	process, running := s.development[root]
-	if !running {
+	if !running || (expectedID != "" && (process.TaskID != expectedID || s.stopping[root])) {
 		s.mu.Unlock()
 		return false
 	}
@@ -6914,16 +6971,16 @@ func (s *server) botAppPageHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if entry.RequiresServerPort {
-			info, infoErr := s.robots.AppPort(root)
+			info, infoErr := s.effectiveAppPort(root)
 			if infoErr != nil {
 				writeError(w, http.StatusBadRequest, infoErr.Error())
 				return
 			}
-			if !info.Configured {
+			if !info.Available() {
 				writeError(w, http.StatusBadRequest, "该插件页面要求先配置应用端口（serverPort）。")
 				return
 			}
-			reachable, _, probeErr := s.robots.AppPortReachable(root)
+			reachable, _, probeErr := s.appPortReachable(root)
 			if probeErr != nil {
 				writeError(w, http.StatusBadRequest, probeErr.Error())
 				return
@@ -7026,6 +7083,7 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 	if token == "" {
 		token = robotAppToken(root)
 	}
+	canAuthorize := false
 	if s.auth != nil {
 		identity, err := s.auth.Status(s.authToken(r))
 		if err != nil {
@@ -7033,6 +7091,7 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if identity.Enabled {
+			canAuthorize = identity.Authenticated && identity.SuperAdmin && s.authToken(r) != ""
 			if !identity.Authenticated {
 				writeError(w, 401, "请先登录工作台。")
 				return
@@ -7056,12 +7115,12 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	info, err := s.robots.AppPort(root)
+	info, err := s.effectiveAppPort(root)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if !info.Configured {
+	if !info.Available() {
 		writeError(w, http.StatusConflict, "请先为当前机器人配置应用端口（serverPort）。")
 		return
 	}
@@ -7070,6 +7129,27 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "应用地址无效。")
 		return
 	}
+	r.Header.Del("X-ALX-Workbench")
+	r.Header.Del("X-ALX-Ticket")
+	if canAuthorize && info.Runtime != nil && info.Runtime.Instance != "" && r.Method == http.MethodPost {
+		origin, e := url.Parse(r.Header.Get("Origin"))
+		if e == nil && origin.Host == r.Host && (origin.Scheme == "https" || origin.Scheme == "http") && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
+			base := robotAppMount + token + "/api/console/"
+			if r.URL.Path == base+"auth-options" {
+				r.Header.Set("X-ALX-Workbench", "1")
+			}
+			if r.URL.Path == base+"auth-login" && r.Header.Get("X-ALX-Authorize") == "1" {
+				scope := sha256.Sum256([]byte("robot-app:" + token + "\x00" + workbenchToken(r)))
+				ticket, err := info.WorkbenchTicket(hex.EncodeToString(scope[:]))
+				if err != nil {
+					writeError(w, http.StatusConflict, err.Error())
+					return
+				}
+				r.Header.Set("X-ALX-Ticket", ticket)
+			}
+		}
+	}
+	r.Header.Del("X-ALX-Authorize")
 	serveRobotAppProxy(w, r, target, token)
 }
 
@@ -7959,6 +8039,10 @@ func (s *server) robotTestHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请选择机器人目录。")
 		return
 	}
+	if r.URL.Query().Get("sandbox") == "1" {
+		s.attachSandbox(w, r, root)
+		return
+	}
 	info, err := s.effectiveTestPort(root)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -8260,16 +8344,15 @@ func (s *server) proxyBotAppPageAPI(w http.ResponseWriter, r *http.Request, root
 		writeError(w, http.StatusMethodNotAllowed, "插件 API 不支持此请求方式。")
 		return
 	}
-	target, err := s.robots.AppPageAPIURL(root, id, requestPath)
+	port, err := s.effectiveAppPort(root)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	target, err := s.robots.AppPageAPIURLAt(root, id, requestPath, port)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
-	}
-	if port, portErr := s.effectiveAppPort(root); portErr == nil && port.ActualPort > 0 {
-		if parsed, parseErr := url.Parse(target); parseErr == nil {
-			parsed.Host = "127.0.0.1:" + strconv.Itoa(port.ActualPort)
-			target = parsed.String()
-		}
 	}
 	if r.URL.RawQuery != "" {
 		target += "?" + r.URL.RawQuery
@@ -9293,18 +9376,63 @@ func (s *server) projectsHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "创建参数无法识别，请检查项目名称和保存位置。")
 		return
 	}
-	created, err := s.creator.Create(input)
+	token := r.Header.Get("X-ALX-Resume")
+	if token != "" {
+		path := s.creator.ResumePath(token, identity.RobotScope)
+		if path == "" {
+			writeError(w, 409, "续装记录不可用，请导入原目录检查依赖")
+			return
+		}
+		release, e := robot.BeginOperation(r.Context(), path)
+		if e != nil {
+			writeError(w, 409, e.Error())
+			return
+		}
+		defer release()
+		state, e := s.robots.RuntimeAppPort(path, "server.status", 0)
+		if _, blocked := s.localStartBlockedByPM2(path); blocked || e != nil || state.Runtime != nil || s.developmentRunning(path) {
+			writeError(w, 409, "请先确认该项目已停止运行，再继续安装。未更改项目。")
+			return
+		}
+	}
+	stream := r.Header.Get("Accept") == "application/x-ndjson"
+	var notify func(project.Progress)
+	enc := json.NewEncoder(w)
+	if stream {
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		w.Header().Set("Cache-Control", "no-store")
+		notify = func(p project.Progress) {
+			_ = enc.Encode(map[string]any{"progress": p})
+			_ = http.NewResponseController(w).Flush()
+		}
+	}
+	created, err := s.creator.CreateWithProgress(input, identity.RobotScope, token, notify)
+	status := http.StatusCreated
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "result": created})
+		status = http.StatusBadRequest
+	} else {
+		if notify != nil {
+			notify(project.Progress{Stage: "登记机器人", Detail: "更新工作台列表"})
+		}
+		if e := s.addCreatedRobot(s.robotListWorkspace(), identity.RobotScope, created.Path); e != nil {
+			status = http.StatusInternalServerError
+			err = errors.New("机器人已创建，但未能保存到账户列表。请导入原目录。")
+		}
+	}
+	if !stream && err == nil {
+		writeJSON(w, status, created)
 		return
 	}
-	if err := s.addCreatedRobot(s.robotListWorkspace(), identity.RobotScope, created.Path); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{
-			"error": "机器人已创建，但未能保存到账户列表。", "result": created,
-		})
-		return
+	payload := map[string]any{"result": created}
+	if err != nil {
+		payload["error"] = err.Error()
 	}
-	writeJSON(w, http.StatusCreated, created)
+	if stream {
+		_ = enc.Encode(payload)
+	} else {
+		writeJSON(w, status, payload)
+	}
+
 }
 
 // Vite appends a content hash to assets emitted by the workbench build.
@@ -9822,6 +9950,9 @@ func (w *captureWriter) message() string {
 // redacted; the body is capped to keep logs readable.
 func (s *server) loggableRequestBody(c *gin.Context) string {
 	// SQL, Redis values and credentials must never enter request logs.
+	if strings.HasPrefix(c.Request.URL.Path, robotAppMount) || strings.HasPrefix(c.Request.URL.Path, "/api/v1/robot/testone/") {
+		return ""
+	}
 	if c.Request.URL.Path == "/mcp" || strings.HasPrefix(c.Request.URL.Path, "/api/v1/data/") || c.Request.URL.Path == "/api/v1/system/network" ||
 		c.Request.URL.Path == authGitHubLoginPath || c.Request.URL.Path == authGitHubBindingPath {
 		return ""

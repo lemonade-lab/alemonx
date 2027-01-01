@@ -25,6 +25,8 @@ export function ControlCard({
   appLaunching,
   testLaunching,
   onOpenApp,
+  appPages,
+  onOpenAppPage,
   onOpenTest,
   onPage,
   onSection,
@@ -137,24 +139,32 @@ export function ControlCard({
     <ProjectNavigation
       dropdown={dropdown}
       activeID={activePrimary}
-      items={directoryActions
-        .filter(item => developerMode || item.id !== 'build')
-        .map(item => ({
-          id: item.id,
-          label: item.label,
-          icon: item.icon,
-          experimental: item.experimental,
-          onSelect: () => selectPrimary(item),
-          loading:
-            activePrimary === item.id &&
-            catalogLoading &&
-            ['plugins', 'connections', 'modules'].includes(item.id),
-          children: subitemsFor(item.id).map(child => ({
-            ...child,
-            active: activePrimary === item.id && activeSecondary === child.id,
-            onSelect: () => selectSecondary(item.id, child.id)
-          }))
-        }))}
+      items={[
+        ...directoryActions
+          .filter(item => developerMode || item.id !== 'build')
+          .map(item => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            experimental: item.experimental,
+            onSelect: () => selectPrimary(item),
+            loading:
+              activePrimary === item.id &&
+              catalogLoading &&
+              ['plugins', 'connections', 'modules'].includes(item.id),
+            children: subitemsFor(item.id).map(child => ({
+              ...child,
+              active: activePrimary === item.id && activeSecondary === child.id,
+              onSelect: () => selectSecondary(item.id, child.id)
+            }))
+          })),
+        ...appPages.map(entry => ({
+          id: 'webview-' + entry.id,
+          label: entry.name,
+          icon: <Monitor className="size-4 shrink-0" aria-hidden="true" />,
+          onSelect: () => onOpenAppPage(entry.id)
+        }))
+      ]}
     />
   )
   const spinner = (
@@ -173,7 +183,7 @@ export function ControlCard({
       accessibleLabel: appLaunching ? '正在启动应用…' : '打开应用',
       title: appLaunching
         ? '正在启动应用，请稍候…'
-        : '打开应用（需配置应用端口并启动机器人）',
+        : '打开应用（按需开启应用服务）',
       icon: appLaunching ? spinner : <Monitor className="size-3.5" />,
       disabled: appLaunching,
       onClick: onOpenApp
@@ -185,11 +195,11 @@ export function ControlCard({
       accessibleLabel: testLaunching ? '正在启动测试…' : '打开测试',
       title: testLaunching
         ? '正在启动测试，请稍候…'
-        : '打开测试（需配置机器人端口并启动沙盒模式）',
+        : '打开独立测试台（不会停止机器人）',
       icon: testLaunching ? spinner : <FlaskConical className="size-3.5" />,
       disabled: testLaunching,
       onClick: onOpenTest
-    },
+    }
   ]
   const quickActionButtons = quickActions.map(action => {
     const badgeId = action.experimental

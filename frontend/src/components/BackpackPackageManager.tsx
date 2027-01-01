@@ -1,3 +1,4 @@
+import { pluginState, useInspection } from '../hooks/useInspection'
 import { Button } from './Button'
 import { TextInput } from './ui/fields'
 import { RefreshButton } from './RefreshButton'
@@ -74,6 +75,7 @@ export function BackpackPackageManager({
   onBack: () => void
   onRefresh: () => void
 }) {
+  const inspection = useInspection(root)
   const [tab, setTab] = useNavigationState<
     'overview' | 'readme' | 'config' | 'version' | 'changes' | 'recovery'
   >('backpack.tab', [root, item.name], 'overview', [
@@ -293,6 +295,7 @@ export function BackpackPackageManager({
         ) : tab === 'overview' ? (
           <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
             <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+              <span>实例状态：{pluginState(inspection, item.name)}</span>
               <span>启用状态：{status?.enabled ? '已启用' : '未启用'}</span>
               <span>
                 来源：

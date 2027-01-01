@@ -127,7 +127,35 @@ func processPGID(pid int) int {
 	return pgid
 }
 
-// Unix process groups provide the authoritative descendant relationship for
-// supervised commands. Direct PID equality remains useful when a command
-// listens itself; descendants are handled by the group comparison at callsite.
-func processDescendsFrom(pid, ancestor int) bool { return pid > 0 && pid == ancestor }
+// PM2 forks clients into a different process group. Follow the OS parent
+// chain, never command line substrings or a shared working directory.
+func processDescendsFrom(pid, ancestor int) bool {
+	if pid <= 1 || ancestor <= 1 {
+		return false
+	}
+	if pid == ancestor {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ps", "-A", "-o", "pid=,ppid=").Output()
+	if err != nil {
+		return false
+	}
+	parents := map[int]int{}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		child, _ := strconv.Atoi(fields[0])
+		parents[child], _ = strconv.Atoi(fields[1])
+	}
+	for depth := 0; pid > 1 && depth < 64; depth++ {
+		pid = parents[pid]
+		if pid == ancestor {
+			return true
+		}
+	}
+	return false
+}

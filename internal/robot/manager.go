@@ -1561,6 +1561,7 @@ func parsePM2Processes(output string) ([]PM2Process, error) {
 		Status   string `json:"status"`
 		Restarts int    `json:"restart_time"`
 		PM2Env   struct {
+			ExecPath    string `json:"pm_exec_path"`
 			Script      string `json:"script"`
 			Interpreter string `json:"exec_interpreter"`
 			NodeVersion string `json:"node_version"`
@@ -1590,6 +1591,9 @@ func parsePM2Processes(output string) ([]PM2Process, error) {
 		}
 		if p.PM2Env.Restarts != nil {
 			p.Restarts = *p.PM2Env.Restarts
+		}
+		if p.PM2Env.Script == "" {
+			p.PM2Env.Script = p.PM2Env.ExecPath
 		}
 		processes = append(processes, PM2Process{
 			ID:          p.PMID,

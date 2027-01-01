@@ -63,12 +63,9 @@ export default defineConfig({
     emptyOutDir: true,
     rolldownOptions: {
       output: {
+        // Keep Slate with TestCenter so its CommonJS helpers initialize before use.
         codeSplitting: {
           groups: [{
-            name: 'slate',
-            test: /\/node_modules\/slate(?:-dom|-react|-history)?\//,
-            includeDependenciesRecursively: false
-          }, {
             name: 'icons',
             test: /\/src\/components\/icons\/index\.tsx$/,
             includeDependenciesRecursively: false

@@ -43,7 +43,17 @@ export type ProjectConfig = {
   resourceIDs?: string[]
 }
 
-export type Creation = { path?: string; status?: string; logs?: string[] }
+export type Creation = {
+ path?: string
+ status?: string
+ logs?: string[]
+ resume?: string
+ failedStage?: string
+ started?: number
+ stage?: string
+ detail?: string
+ configKey?: string
+}
 export type ReleaseAsset = { name: string; url: string; size: number }
 export type Release = {
   tag: string

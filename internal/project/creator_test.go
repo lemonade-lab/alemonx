@@ -445,3 +445,43 @@ func TestPatchPackageConfiguresSelectedBunRuntime(t *testing.T) {
 		}
 	}
 }
+
+func TestResumeOnlyOriginalCreation(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "package.json")
+	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c := NewCreator(nil)
+	cfg := Config{Name: "fixture"}
+	state, _ := c.take("", "owner", dir, cfg)
+	state.dir, _ = os.Lstat(dir)
+	state.git = 2
+	state.installed = true
+	token := c.remember(state)
+	if token == "" {
+		t.Fatal("missing token")
+	}
+	if _, err := c.take(token, "other", dir, cfg); err == nil {
+		t.Fatal("cross account resume")
+	}
+	if _, err := c.take(token, "owner", dir, Config{Name: "changed"}); err == nil {
+		t.Fatal("changed options")
+	}
+	if err := os.WriteFile(file, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.take(token, "owner", dir, cfg); err == nil {
+		t.Fatal("changed package")
+	}
+	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.take(token, "owner", dir, cfg)
+	if err != nil || !got.installed || got.git != 2 {
+		t.Fatalf("lost step %v", err)
+	}
+	if _, err := c.take(token, "owner", dir, cfg); err == nil {
+		t.Fatal("replayed token")
+	}
+}

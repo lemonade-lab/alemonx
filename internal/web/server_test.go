@@ -1731,27 +1731,21 @@ func TestBotAppPageRequiresManagementLogin(t *testing.T) {
 	}
 }
 
-// TestStopPM2ForStartSkipsWhenIdle verifies the "谁最后启动谁为准" helper only
-// attempts a PM2 stop when the service is running or unreadable, not when it is
-// confirmed idle.
-func TestStopPM2ForStartSkipsWhenIdle(t *testing.T) {
+func TestTransferGuards(t *testing.T) {
 	root := t.TempDir()
 	s := newStatefulTestServer()
-	s.pm2Status = func(string) (robot.PM2Status, error) {
-		return robot.PM2Status{Configured: true, Managed: true, Running: false}, nil
+	for _, status := range []string{"stopped", "errored", "waiting restart", "launching", "stopping", "online"} {
+		s.pm2Status = func(string) (robot.PM2Status, error) { return robot.PM2Status{Managed: true, Status: status}, nil }
+		if _, blocked := s.localStartBlockedByPM2(root); blocked != (status != "stopped" && status != "errored") {
+			t.Fatalf("unexpected policy for %s", status)
+		}
 	}
-	if err := s.stopPM2ForStart(root); err != nil {
-		t.Fatalf("idle PM2 should be skipped, got %v", err)
+	if s.stopDevelopmentTask(root, "前台", "old") {
+		t.Fatal("no task to stop")
 	}
-}
-
-// TestStopLocalForStartSkipsWhenNothingRunning verifies a local stop is a no-op
-// when no supervised process exists.
-func TestStopLocalForStartSkipsWhenNothingRunning(t *testing.T) {
-	root := t.TempDir()
-	s := newStatefulTestServer()
-	if err := s.stopLocalForStart(root); err != nil {
-		t.Fatalf("no local process should be a no-op, got %v", err)
+	s.development[root] = developmentProcess{TaskID: "new"}
+	if s.stopDevelopmentTask(root, "前台", "old") {
+		t.Fatal("must not stop replacement")
 	}
 }
 

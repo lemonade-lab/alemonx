@@ -1,3 +1,4 @@
+import { pluginState, useInspection } from '../../hooks/useInspection'
 import { Button } from '../../components/Button'
 import { TextInput } from '../../components/ui/fields'
 import { BackpackPackageUpdate } from '../../components/BackpackPackageUpdate'
@@ -191,6 +192,7 @@ export function BackpackPanel({
     )
   }, [items, setSelectedNames])
   const selected = items.find(item => item.name === selectedName)
+  const inspection = useInspection(selected ? undefined : root)
   const toggleApp = async (packageName: string, enabled: boolean) => {
     if (!root) return
     setAppToggleBusy(packageName)
@@ -582,6 +584,7 @@ export function BackpackPanel({
                             </span>
                           </div>
                           <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                            <span className="text-xs">{pluginState(inspection, item.name)}</span>
                             {item.version && (
                               <span className="shrink-0 tabular-nums">
                                 v{item.version}
@@ -688,11 +691,11 @@ export function BackpackPanel({
             icon={
               <Archive className="size-6 text-slate-400 dark:text-slate-500" />
             }
-            title={failed ? '暂时无法读取背包' : '背包还是空的'}
+            title={failed ? '暂时无法读取背包' : 'packages 目录暂无本地插件'}
             description={
               failed
                 ? '请检查 packages 目录后刷新重试。'
-                : '克隆或安装插件包后，会显示在这里。'
+                : '克隆或导入本地插件后会显示在这里。npm 插件请在「配置 → 高级 → 运行与模块」中查看加载状态。'
             }
           />
         )}

@@ -54,3 +54,26 @@ qq-bot:
 		t.Fatalf("unexpected backend %+v", backend)
 	}
 }
+
+func TestFailedRegistrationRequiresExactInactiveTarget(t *testing.T) {
+	root := t.TempDir()
+	settings := PM2RegistrationSettings{Name: "fixture", Script: "./index.js"}
+	p := PM2Process{ID: 1, Name: "fixture", Namespace: "alemonx", CWD: root, Script: filepath.Join(root, "index.js"), Status: "stopped"}
+	if !failedRegistrationMatches(p, root, settings) {
+		t.Fatal("missing exact failed registration")
+	}
+	for _, change := range []func(*PM2Process){
+		func(x *PM2Process) { x.PID = 123 },
+		func(x *PM2Process) { x.Status = "online" },
+		func(x *PM2Process) { x.Name = "other" },
+		func(x *PM2Process) { x.Namespace = "other" },
+		func(x *PM2Process) { x.CWD = t.TempDir() },
+		func(x *PM2Process) { x.Script = filepath.Join(root, "other.js") },
+	} {
+		item := p
+		change(&item)
+		if failedRegistrationMatches(item, root, settings) {
+			t.Fatal("unsafe cleanup target")
+		}
+	}
+}

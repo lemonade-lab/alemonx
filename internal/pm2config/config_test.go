@@ -122,3 +122,12 @@ func TestNameFallsBackToPathDigestWithoutID(t *testing.T) {
 		t.Fatalf("legacy fallback must keep the directory base: %q", name)
 	}
 }
+
+func TestDisabledAutorestartOmitsDelays(t *testing.T) {
+	options := DefaultOptions("/robots/test")
+	options.Autorestart = false
+	config := ConfigWithOptions("/robots/test", options)
+	if strings.Contains(config, "restart_delay:") || !strings.Contains(config, "autorestart: false") {
+		t.Fatal("PM2 must report a stopped process after exit")
+	}
+}

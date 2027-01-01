@@ -1,3 +1,4 @@
+import { isLoginCodeLog, loginLogQuery } from '../lib/loginLog'
 import { LiveBuffer, appendLatest } from '../lib/liveBuffer'
 import { NativeSelect, TextInput } from './ui/fields'
 import '../styles/features/process-logs.css'
@@ -41,14 +42,15 @@ const PM2LogLine = memo(function PM2LogLine({
   const offset = match
     ? line.text.toLowerCase().indexOf(match.toLowerCase())
     : -1
+  const verification = isLoginCodeLog(line.text)
   const isStderr = line.source === 'err'
   return (
-    <div className={cn('pm2-audit-line', isStderr && 'pm2-audit-line-err')}>
+    <div className={cn('pm2-audit-line', !verification && isStderr && 'pm2-audit-line-err')}>
       <span
         className="pm2-audit-line-source"
         title={isStderr ? '标准错误 stderr' : '标准输出 stdout'}
       >
-        {isStderr ? 'ERR' : 'OUT'}
+        {verification ? '登录' : isStderr ? 'ERR' : 'OUT'}
       </span>
       <span className="select-text">
         {line.timestamp && !line.text.startsWith(line.timestamp) && (
@@ -592,6 +594,21 @@ export function PM2LogsPanel({
             placeholder="搜索日志内容…"
             aria-label="搜索 PM2 日志"
           />
+          <button
+            className="pm2-audit-tool-btn"
+            title="可先输入 6 位请求编号，再点击定位对应验证码"
+            onClick={() => {
+              const filter = loginLogQuery(query)
+              setSource('all')
+              setDate('')
+              setFrozen(false)
+              setPage(1)
+              setQuery(filter)
+              setCommittedQuery(filter)
+            }}
+          >
+            登录验证码
+          </button>
           <button
             className="pm2-audit-tool-btn"
             aria-pressed={wrap}

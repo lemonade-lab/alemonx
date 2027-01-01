@@ -31,9 +31,7 @@ import {
   useRobotRuntimeQuery,
   useRobotPM2StatusQuery,
   useLazyAppPortQuery,
-  useLazyTestPortQuery,
   useSaveAppPortMutation,
-  useSaveTestPortMutation,
   useBotAppPagesQuery,
   useSetAppEnabledMutation,
   useMoveAppMutation,
@@ -153,9 +151,6 @@ export function useWorkbenchSession({
   const [appPortDialog, setAppPortDialog] = useState(false)
   const [appPortValue, setAppPortValue] = useState('')
   const [appPortBusy, setAppPortBusy] = useState(false)
-  const [testPortDialog, setTestPortDialog] = useState(false)
-  const [testPortValue, setTestPortValue] = useState('')
-  const [testPortBusy, setTestPortBusy] = useState(false)
   const [appLaunching, setAppLaunching] = useState(false)
   const [testLaunching, setTestLaunching] = useState(false)
   const [testContentOpen, setTestContentOpen] = useState(false)
@@ -586,8 +581,6 @@ export function useWorkbenchSession({
   const [startRobotTask] = useStartRobotTaskMutation()
   const [loadAppPort] = useLazyAppPortQuery()
   const [saveAppPort] = useSaveAppPortMutation()
-  const [loadTestPort] = useLazyTestPortQuery()
-  const [saveTestPort] = useSaveTestPortMutation()
   const { data: botAppPages = [] } = useBotAppPagesQuery(root, {
     skip: !root
   })
@@ -666,12 +659,6 @@ export function useWorkbenchSession({
     setPendingAppPageID,
     testLaunching,
     setTestLaunching,
-    loadTestPort,
-    setTestPortValue,
-    setTestPortDialog,
-    testPortValue,
-    setTestPortBusy,
-    saveTestPort,
     setTestContentOpen,
     setTestMinimized,
     setSection,
@@ -772,8 +759,6 @@ export function useWorkbenchSession({
     pendingBackpackRemoval,
     appPortDialog,
     appPortBusy,
-    testPortDialog,
-    testPortBusy,
     directoryPickerOpen,
     gitDestinationPickerOpen,
     setGitDestinationPickerOpen,

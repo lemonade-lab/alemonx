@@ -20,6 +20,8 @@ export function useRuntimeControls({
   root,
   onRefresh,
   pm2Running,
+  foregroundRunning,
+  developmentRunning,
   overview,
   onSavePackageConfig,
   onSaveLogin,
@@ -56,6 +58,8 @@ export function useRuntimeControls({
   | 'root'
   | 'onRefresh'
   | 'pm2Running'
+  | 'foregroundRunning'
+  | 'developmentRunning'
   | 'overview'
   | 'onSavePackageConfig'
   | 'onSaveLogin'
@@ -85,6 +89,11 @@ export function useRuntimeControls({
   const [loadRuntimeRepair] = useLazyRobotRuntimeRepairQuery()
   const [loadRobotPorts] = useLazyRobotPortsQuery()
   const [applyRuntimeRepair] = useApplyRuntimeRepairMutation()
+  const [framework, setFramework] = useState<{
+    version: string
+    sandbox: boolean
+    control: boolean
+  }>()
   const [portStatus, setPortStatus] = useState<RobotPortStatus[]>([])
   const [portStatusError, setPortStatusError] = useState('')
   const [portStatusBusy, setPortStatusBusy] = useState(false)
@@ -93,6 +102,7 @@ export function useRuntimeControls({
     setPortStatusBusy(true)
     try {
       const result = await loadRobotPorts(root, false).unwrap()
+      setFramework(result.framework)
       setPortStatus(result.items ?? [])
       setPortStatusError('')
     } catch (reason) {
@@ -105,7 +115,9 @@ export function useRuntimeControls({
   }, [loadRobotPorts, root])
   useEffect(() => {
     void refreshPorts()
-  }, [refreshPorts])
+    const timer = setTimeout(() => void refreshPorts(), 1800)
+    return () => clearTimeout(timer)
+  }, [refreshPorts, foregroundRunning, developmentRunning, pm2Running])
   const handleRefresh = () => {
     onRefresh()
     void refreshPorts()
@@ -444,6 +456,7 @@ export function useRuntimeControls({
     connectionValues,
     updateConnectionValue,
     startFromDialog,
+    framework,
     portStatus,
     portStatusBusy,
     portStatusError,

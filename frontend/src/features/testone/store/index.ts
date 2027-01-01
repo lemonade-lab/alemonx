@@ -643,13 +643,22 @@ function persistGroup() {
 // ---------------- 批量持久化调度 ----------------
 let _persistTimer: any = null;
 let _pendingPersist = false;
+let flushPending: (() => void) | undefined;
+
+export function flushPendingChat() {
+  if (_persistTimer) clearTimeout(_persistTimer);
+  _persistTimer = null;
+  flushPending?.();
+}
 function schedulePersist(getState: () => any, onError: () => void) {
   if (_persistTimer) {
     _pendingPersist = true;
     return;
   }
   _pendingPersist = true;
-  _persistTimer = setTimeout(() => {
+  const write = () => {
+    if (flushPending !== write) return;
+    flushPending = undefined;
     _persistTimer = null;
     if (!_pendingPersist) {
       return;
@@ -697,12 +706,10 @@ function schedulePersist(getState: () => any, onError: () => void) {
         onError();
       }
     };
-    if (typeof (window as any)?.requestIdleCallback === 'function') {
-      (window as any).requestIdleCallback(persistFn, { timeout: 1000 });
-    } else {
-      persistFn();
-    }
-  }, 50); // 50ms 节流窗口
+    persistFn();
+  };
+  flushPending = write;
+  _persistTimer = setTimeout(write, 50);
 }
 
 export { safeSend };

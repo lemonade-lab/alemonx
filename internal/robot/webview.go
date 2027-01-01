@@ -246,6 +246,8 @@ const defaultAppPort = 18110
 // AppPortInfo describes the robot's application port: the configured value
 // (serverPort in alemon.config.yaml) and whether it was explicitly declared.
 type AppPortInfo struct {
+	Runtime        *RuntimeIdentity `json:"runtime,omitempty"`
+	endpoint       string
 	Port           int    `json:"port"`
 	ConfiguredPort int    `json:"configuredPort"`
 	ActualPort     int    `json:"actualPort"`
@@ -290,7 +292,7 @@ func (Manager) AppPort(root string) (AppPortInfo, error) {
 	if err != nil {
 		return AppPortInfo{}, err
 	}
-	data, err := readRuntimeConfigFile(filepath.Join(project, "alemon.config.yaml"))
+	data, err := os.ReadFile(filepath.Join(project, "alemon.config.yaml"))
 	if err != nil {
 		return AppPortInfo{Port: defaultAppPort}, nil
 	}
@@ -704,22 +706,22 @@ func (m Manager) AppPortReachable(root string) (bool, int, error) {
 // robot application. AlemonJS 应用页 are often not static-only: their UI
 // expects the robot's Koa API on the configured application port.
 func (m Manager) AppPageAPIURL(root, id, requestPath string) (string, error) {
-	if _, err := m.BotAppPage(root, id); err != nil {
+	info, err := m.RuntimeAppPort(root, "server.status", 0)
+	if err != nil {
 		return "", err
 	}
-	project, err := projectPath(root)
-	if err != nil {
+	return m.AppPageAPIURLAt(root, id, requestPath, info)
+}
+
+func (m Manager) AppPageAPIURLAt(root, id, requestPath string, info AppPortInfo) (string, error) {
+	if _, err := m.BotAppPage(root, id); err != nil {
 		return "", err
 	}
 	clean := filepath.ToSlash(filepath.Clean("/" + strings.TrimPrefix(requestPath, "/")))
 	if clean == "/" || strings.HasPrefix(clean, "/../") {
 		return "", errors.New("插件 API 路径无效")
 	}
-	info, err := m.AppPort(project)
-	if err != nil {
-		return "", err
-	}
-	if !info.Configured {
+	if !info.Available() {
 		return "", errors.New("插件 API 需要先配置应用端口（serverPort）")
 	}
 	return "http://127.0.0.1:" + strconv.Itoa(info.Port) + "/api" + clean, nil

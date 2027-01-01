@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"alemonx/internal/catalog"
@@ -44,12 +45,16 @@ type Config struct {
 }
 
 type Result struct {
-	Path   string   `json:"path"`
-	Status string   `json:"status"`
-	Logs   []string `json:"logs"`
+	Resume      string   `json:"resume,omitempty"`
+	FailedStage string   `json:"failedStage,omitempty"`
+	Path        string   `json:"path"`
+	Status      string   `json:"status"`
+	Logs        []string `json:"logs"`
 }
 
 type Creator struct {
+	mu          sync.Mutex
+	pending     map[string]checkpoint
 	templates   fs.FS
 	defaultBots string
 }
@@ -66,6 +71,18 @@ func NewCreatorForWorkspace(templates fs.FS, botsDir string) *Creator {
 var validName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 
 func (c *Creator) Create(config Config) (Result, error) {
+	return c.CreateWithProgress(config, "", "", nil)
+}
+
+func (c *Creator) CreateWithProgress(config Config, scope, token string, notify func(Progress)) (result Result, failure error) {
+	stage := "准备项目"
+	emit := func(label, detail string) {
+		stage = label
+		if notify != nil {
+			notify(Progress{label, detail})
+		}
+	}
+	emit(stage, "检查安装选项和目标目录")
 	if err := validate(config); err != nil {
 		return Result{}, err
 	}
@@ -87,83 +104,112 @@ func (c *Creator) Create(config Config) (Result, error) {
 	}
 	config.Destination = destination
 	path := filepath.Join(config.Destination, config.Name)
-	if _, err := os.Stat(path); err == nil {
-		return Result{}, errors.New("目标文件夹已经存在；请换一个项目名称或保存位置，工具不会覆盖已有文件")
-	} else if !os.IsNotExist(err) {
-		return Result{}, fmt.Errorf("无法检查目标文件夹：%w", err)
-	}
-	if info, err := os.Stat(config.Destination); err != nil {
-		if isPermissionError(err) {
-			return Result{}, permissionAdvice("访问所选保存位置")
-		}
-		return Result{}, errors.New("保存位置不存在或不是文件夹，请重新选择")
-	} else if !info.IsDir() {
-		return Result{}, errors.New("保存位置不存在或不是文件夹，请重新选择")
-	}
-	if err := ensureWritableDirectory(config.Destination); err != nil {
-		if isPermissionError(err) {
-			return Result{}, permissionAdvice("在所选保存位置创建项目")
-		}
+	cp, err := c.take(token, scope, path, config)
+	if err != nil {
 		return Result{}, err
 	}
-
-	result := Result{Path: path, Status: "failed"}
+	result = Result{Path: path, Status: "failed"}
 	log := func(message string) { result.Logs = append(result.Logs, message) }
-	if fallbackNote != "" {
-		log(fallbackNote)
-	}
-	template := config.Template
-	if template == "" {
-		template = "dev"
-	}
-	log("正在创建项目文件夹…")
-	if err := copyTemplate(c.templates, template, path); err != nil {
-		return result, fmt.Errorf("复制内置模板失败：%w", err)
-	}
-	log(fmt.Sprintf("已复制 %s 模板。", map[string]string{"bot": "机器人", "dev": "开发"}[template]))
-	if err := patchPackage(path, config); err != nil {
-		return result, fmt.Errorf("写入项目配置失败：%w", err)
-	}
-	if err := patchDevelopmentSource(path, config); err != nil {
-		return result, fmt.Errorf("调整开发模板失败：%w", err)
-	}
-	if err := writeAgentsFile(path, config); err != nil {
-		return result, fmt.Errorf("写入开发约定失败：%w", err)
-	}
-	log("已按你的选择配置项目。")
+	if token == "" {
+		if _, err := os.Stat(path); err == nil {
+			return Result{}, errors.New("目标文件夹已经存在；请换一个项目名称或保存位置，工具不会覆盖已有文件")
+		} else if !os.IsNotExist(err) {
+			return Result{}, fmt.Errorf("无法检查目标文件夹：%w", err)
+		}
+		if info, err := os.Stat(config.Destination); err != nil {
+			if isPermissionError(err) {
+				return Result{}, permissionAdvice("访问所选保存位置")
+			}
+			return Result{}, errors.New("保存位置不存在或不是文件夹，请重新选择")
+		} else if !info.IsDir() {
+			return Result{}, errors.New("保存位置不存在或不是文件夹，请重新选择")
+		}
+		if err := ensureWritableDirectory(config.Destination); err != nil {
+			if isPermissionError(err) {
+				return Result{}, permissionAdvice("在所选保存位置创建项目")
+			}
+			return Result{}, err
+		}
 
-	packageCommand := config.PackageManager
-	packagePrefix := []string{}
-	if !projectCommandAvailable(config.PackageManager) {
-		if config.PackageManager == "yarn" {
-			if command, prefix, ok := resources.ToolCommand("yarn"); ok {
-				log("未找到独立的 Yarn，已使用内置 Yarn 运行（无需联网下载）。")
-				packageCommand = command
-				packagePrefix = prefix
+		if err := os.Mkdir(path, 0755); err != nil {
+			return result, fmt.Errorf("创建项目目录失败：%w", err)
+		}
+		cp.dir, err = os.Lstat(path)
+		if err != nil {
+			return result, err
+		}
+		emit("创建项目", "复制模板并写入配置")
+		if fallbackNote != "" {
+			log(fallbackNote)
+		}
+		template := config.Template
+		if template == "" {
+			template = "dev"
+		}
+		log("正在创建项目文件夹…")
+		if err := copyTemplate(c.templates, template, path); err != nil {
+			return result, fmt.Errorf("复制内置模板失败：%w", err)
+		}
+		log(fmt.Sprintf("已复制 %s 模板。", map[string]string{"bot": "机器人", "dev": "开发"}[template]))
+		if err := patchPackage(path, config); err != nil {
+			return result, fmt.Errorf("写入项目配置失败：%w", err)
+		}
+		if err := patchDevelopmentSource(path, config); err != nil {
+			return result, fmt.Errorf("调整开发模板失败：%w", err)
+		}
+		if err := writeAgentsFile(path, config); err != nil {
+			return result, fmt.Errorf("写入开发约定失败：%w", err)
+		}
+		log("已按你的选择配置项目。")
+
+	} else {
+		log("继续安装，保留已创建的项目文件。")
+	}
+	defer func() {
+		if failure != nil {
+			result.FailedStage = stage
+			result.Resume = c.remember(cp)
+		}
+	}()
+	if !cp.installed {
+		emit("安装依赖", "准备 "+config.PackageManager)
+		packageCommand := config.PackageManager
+		packagePrefix := []string{}
+		if !projectCommandAvailable(config.PackageManager) {
+			if config.PackageManager == "yarn" {
+				if command, prefix, ok := resources.ToolCommand("yarn"); ok {
+					log("未找到独立的 Yarn，已使用内置 Yarn 运行（无需联网下载）。")
+					packageCommand = command
+					packagePrefix = prefix
+				}
+			}
+			// Do not try `npm install --global`: that commonly needs administrator
+			// rights. npx is scoped to this one command and keeps a new machine
+			// usable without modifying its global package directory.
+			if len(packagePrefix) == 0 && (config.PackageManager == "yarn" || config.PackageManager == "pnpm") {
+				log("未找到 " + strings.ToUpper(config.PackageManager) + "，临时使用 npm 下载并执行；不会修改电脑的全局安装。")
+				packageCommand = "npx"
 			}
 		}
-		// Do not try `npm install --global`: that commonly needs administrator
-		// rights. npx is scoped to this one command and keeps a new machine
-		// usable without modifying its global package directory.
-		if len(packagePrefix) == 0 && (config.PackageManager == "yarn" || config.PackageManager == "pnpm") {
-			log("未找到 " + strings.ToUpper(config.PackageManager) + "，临时使用 npm 下载并执行；不会修改电脑的全局安装。")
-			packageCommand = "npx"
-		}
-	}
-	log("正在安装项目依赖…")
-	install := []string{"install"}
-	install = append(append([]string{}, packagePrefix...), install...)
-	if packageCommand == "npx" {
-		install = append(packagemanager.NPXArgs(path, config.PackageManager), install...)
-	}
-	if err := run(path, &result.Logs, packageCommand, install...); err != nil {
+		log("正在安装项目依赖…")
+		install := []string{"install"}
+		install = append(append([]string{}, packagePrefix...), install...)
 		if packageCommand == "npx" {
-			return result, fmt.Errorf("临时使用 %s 安装依赖失败；请确认 Node.js 已安装，或返回“包管理器”步骤选择 npm 后重试：%w", strings.ToUpper(config.PackageManager), err)
+			install = append(packagemanager.NPXArgs(path, config.PackageManager), install...)
 		}
-		return result, fmt.Errorf("安装项目依赖失败：%w", err)
-	}
+		if err := runProgress(path, &result.Logs, func(label string) { emit("安装依赖", label) }, packageCommand, install...); err != nil {
+			if packageCommand == "npx" {
+				return result, fmt.Errorf("临时使用 %s 安装依赖失败；请确认 Node.js 已安装，或返回“包管理器”步骤选择 npm 后重试：%w", strings.ToUpper(config.PackageManager), err)
+			}
+			return result, fmt.Errorf("安装项目依赖失败：%w", err)
+		}
 
-	for _, resource := range config.resolvedResources {
+		cp.installed = true
+	}
+	for idx, resource := range config.resolvedResources {
+		if idx < cp.extensions {
+			continue
+		}
 		if resource.InstallMode == "npm" {
 			continue
 		}
@@ -172,23 +218,30 @@ func (c *Creator) Create(config Config) (Result, error) {
 		if resource.Type == "connector" {
 			action = "install-connection"
 		}
+		emit("安装扩展", resource.Name)
 		log("正在安装官方扩展：" + resource.Name)
 		installed, err := (robot.Manager{}).Run(path, action, "", target, "", "", "", false)
 		log(installed.Output)
 		if err != nil {
 			return result, fmt.Errorf("安装扩展 %s 失败：%w", resource.Name, err)
 		}
+		cp.extensions = idx + 1
 	}
-
 	if config.InitializeGit {
+		emit("初始化 Git", "保存项目首次存档")
 		log("正在初始化 Git 存档…")
-		for _, command := range [][]string{{"init"}, {"config", "user.name", "ALemonX"}, {"config", "user.email", "setup@alemonjs.local"}, {"add", "."}, {"commit", "-m", "chore: initialize alemonjs project"}} {
+		for idx, command := range [][]string{{"init"}, {"config", "user.name", "ALemonX"}, {"config", "user.email", "setup@alemonjs.local"}, {"add", "."}, {"commit", "-m", "chore: initialize alemonjs project"}} {
+			if idx < cp.git {
+				continue
+			}
 			if err := run(path, &result.Logs, "git", command...); err != nil {
 				return result, fmt.Errorf("初始化 Git 失败：%w", err)
 			}
+			cp.git = idx + 1
 		}
 	}
 	if config.DownloadSkills {
+		emit("下载开发技能", "可选步骤，失败不影响项目创建")
 		// The canonical location is the cross-agent .agents/skills directory
 		// (agentskills.io spec; Codex/OpenCode/Gemini read it natively). Claude
 		// Code only reads .claude/skills, so link the same checkout in there
@@ -620,6 +673,9 @@ func createCommandTimeout(name string, args ...string) time.Duration {
 }
 
 func run(directory string, logs *[]string, name string, args ...string) error {
+	return runProgress(directory, logs, nil, name, args...)
+}
+func runProgress(directory string, logs *[]string, notify func(string), name string, args ...string) error {
 	timeout := createCommandTimeout(name, args...)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -635,7 +691,16 @@ func run(directory string, logs *[]string, name string, args ...string) error {
 		return networkErr
 	}
 	defer cleanup()
-	output, err := command.CombinedOutput()
+	var output []byte
+	var err error
+	if notify == nil {
+		output, err = command.CombinedOutput()
+	} else {
+		stream := &installOutput{notify: notify}
+		command.Stdout, command.Stderr = stream, stream
+		err = command.Run()
+		output = stream.buffer.Bytes()
+	}
 	line := strings.TrimSpace(string(output))
 	if line != "" {
 		*logs = append(*logs, line)

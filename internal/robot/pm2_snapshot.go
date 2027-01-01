@@ -187,7 +187,16 @@ func pm2JList(ctx context.Context, root string, shared bool) ([]PM2Process, erro
 	}
 }
 
+// Concurrent first reads can otherwise spawn competing PM2 daemons.
+var pm2ListGate = make(chan struct{}, 1)
+
 func readPM2List(ctx context.Context, root, name string, args []string) ([]PM2Process, error) {
+	select {
+	case pm2ListGate <- struct{}{}:
+		defer func() { <-pm2ListGate }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	command, err := pm2ReadCommand(ctx, root, name, args...)
 	if err != nil {
 		return nil, err
@@ -208,4 +217,17 @@ func readPM2List(ctx context.Context, root, name string, args []string) ([]PM2Pr
 		return nil, fmt.Errorf("pm2 jlist 失败：%w", err)
 	}
 	return nil, errors.New("无法解析 PM2 进程列表")
+}
+
+// An in-flight read may finish for its original callers. Remove it from the
+// cache so the next refresh cannot reuse a pre-handoff PID.
+func invalidatePM2Snapshot(root string) {
+	prefix := pm2SnapshotKey(root) + "\x00"
+	pm2Snapshots.Lock()
+	defer pm2Snapshots.Unlock()
+	for key := range pm2Snapshots.entries {
+		if strings.HasPrefix(key, prefix) {
+			delete(pm2Snapshots.entries, key)
+		}
+	}
 }

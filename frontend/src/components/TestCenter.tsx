@@ -2,6 +2,7 @@ import '@testone/testone.scss'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Toaster } from './ui/sonner'
 import { setTestoneWsUrl } from '@testone/config'
+import { flushPendingChat } from '@testone/store'
 import { wsConnectRequest, wsCancel } from '@testone/store/slices/socketSlice'
 import {
   setTab,
@@ -9,7 +10,8 @@ import {
   setGroupMessages
 } from '@testone/store/slices/chatSlice'
 import TestoneApp from '@testone/pages/App'
-import { useLazyTestPortQuery } from '../store/workspaceApi'
+import { useStartSandbox } from '../store/api/runtime'
+import { operationErrorMessage } from '../lib/operationErrorMessage'
 import {
   clearServerRecords,
   fetchSummary,
@@ -31,7 +33,7 @@ import { robotAppToken } from '../lib/robotPaths'
  * the sandbox store at that proxy URL for the current robot.
  */
 export function TestCenter({ root }: { root: string }) {
-  const [loadTestPort] = useLazyTestPortQuery()
+  const [startSandbox] = useStartSandbox()
   const [connectionError, setConnectionError] = useState('')
   const [recordsOpen, setRecordsOpen] = useState(false)
   const [recordSummary, setRecordSummary] = useState<
@@ -43,7 +45,7 @@ export function TestCenter({ root }: { root: string }) {
   )
   const wsUrl = useMemo(() => {
     if (!root) return null
-    return `/api/v1/robot/test/${robotAppToken(root)}/testone`
+    return `/api/v1/robot/test/${robotAppToken(root)}/testone?sandbox=1`
   }, [root])
 
   const refreshRecordSummary = useCallback(async () => {
@@ -104,37 +106,42 @@ export function TestCenter({ root }: { root: string }) {
   useEffect(() => {
     if (!wsUrl) return
     setConnectionError('')
-    void flushChatListServerSync().then(() => setTestoneRoot(root))
+    let active = true
+    setTestoneRoot(root)
     setTestoneWsUrl(wsUrl)
     // 打开即进入群聊：testone 的 tab 路由在单例 store 中跨会话保留，这里
     // 每次打开都重置到初始页，避免重新打开时停留在上一次的页面。
     setTab('group')
     // testone store 是单例：切换到另一个机器人时清掉上一个机器人的内存
-    // 消息，避免打开瞬间看到旧的聊天缓存（连接后会按 host:port 重新加载）。
+    // 消息，避免打开瞬间看到旧的聊天缓存（连接后按机器人目录重新加载）。
     setPrivateMessages([])
     setGroupMessages([])
-    void loadTestPort(root, false).then(result => {
-      const info = result.data
-      if (!info?.configured || !Number.isInteger(info.port)) {
-        wsCancel()
-        setConnectionError(
-          '服务端口未配置或配置已失效，请关闭后重新打开测试并确认端口。'
-        )
-        return
-      }
-      wsConnectRequest({
-        name: '本机测试服务',
-        // 打开即固定连接本机地址；实际 socket 经后端同源代理转发。
-        host: '127.0.0.1',
-        port: info.port
+    void startSandbox(root)
+      .unwrap()
+      .then(info => {
+        if (!active) return
+        wsConnectRequest({
+          name: '本机测试服务',
+          // 打开即固定连接本机地址；实际 socket 经后端同源代理转发。
+          host: '127.0.0.1',
+          port: info.port
+        })
       })
-    })
+      .catch(reason => {
+        if (active)
+          setConnectionError(
+            operationErrorMessage(reason, '无法连接独立测试台。')
+          )
+      })
     return () => {
-      void flushChatListServerSync().then(() => setTestoneRoot(null))
+      active = false
+      flushPendingChat()
+      void flushChatListServerSync()
+      setTestoneRoot(null)
       setTestoneWsUrl(null)
       wsCancel()
     }
-  }, [loadTestPort, root, wsUrl])
+  }, [startSandbox, root, wsUrl])
 
   return (
     <div className="testone-root testone-window relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

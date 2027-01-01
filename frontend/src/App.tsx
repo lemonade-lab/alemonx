@@ -1,3 +1,4 @@
+import { installRetry } from './features/guide/guideHelpers'
 import {
   EnvironmentFixDialog,
   FlowView as LazyFlowView
@@ -165,24 +166,63 @@ export default function App({
     }
   }
   async function createProject(config: ProjectConfig) {
+    if (creating) return
+    const configKey = JSON.stringify(config)
+    const resume = (creation?.configKey === configKey && creation.resume) || installRetry(configKey)
+    const started = Date.now()
+    const progress = (stage: string, detail: string) =>
+      setCreation({ status: 'running', stage, detail, started })
     try {
       setCreating(true)
       setError('')
-      setCreation(null)
+      progress('准备项目', '正在连接工作台')
       const response = await fetch('/api/v1/projects', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config)
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/x-ndjson',
+          ...(resume ? { 'X-ALX-Resume': resume } : {})
+        },
+        body: configKey
       })
-      const data = (await response.json()) as Creation & {
-        error?: string
-        result?: Creation
+      if (!response.body) throw new Error()
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let pending = ''
+      let finished = false
+      for (;;) {
+        const { value, done } = await reader.read()
+        pending += value ?? ''
+        const lines = pending.split('\n')
+        pending = done ? '' : lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line.trim()) continue
+          const item = JSON.parse(line) as Creation & {
+            error?: string
+            result?: Creation
+            progress?: { stage: string; detail: string }
+          }
+          if (item.progress) {
+            progress(item.progress.stage, item.progress.detail)
+            continue
+          }
+          finished = true
+          const result = item.result ?? item
+          const next = result.resume ?? (response.status === 409 && !item.error?.includes('记录不可用') ? resume : undefined)
+          installRetry(configKey, next ?? '')
+          setCreation({ ...result, configKey, resume: next })
+          if (item.error || !response.ok) {
+            const reason = item.error || '项目创建未完成。'
+            setError(reason.length > 180 && result.logs?.length
+              ? (result.failedStage || '项目创建') + '失败，请展开安装日志查看原因。'
+              : reason)
+          }
+        }
+        if (done) break
       }
-      setCreation(data.result ?? data)
-      if (!response.ok)
-        setError(data.error ?? '项目创建未完成，请检查下方日志。')
+      if (!finished) throw new Error()
     } catch {
-      setError('项目创建请求未完成，请稍后重试。')
+      setCreation(null)
+      setError('安装连接中断，请先在工作台检查项目是否已创建。')
     } finally {
       setCreating(false)
     }

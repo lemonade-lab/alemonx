@@ -1,3 +1,5 @@
+import { pluginState, useInspection } from '../hooks/useInspection'
+import { ConfigEffect } from './ConfigEffect'
 import { NativeSelect, TextInput } from './ui/fields'
 import { Button } from './Button'
 import { ConnectionCatalog } from './OfficialResources'
@@ -382,7 +384,8 @@ export function RobotConfigForm({
   const [moduleInstalling, setModuleInstalling] = useState('')
   const [moduleMessage, setModuleMessage] = useState('')
   const moduleOptionsID = useId()
-  const { data: inventory } = usePackageInventoryQuery(root ?? '', {
+  const inspection = useInspection(root)
+  const { currentData: inventory } = usePackageInventoryQuery(root ?? '', {
     skip: !root
   })
   const { data: officialModules } = useResourceOptionsQuery('js-plugin', {
@@ -508,6 +511,7 @@ export function RobotConfigForm({
             </thead>
             <tbody>
               {values.apps.map((item, index) => {
+                const fact = inventory?.items.find(pkg => pkg.name === item.value)
                 const canInstall =
                   inventory &&
                   onInstall &&
@@ -533,6 +537,14 @@ export function RobotConfigForm({
                           updateApp(index, { value: event.target.value })
                         }
                       />
+                      {item.value && (
+                        <div className="mt-1 break-words text-xs">
+                          {fact?.installed
+                            ? (fact.version || '已安装') + ' · '
+                            : fact ? '未安装 · ' : ''}
+                          {pluginState(inspection, item.value)}
+                        </div>
+                      )}
                     </td>
                     <td className="p-1">
                       <input
@@ -736,6 +748,7 @@ export function RobotConfigForm({
         </>
       }
     >
+      {root && !invalidConfig && <ConfigEffect state={inspection} />}
       {invalidConfig && (
         <p className="m-0 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           配置包含无法解析的

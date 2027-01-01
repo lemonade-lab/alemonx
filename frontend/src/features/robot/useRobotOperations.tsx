@@ -1,3 +1,4 @@
+import { configSaved } from '../../hooks/useInspection'
 import { invalidate } from '../../store/queryClient'
 import { writeDashboardNavigation } from '../../lib/dashboardNavigation'
 import { directoryName } from '../../lib/directoryName'
@@ -216,6 +217,7 @@ export function useRobotOperations(
           values
         }).unwrap()
       )
+      configSaved(root)
       await refreshConfigDraft()
       return true
     } catch (reason) {
@@ -241,6 +243,7 @@ export function useRobotOperations(
           package: packageName
         }).unwrap()
       )
+      configSaved(root)
       await refreshConfigDraft()
       return true
     } catch (reason) {

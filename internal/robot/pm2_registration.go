@@ -1,16 +1,21 @@
 package robot
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"alemonx/internal/pm2config"
 )
+
+var ErrPM2Pending = errors.New("PM2 接管状态未确认")
 
 const pm2SettingsPrefix = "// alemonx-pm2: "
 
@@ -113,20 +118,91 @@ func (m Manager) SavePM2Registration(root string, settings PM2RegistrationSettin
 // RegisterPM2 saves the regular settings and runs one idempotent
 // startOrReload command, so registering and updating are the same simple flow.
 func (m Manager) RegisterPM2(root string, settings PM2RegistrationSettings, overwriteCustom bool) (Result, error) {
-	settings, err := m.SavePM2Registration(root, settings, overwriteCustom)
+	return m.RegisterPM2WithHandoff(root, settings, overwriteCustom, false, nil)
+}
+
+func (m Manager) FreshProjectProcesses(ctx context.Context, root string) ([]PM2Process, error) {
+	return m.pm2ProjectProcesses(ctx, root, false)
+}
+
+// Only invoke handoff after all potentially slow preparation and validation.
+// A failed command may already have started a process. Callers must recheck
+// PM2 before attempting recovery, including when "save" failed.
+func (m Manager) RegisterPM2WithHandoff(root string, settings PM2RegistrationSettings, overwriteCustom, reuseDependencies bool, handoff func([]PM2Process) error) (Result, error) {
+	if err := validatePM2RegistrationSettings(&settings); err != nil {
+		return Result{}, err
+	}
+	if existing, err := m.PM2Registration(root); err != nil {
+		return Result{}, err
+	} else if existing.CustomConfig && !overwriteCustom {
+		return Result{}, errors.New("检测到自定义 PM2 配置；确认后才会由 AlemonX 接管并覆盖")
+	}
+	if stat, err := os.Stat(filepath.Join(root, settings.Script)); err != nil || !stat.Mode().IsRegular() {
+		return Result{}, errors.New("找不到 PM2 启动文件，请检查启动配置")
+	}
+	name, args := pm2Launcher(root)
+	ctx := operationContext(root)
+	// Warm the daemon via the same serialized jlist path used by the dashboard.
+	processes, err := pm2JList(ctx, root, false)
+	if err != nil {
+		return Result{}, fmt.Errorf("PM2 准备失败，未切换运行方式：%w", err)
+	}
+	var project []PM2Process
+	for _, proc := range processes {
+		if sameWorkspacePath(proc.CWD, root) {
+			project = append(project, proc)
+			if proc.Name == settings.Name && filepath.IsAbs(proc.Script) && !sameWorkspacePath(proc.Script, filepath.Join(root, settings.Script)) {
+				return Result{}, errors.New("PM2 已登记不同的启动文件，请核对原服务并使用其他服务名，未切换")
+			}
+			if proc.Name != settings.Name && !PM2Inactive(proc) {
+				return Result{}, errors.New("本项目已有其他后台进程，未重复启动")
+			}
+		} else if proc.Name == settings.Name {
+			return Result{}, errors.New("同名 PM2 服务属于其他目录，请更换名称")
+		}
+	}
+	var dependencyOutput string
+	// Never run an install against dependencies being used by a live process.
+	if !reuseDependencies && len(project) == 0 {
+		var err error
+		dependencyOutput, err = m.EnsureRuntimeDependencies(root)
+		if err != nil {
+			return Result{Path: root, Output: dependencyOutput}, err
+		}
+	}
+	settings, err = m.SavePM2Registration(root, settings, overwriteCustom)
 	if err != nil {
 		return Result{}, err
 	}
-	dependencyOutput, err := m.EnsureRuntimeDependencies(root)
-	if err != nil {
-		return Result{Path: root, Output: dependencyOutput}, err
+	if err = ctx.Err(); err != nil {
+		return Result{}, err
 	}
-	name, args := pm2Launcher(root)
-	output, runErr := run(root, name, append(args, "startOrReload", "pm2.config.cjs", "--update-env")...)
+	if handoff != nil {
+		if err = handoff(project); err != nil {
+			return Result{}, err
+		}
+	}
+	defer invalidatePM2Snapshot(root)
+	output, runErr := runTransfer(ctx, root, name, append(args, "startOrReload", "pm2.config.cjs", "--update-env")...)
 	if runErr != nil {
-		return Result{Path: root, Output: strings.TrimSpace(dependencyOutput + "\n" + output)}, runErr
+		if ctx.Err() != nil || errors.Is(runErr, context.DeadlineExceeded) {
+			return Result{}, ErrPM2Pending
+		}
+		return Result{Path: root, Output: strings.TrimSpace(dependencyOutput + "\n" + output)}, errors.New("PM2 未确认启动，请检查启动配置和后台日志")
 	}
-	saveOutput, saveErr := run(root, name, append(args, "save")...)
+	if handoff != nil {
+		if err = m.waitPM2Online(ctx, root, settings.Name); err != nil {
+			// PM2 retains the old entry point on a later startOrReload. Only undo
+			// a newly created failed registration from this transfer.
+			if reuseDependencies && ctx.Err() == nil && !registeredBefore(project, settings.Name) {
+				if e := m.discardFailedRegistration(ctx, root, settings); e != nil {
+					return Result{}, fmt.Errorf("%w。%v", err, e)
+				}
+			}
+			return Result{Path: root, Output: output}, err
+		}
+	}
+	saveOutput, saveErr := runTransfer(ctx, root, name, append(args, "save")...)
 	if saveErr != nil {
 		return Result{Path: root, Output: strings.TrimSpace(dependencyOutput + "\n" + output + "\n" + saveOutput)}, fmt.Errorf("PM2 已注册，但保存重启恢复清单失败：%w", saveErr)
 	}
@@ -160,4 +236,168 @@ func validatePM2RegistrationSettings(settings *PM2RegistrationSettings) error {
 		}
 	}
 	return nil
+}
+
+func PM2Inactive(p PM2Process) bool {
+	return p.PID == 0 && (p.Status == "stopped" || p.Status == "errored")
+}
+
+func (m Manager) waitPM2Online(parent context.Context, root, name string) error {
+	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+	defer cancel()
+	var pid int
+	for {
+		select {
+		case <-ctx.Done():
+			return errors.New("未确认 PM2 稳定运行，请查看后台日志")
+		case <-time.After(600 * time.Millisecond):
+		}
+		list, err := m.FreshProjectProcesses(ctx, root)
+		if err != nil {
+			return err
+		}
+		next := 0
+		for _, proc := range list {
+			if proc.Name != name {
+				continue
+			}
+			if PM2Inactive(proc) {
+				return errors.New("后台启动后退出，请检查日志")
+			}
+			if proc.Status == "online" && proc.PID > 1 {
+				next = proc.PID
+			}
+		}
+		if next > 0 && pid == next {
+			return nil
+		}
+		pid = next
+	}
+}
+
+func registeredBefore(list []PM2Process, name string) bool {
+	for _, p := range list {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func failedRegistrationMatches(p PM2Process, root string, settings PM2RegistrationSettings) bool {
+	return p.ID >= 0 && p.Name == settings.Name && p.Namespace == "alemonx" &&
+		sameWorkspacePath(p.CWD, root) && filepath.IsAbs(p.Script) && sameWorkspacePath(p.Script, filepath.Join(root, settings.Script)) &&
+		(PM2Inactive(p) || p.Status == "waiting restart")
+}
+
+func (m Manager) discardFailedRegistration(ctx context.Context, root string, settings PM2RegistrationSettings) error {
+	list, err := m.FreshProjectProcesses(ctx, root)
+	if err != nil {
+		return err
+	}
+	for _, p := range list {
+		if !failedRegistrationMatches(p, root, settings) {
+			continue
+		}
+		name, args, err := installedPM2Launcher(root)
+		if err != nil {
+			return err
+		}
+		// Recheck identity and state immediately before deleting an inactive record.
+		latest, err := m.FreshProjectProcesses(ctx, root)
+		if err != nil {
+			return err
+		}
+		for _, candidate := range latest {
+			if candidate.ID == p.ID && candidate.Uptime == p.Uptime && candidate.PID == p.PID && failedRegistrationMatches(candidate, root, settings) {
+				_, err = runTransfer(ctx, root, name, append(args, "delete", strconv.Itoa(p.ID))...)
+				if err != nil {
+					return errors.New("未能撤销失败的后台登记，请核对 PM2 状态")
+				}
+				return nil
+			}
+		}
+	}
+	return nil
+}
+
+// SwitchPM2ToForeground stops exactly the confirmed registration. Keep its PM2
+// settings intact so a failed local launch can resume the same entry.
+func (m Manager) SwitchPM2ToForeground(ctx context.Context, root string, id, pid int, launch func() error, idle func() error) error {
+	cmd, args, err := installedPM2Launcher(root)
+	if err != nil {
+		return err
+	}
+	list, err := m.FreshProjectProcesses(ctx, root)
+	if err != nil {
+		return err
+	}
+	if err = validatePM2RestartTarget(root, id, pid, list); err != nil {
+		return err
+	}
+	var target PM2Process
+	for _, p := range list {
+		if p.ID == id {
+			target = p
+		} else if !PM2Inactive(p) {
+			return errors.New("存在多个活动进程，请先核对后台服务")
+		}
+	}
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	defer invalidatePM2Snapshot(root)
+	if _, err = runTransfer(ctx, root, cmd, append(args, "stop", strconv.Itoa(id))...); err != nil {
+		return errors.New("后台停止状态未确认，未启动前台")
+	}
+	stopped := func() bool {
+		now, e := m.FreshProjectProcesses(context.Background(), root)
+		if e != nil {
+			return false
+		}
+		found := false
+		for _, p := range now {
+			if !PM2Inactive(p) {
+				return false
+			}
+			if p.ID == id && p.Name == target.Name && p.Script == target.Script && p.Status == "stopped" {
+				found = true
+			}
+		}
+		return found
+	}
+	if !stopped() {
+		return errors.New("后台状态已变化，未重复启动")
+	}
+	if err = idle(); err != nil {
+		return fmt.Errorf("后台已停止，未启动前台：%w", err)
+	}
+	if err = launch(); err == nil {
+		return nil
+	}
+	if idle() != nil || !stopped() {
+		return fmt.Errorf("%w。实例或端口状态变化，未重复启动后台", err)
+	}
+	// Reuse the daemon environment. Do not inject the workbench environment.
+	if _, e := runTransfer(context.Background(), root, cmd, append(args, "restart", strconv.Itoa(id))...); e != nil || m.waitPM2Online(context.Background(), root, target.Name) != nil {
+		return fmt.Errorf("%w。后台恢复未确认，请检查 PM2 日志", err)
+	}
+	return fmt.Errorf("%w。已恢复原后台服务", err)
+}
+
+// PM2 has already been provisioned. Do not inherit a package installer's
+// long timeout while the previous process is offline.
+func runTransfer(parent context.Context, root, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+	defer cancel()
+	cmd, err := pm2ReadCommand(ctx, root, name, args...)
+	if err != nil {
+		return "", err
+	}
+	cmd.WaitDelay = 2 * time.Second
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	return RedactRuntimeLog(string(out)), err
 }

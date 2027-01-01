@@ -46,7 +46,6 @@ import { useWorkbenchTools } from './useWorkbenchTools'
 import { useRobotActions } from '../robot/useRobotActions'
 import { useRobotOperations } from '../robot/useRobotOperations'
 import { SystemPluginCenter, BackpackPanel } from './PluginPanels'
-import { robotAppToken } from '../../lib/robotPaths'
 import {
   EcosystemMarket,
   DataWorkspace,
@@ -268,7 +267,6 @@ export function useWorkbenchContent(
     openMiniBrowser,
     closeMiniBrowserTab,
     leaveGuideForTool,
-    openWorkbenchBrowserPage,
     openAuxiliaryTool
   }: Pick<
     ReturnType<typeof useWorkbenchTools>,
@@ -280,7 +278,6 @@ export function useWorkbenchContent(
     | 'openMiniBrowser'
     | 'closeMiniBrowserTab'
     | 'leaveGuideForTool'
-    | 'openWorkbenchBrowserPage'
     | 'openAuxiliaryTool'
   >,
   {
@@ -438,6 +435,8 @@ export function useWorkbenchContent(
       )}
       {section === 'runtime' && (
         <RuntimePanel
+          onConnect={() => selectPage('connections')}
+          onTest={() => void openTest()}
           overview={runtime}
           root={root}
           loading={runtimeLoading}
@@ -873,9 +872,7 @@ export function useWorkbenchContent(
         appPages={botAppPages}
         onOpenAppPage={id => {
           closeMenu?.()
-          openWorkbenchBrowserPage(
-            `/api/v1/robot/webview/${robotAppToken(root)}/${encodeURIComponent(id)}/`
-          )
+          void openApp(id)
         }}
         testLaunching={testLaunching}
         onOpenTest={() => {

@@ -174,8 +174,12 @@ func ConfigWithOptions(root string, options Options) string {
 	if options.LogDateFormat != "" {
 		fields.WriteString("      log_date_format: " + jsSingleQuote(options.LogDateFormat) + ",\n")
 	}
-	fields.WriteString("      restart_delay: 3000,\n")
-	fields.WriteString("      exp_backoff_restart_delay: 1000,\n")
+	// PM2 5 can report "waiting restart" indefinitely when delays are
+	// configured for a process whose autorestart is disabled.
+	if options.Autorestart {
+		fields.WriteString("      restart_delay: 3000,\n")
+		fields.WriteString("      exp_backoff_restart_delay: 1000,\n")
+	}
 	fields.WriteString("      env: {\n")
 	// PM2 launches outside the workbench process, so it must receive the same
 	// file transport used by foreground robots for login/QR lifecycle events.

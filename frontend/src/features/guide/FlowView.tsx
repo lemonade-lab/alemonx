@@ -1,3 +1,4 @@
+import { InstallProgress } from './InstallProgress'
 import { NativeSelect, TextInput } from '../../components/ui/fields'
 import { guideStepPath } from '../../lib/routePaths'
 import { useWorkbench } from '../../store/guideStore'
@@ -30,7 +31,7 @@ import type {
   Release,
   Report
 } from './types'
-import { capabilityLabels } from './guideHelpers'
+import { capabilityLabels, installRetry } from './guideHelpers'
 
 const emptyReleases: Release[] = []
 
@@ -652,6 +653,7 @@ export function FlowView({
                 </span>
               </div>
             )}
+            <InstallProgress creation={creation} />
           </>
         )
       default:
@@ -739,18 +741,12 @@ export function FlowView({
                             ?.name ?? id
                       )
                       .join('、')
-                  : '未选择'}
+                  : '未选择，可先离线体验，暂不收发平台消息'}
               </span>
             </div>
           </>
         )}
-        {creation?.logs && (
-          <div className="creation-logs">
-            {creation.logs.map((log, index) => (
-              <p key={index}>{log}</p>
-            ))}
-          </div>
-        )}
+        <InstallProgress creation={creation} />
       </>
     )
   }
@@ -1029,7 +1025,9 @@ export function FlowView({
       if (flowStep !== confirmationStep || creation?.status === 'ready')
         return null
       return {
-        label: isInstaller
+        label: !creating && ((creation?.resume && creation.configKey === JSON.stringify(createConfig())) || installRetry(JSON.stringify(createConfig())))
+          ? '继续安装'
+          : isInstaller
           ? creating
             ? '正在安装…'
             : '确认安装'

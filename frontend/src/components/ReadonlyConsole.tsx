@@ -1,3 +1,4 @@
+import { loginLogQuery } from '../lib/loginLog'
 import { load as loadYAML } from 'js-yaml'
 import { Button } from './Button'
 import { TextInput } from './ui/fields'
@@ -440,6 +441,20 @@ export function ReadonlyConsole({
       height={650}
       actions={
         <div className="flex items-center gap-1">
+          <button
+            className="smart-log-window-action"
+            title="可先输入 6 位请求编号，再点击定位对应验证码"
+            onClick={() => {
+              setForegroundLogMode('advanced')
+              setForegroundLogFiltersOpen(true)
+              setForegroundLogContextIndex(null)
+              setForegroundLogQuery(loginLogQuery(foregroundLogQuery))
+              setForegroundLogLevels([])
+              setForegroundLogDomainsSelected([])
+            }}
+          >
+            登录验证码
+          </button>
           <button
             className={cn(
               'smart-log-window-action',

@@ -1,4 +1,6 @@
+import { configSaved } from '../../hooks/useInspection'
 import { useCallback, useEffect } from 'react'
+import { useStartAppService, useStartSandbox } from '../../store/api/runtime'
 import { createRandomID } from '../../lib/randomId'
 import { operationErrorMessage } from '../../lib/operationErrorMessage'
 import { type HostToast } from '../../components/PluginHostUi'
@@ -35,12 +37,6 @@ export function useRobotActions(
     setPendingAppPageID,
     testLaunching,
     setTestLaunching,
-    loadTestPort,
-    setTestPortValue,
-    setTestPortDialog,
-    testPortValue,
-    setTestPortBusy,
-    saveTestPort,
     setTestContentOpen,
     setTestMinimized,
     activateFloatingWindow,
@@ -72,12 +68,6 @@ export function useRobotActions(
     | 'setPendingAppPageID'
     | 'testLaunching'
     | 'setTestLaunching'
-    | 'loadTestPort'
-    | 'setTestPortValue'
-    | 'setTestPortDialog'
-    | 'testPortValue'
-    | 'setTestPortBusy'
-    | 'saveTestPort'
     | 'setTestContentOpen'
     | 'setTestMinimized'
     | 'activateFloatingWindow'
@@ -86,12 +76,11 @@ export function useRobotActions(
   >,
   {
     openWorkbenchBrowserPage
-  }: Pick<
-    ReturnType<typeof useWorkbenchTools>,
-    'openWorkbenchBrowserPage'
-  >,
+  }: Pick<ReturnType<typeof useWorkbenchTools>, 'openWorkbenchBrowserPage'>,
   { defaultPage }: Pick<Props, 'defaultPage'>
 ) {
+  const [startSandbox] = useStartSandbox()
+  const [startAppService] = useStartAppService()
   const stopLoginRobot = async () => {
     const current = loginDialog
     if (!current) return
@@ -337,9 +326,10 @@ export function useRobotActions(
       }).unwrap()
       if (targetFile === 'alemon.config.yaml' && result.revision)
         configRevisions.current.set(targetRoot, result.revision)
-      if (targetFile === 'alemon.config.yaml')
+      if (targetFile === 'alemon.config.yaml') {
+        configSaved(targetRoot)
         setRobotConfig({ root: targetRoot, content: nextContent })
-      else
+      } else
         setDraft({
           key: `${targetRoot}:${targetFile}`,
           content: nextContent
@@ -388,16 +378,30 @@ export function useRobotActions(
       save
     })
   }
-  // “应用”只启动前台 app 脚本。开发模式由运行面板单独控制，不能因为打开
-  // WebView 而被隐式启用。
-  const openApp = async () => {
+  const appURL = (pageID = '') =>
+    pageID
+      ? `/api/v1/robot/webview/${robotAppToken(root)}/${encodeURIComponent(pageID)}/`
+      : `/api/v1/robot/app/${robotAppToken(root)}/`
+
+  const openApp = async (pageID = '') => {
     if (!root || appLaunching) return
+    if (
+      pageID &&
+      !botAppPages.find(page => page.id === pageID)?.requiresServerPort
+    ) {
+      openWorkbenchBrowserPage(appURL(pageID))
+      return
+    }
     setAppLaunching(true)
     try {
-      const info = await loadAppPort(root, true).unwrap()
-      if (info.configured) {
-        await launchApp()
+      const info = await startAppService(root).unwrap()
+      if (info.source === 'control') {
+        if (!info.port) throw new Error('应用服务未返回监听端口。')
+        openWorkbenchBrowserPage(appURL(pageID))
+      } else if (info.configured) {
+        await launchApp(pageID)
       } else {
+        setPendingAppPageID(pageID)
         setAppPortValue(String(info.port))
         setAppPortDialog(true)
       }
@@ -424,18 +428,8 @@ export function useRobotActions(
       setAppPortDialog(false)
       // Launch happens after the dialog closes; reflect it on the toolbar icon.
       setAppLaunching(true)
-      await launchApp()
-      if (pendingAppPageID) {
-        const selectedPage = botAppPages.find(
-          item => item.id === pendingAppPageID
-        )
-        openWorkbenchBrowserPage(
-          selectedPage
-            ? `/api/v1/robot/webview/${robotAppToken(root)}/${selectedPage.id}/`
-            : `/api/v1/robot/app/${robotAppToken(root)}/`
-        )
-        setPendingAppPageID('')
-      }
+      await launchApp(pendingAppPageID)
+      setPendingAppPageID('')
     } catch (reason) {
       showOperationNotice(
         operationErrorMessage(reason, '应用端口保存失败。'),
@@ -446,13 +440,13 @@ export function useRobotActions(
       setAppLaunching(false)
     }
   }
-  const launchApp = async () => {
+  const launchApp = async (pageID = '') => {
     if (!root) return
     try {
       // If the app is already serving, render it in-page instead of starting
       // another dev/app process (which would conflict with the running one).
       if (await checkAppReachable()) {
-        openWorkbenchBrowserPage(`/api/v1/robot/app/${robotAppToken(root)}/`)
+        openWorkbenchBrowserPage(appURL(pageID))
         return
       }
       const task = await startRobotTask({
@@ -471,7 +465,7 @@ export function useRobotActions(
           'warning',
           '端口已调整'
         )
-      openWorkbenchBrowserPage(`/api/v1/robot/app/${robotAppToken(root)}/`)
+      openWorkbenchBrowserPage(appURL(pageID))
     } catch (reason) {
       showOperationNotice(
         operationErrorMessage(reason, '应用启动失败。'),
@@ -490,98 +484,22 @@ export function useRobotActions(
       return false
     }
   }
-  // "测试" = 隔离的 testone 沙盒：后台临时嗅探空闲端口并用临时无 login
-  // 配置启动，testone 的 /testone WebSocket 由后端同源代理，用户无需配置
-  // 任何端口或登录，也不会影响机器人原有的运行形态。
   const openTest = async () => {
     if (!root || testLaunching) return
     setTestLaunching(true)
     try {
-      const info = await loadTestPort(root, true).unwrap()
-      if (info.configured) {
-        await launchTest()
-      } else {
-        setTestPortValue(String(info.port))
-        setTestPortDialog(true)
-      }
-    } catch (reason) {
-      showOperationNotice(
-        operationErrorMessage(reason, '测试台启动失败。'),
-        'error'
-      )
-    } finally {
-      setTestLaunching(false)
-    }
-  }
-  const confirmTestPort = async () => {
-    if (!root) return
-    const port = Number(testPortValue.trim())
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      showOperationNotice('服务端口应为 1-65535 之间的整数。', 'warning')
-      return
-    }
-    setTestPortBusy(true)
-    try {
-      await queueConfigSave(root, () => saveTestPort({ root, port }).unwrap())
-      await refreshConfigDraft()
-      setTestPortDialog(false)
-      setTestLaunching(true)
-      await launchTest()
-    } catch (reason) {
-      showOperationNotice(
-        operationErrorMessage(reason, '服务端口保存失败。'),
-        'error'
-      )
-    } finally {
-      setTestPortBusy(false)
-      setTestLaunching(false)
-    }
-  }
-  const launchTest = async () => {
-    if (!root) return
-    try {
-      // If the sandbox service is already serving, open the test center
-      // instead of starting another dev/app process.
-      if (await checkTestReachable()) {
-        if (openNativeRobotTool('test', root)) return
-        setTestContentOpen(true)
-        setTestMinimized(false)
-        activateFloatingWindow('test')
-        return
-      }
-      const task = await startRobotTask({
-        root,
-        action: 'app',
-        ready: 'test'
-      }).unwrap()
-      await waitForRobotTask(task.id, { testReady: true })
-      const portInfo = await loadTestPort(root, true).unwrap()
-      if (portInfo.drifted)
-        showOperationNotice(
-          `服务端口已从 ${portInfo.configuredPort} 自动调整为 ${portInfo.actualPort}。`,
-          'warning',
-          '端口已调整'
-        )
+      await startSandbox(root).unwrap()
       if (openNativeRobotTool('test', root)) return
       setTestContentOpen(true)
       setTestMinimized(false)
       activateFloatingWindow('test')
     } catch (reason) {
       showOperationNotice(
-        operationErrorMessage(reason, '测试服务启动失败。'),
+        operationErrorMessage(reason, '无法启动独立测试台。'),
         'error'
       )
-    }
-  }
-  const checkTestReachable = async () => {
-    try {
-      const response = await fetch(
-        `/api/v1/robot/test-port?${new URLSearchParams({ root, probe: '1' })}`
-      )
-      const data = (await response.json()) as { reachable?: boolean }
-      return response.ok && data.reachable === true
-    } catch {
-      return false
+    } finally {
+      setTestLaunching(false)
     }
   }
   const refreshConfigDraft = async () => {
@@ -611,7 +529,6 @@ export function useRobotActions(
     openTest,
     dismissOperationNotice,
     stopLoginRobot,
-    confirmAppPort,
-    confirmTestPort
+    confirmAppPort
   } as const
 }

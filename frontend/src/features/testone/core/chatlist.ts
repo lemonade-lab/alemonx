@@ -121,8 +121,13 @@ const _serverSyncQueue = new Map<
   { opts: ChatListKeyOptions; payload: any; kind: 'save' | 'delete' }
 >();
 
+function localChatKey(opts: ChatListKeyOptions) {
+  const root = getTestoneRoot();
+  return root ? `${encodeURIComponent(root)}:${testoneChatKey(opts)}` : testoneChatKey(opts);
+}
+
 function getChatListMetaKey(opts: ChatListKeyOptions): string {
-  return `${LOCAL_STORAGE_KEY}:__meta__:${opts.host}:${opts.port}:${opts.type}:${opts.chatId}`;
+  return `${LOCAL_STORAGE_KEY}:__meta__:${localChatKey(opts)}`;
 }
 
 function writeLocalMeta(opts: ChatListKeyOptions) {
@@ -209,9 +214,11 @@ export async function loadChatListFromServer(
     } catch {}
     return null;
   }
-  if (!getTestoneRoot()) return local;
+  const root = getTestoneRoot();
+  if (!root) return local;
   try {
     const server = await loadChatRecord(opts);
+    if (getTestoneRoot() !== root) return null;
     if (server) {
       if (!local || localUpdatedAt === 0 || server.updatedAt >= localUpdatedAt) {
         writeLocalOnly(opts, server.payload);
@@ -268,7 +275,7 @@ function scheduleIndexFlush() {
 }
 
 const getChatListKeyFromOptions = (opts: ChatListKeyOptions) => {
-  return `${LOCAL_STORAGE_KEY}:${opts.host}:${opts.port}:${opts.type}:${opts.chatId}`;
+  return `${LOCAL_STORAGE_KEY}:${localChatKey(opts)}`;
 };
 
 function loadIndex(): ChatIndex {

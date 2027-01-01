@@ -1,3 +1,4 @@
+import { isLoginCodeLog } from './loginLog'
 export type ForegroundLogMode = 'simple' | 'common' | 'advanced'
 export type ForegroundLogLevel = 'success' | 'warning' | 'error' | 'info'
 export type ForegroundLogDomain =
@@ -142,6 +143,7 @@ function stripLogPrefix(value: string) {
 }
 function isBlockStart(line: string, inExplicitError: boolean) {
   const clean = line.trimStart()
+  if (isLoginCodeLog(clean)) return true
   const withoutStream = clean.replace(STREAM_PATTERN, '')
   if (TIMESTAMP_PATTERN.test(withoutStream) || LEVEL_PATTERN.test(withoutStream))
     return true
@@ -268,7 +270,11 @@ function classify(raw: string, index: number): ForegroundLogItem {
     level: ForegroundLogLevel = 'info',
     title = '运行输出',
     action: ForegroundLogAction = null
-  if (details.length) {
+  const verification = isLoginCodeLog(header)
+  if (verification) {
+    domain = 'login'
+    title = '管理登录验证码'
+  } else if (details.length) {
     domain = details.some(item => item.label === '服务地址')
       ? 'service'
       : 'runtime'
@@ -348,7 +354,7 @@ function classify(raw: string, index: number): ForegroundLogItem {
     title,
     timeLabel: timestamp?.[1] ?? '本次运行',
     time: timestamp?.[2] ?? null,
-    level: errorHeader ? 'error' : level,
+    level: errorHeader && !verification ? 'error' : level,
     domain,
     action,
     serviceURL: url,

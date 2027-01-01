@@ -1,3 +1,4 @@
+import { pluginState, useInspection } from '../hooks/useInspection'
 import { NativeSelect, TextInput } from './ui/fields'
 import { Button } from './Button'
 import { RefreshButton } from './RefreshButton'
@@ -47,17 +48,28 @@ export function EcosystemMarket({
 }) {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
-  const [page, setPage] = useNavigationState<number>('market.page', [root, type, subtype ?? ''], 1)
-  const [selected, setSelected] = useNavigationState<string>('market.resource', [root, type, subtype ?? ''], '')
+  const [page, setPage] = useNavigationState<number>(
+    'market.page',
+    [root, type, subtype ?? ''],
+    1
+  )
+  const [selected, setSelected] = useNavigationState<string>(
+    'market.resource',
+    [root, type, subtype ?? ''],
+    ''
+  )
   const {
     currentData: list,
     isFetching,
     error,
     refetch
   } = useMarketResourcesQuery({ type, subtype, q: query, page })
-  const { data: inventory } = usePackageInventoryQuery(root, { skip: !root })
-  const installed = (item: MarketResource) =>
-    factFor(item, inventory?.items ?? [])?.installed
+  const { currentData: inventory } = usePackageInventoryQuery(root, {
+    skip: !root
+  })
+  const inspection = useInspection(selected ? undefined : root)
+  const localPackage = (item: MarketResource) =>
+    factFor(item, inventory?.items ?? [])
   const title = type === 'connector' ? '连接' : '插件'
   if (selected)
     return (
@@ -78,11 +90,17 @@ export function EcosystemMarket({
       description={`${category} · ALemon 生态资源平台`}
       icon={<Package className="size-4" />}
       actions={
-        <RefreshButton label="刷新" onClick={() => void refetch()} busy={isFetching} />
+        <RefreshButton
+          label="刷新"
+          onClick={() => void refetch()}
+          busy={isFetching}
+        />
       }
       footer={
         <footer className="flex items-center justify-between gap-2 text-xs">
-          <Button variant="secondary" size="inherit"
+          <Button
+            variant="secondary"
+            size="inherit"
 
             disabled={page <= 1 || isFetching}
             onClick={() => setPage(page - 1)}
@@ -92,7 +110,9 @@ export function EcosystemMarket({
           <span>
             第 {page} 页 · 共 {list?.total ?? 0} 项
           </span>
-          <Button variant="secondary" size="inherit"
+          <Button
+            variant="secondary"
+            size="inherit"
 
             disabled={!list || page * list.pageSize >= list.total || isFetching}
             onClick={() => setPage(page + 1)}
@@ -123,7 +143,10 @@ export function EcosystemMarket({
           搜索
         </button>
       </form>
-      <div className="min-h-0 overflow-y-auto overscroll-contain" aria-label="资源列表">
+      <div
+        className="min-h-0 overflow-y-auto overscroll-contain"
+        aria-label="资源列表"
+      >
         {error ? (
           <p role="alert">{errorMessage(error)}</p>
         ) : isFetching ? (
@@ -131,27 +154,37 @@ export function EcosystemMarket({
         ) : (
           <>
             <section className="grid gap-3">
-              {list?.data.map(item => (
-                <button
-                  key={item.id}
-                  className="grid gap-1 rounded-xl border border-(--theme-border-default) bg-(--theme-surface-panel) px-4 py-3 text-left"
-                  onClick={() => setSelected(item.id)}
-                >
-                  <strong className="text-sm">
-                    {item.name}
-                    {installed(item) && (
-                      <small className="ml-2 text-emerald-600">已安装</small>
-                    )}
-                  </strong>
-                  <small className="text-(--theme-text-muted)">
-                    {item.description}
-                  </small>
-                  <small className="text-(--theme-text-muted)">
-                    {item.installMode === 'npm' ? 'npm' : 'Git'}
-                    {item.ownerLogin ? ` · ${item.ownerLogin}` : ''}
-                  </small>
-                </button>
-              ))}
+              {list?.data.map(item => {
+                const fact = localPackage(item)
+                return (
+                  <button
+                    key={item.id}
+                    className="grid gap-1 rounded-xl border border-(--theme-border-default) bg-(--theme-surface-panel) px-4 py-3 text-left"
+                    onClick={() => setSelected(item.id)}
+                  >
+                    <strong className="text-sm">
+                      {item.name}
+                      {fact?.installed && (
+                        <small className="ml-2 text-emerald-600">
+                          已安装 {fact?.version}
+                          {type !== 'connector' &&
+                            ' · ' +
+                              (fact.enabled ? '已启用' : '未启用') +
+                              ' · ' +
+                              pluginState(inspection, fact.name)}
+                        </small>
+                      )}
+                    </strong>
+                    <small className="text-(--theme-text-muted)">
+                      {item.description}
+                    </small>
+                    <small className="text-(--theme-text-muted)">
+                      {item.installMode === 'npm' ? 'npm' : 'Git'}
+                      {item.ownerLogin ? ` · ${item.ownerLogin}` : ''}
+                    </small>
+                  </button>
+                )
+              })}
             </section>
             {!list?.data.length && <p>暂无匹配资源。</p>}
           </>
@@ -193,19 +226,25 @@ function ResourceDetail({
         ? gitTarget(item)
         : ''
     : ''
-  const [tab, setTab] = useNavigationState<string>('market.tab', [root, id], 'overview', ['overview', 'document', 'config'])
+  const [tab, setTab] = useNavigationState<string>(
+    'market.tab',
+    [root, id],
+    'overview',
+    ['overview', 'document', 'config']
+  )
   const [version, setVersion] = useState('')
   const [branch, setBranch] = useState('release')
   const branchValid =
     !branch ||
     (/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) && !branch.includes('..'))
   const {
-    data: versions,
+    currentData: versions,
     isFetching: versionsLoading,
     error: versionsError
   } = useCatalogVersionsQuery(target, { skip: !npm || !target })
-  const { data: inventory, refetch: refetchPackages } =
+  const { currentData: inventory, refetch: refetchPackages } =
     usePackageInventoryQuery(root, { skip: !root })
+  const inspection = useInspection(root)
   const local = item ? factFor(item, inventory?.items ?? []) : undefined
   const configPackage = npm ? item?.packageName : local?.name
   const {
@@ -250,9 +289,7 @@ function ResourceDetail({
         ['config', '配置']
       ].map(([value, label]) => (
         <button
-          className={
-            tab === value ? 'primary-button' : 'secondary-button'
-          }
+          className={tab === value ? 'primary-button' : 'secondary-button'}
           key={value}
           role="tab"
           aria-selected={tab === value}
@@ -272,7 +309,12 @@ function ResourceDetail({
       description={item?.description}
       icon={<Package className="size-4" />}
       actions={
-        <Button variant="ghost" size="inherit" className="gap-1.5" onClick={onBack}>
+        <Button
+          variant="ghost"
+          size="inherit"
+          className="gap-1.5"
+          onClick={onBack}
+        >
           <ArrowLeft className="size-4" />
           返回目录
         </Button>
@@ -290,6 +332,26 @@ function ResourceDetail({
           {tab === 'overview' && (
             <section className="grid gap-3 rounded-xl border border-(--theme-border-default) bg-(--theme-surface-panel) px-4 py-3 text-sm">
               <p className="m-0">{item.description}</p>
+              {local?.installed && (
+                <div>
+                  本地版本 {local.version || '未知'}
+                  {item.type !== 'connector' && (
+                    <>
+                      {' '}
+                      · {local.enabled ? '已启用' : '未启用'} ·{' '}
+                      {pluginState(inspection, local.name)}
+                    </>
+                  )}
+                  <Button
+                    variant="secondary"
+                    size="inherit"
+                    className="ml-2"
+                    onClick={() => setTab('config')}
+                  >
+                    查看配置
+                  </Button>
+                </div>
+              )}
               <span>安装方式：{npm ? 'npm' : 'Git'}</span>
               {npm && target && (
                 <label className="grid gap-1">
@@ -333,15 +395,28 @@ function ResourceDetail({
               {!target && (
                 <p role="alert">资源缺少有效安装信息，暂时无法安装。</p>
               )}
-              <Button variant="primary" size="inherit"
+              <Button
+                variant="primary"
+                size="inherit"
                 className="w-fit"
                 disabled={busy || isFetching || !target || !branchValid}
                 onClick={() => void runInstall()}
               >
-                {busy ? '处理中…' : '安装'}
+                {busy
+                  ? '处理中…'
+                  : !local?.installed
+                    ? '安装'
+                    : !npm
+                      ? '更新分支'
+                      : (version || versions?.latest) === local.version &&
+                          local.version
+                        ? '重新安装'
+                        : '切换至 ' + (version || versions?.latest || 'latest')}
               </Button>
-              {npm && config && (
-                <Button variant="secondary" size="inherit"
+              {npm && local?.installed && (
+                <Button
+                  variant="secondary"
+                  size="inherit"
                   className="w-fit"
                   disabled={busy}
                   onClick={() => {
@@ -352,6 +427,7 @@ function ResourceDetail({
                       target
                     ).then(success => {
                       if (success) {
+                        void refetchPackages()
                         setValues(null)
                         void refetchConfig()
                       }
@@ -394,7 +470,9 @@ function ResourceDetail({
                     setValues({ ...(values ?? config.values), [name]: value })
                   }
                 />
-                <Button variant="primary" size="inherit"
+                <Button
+                  variant="primary"
+                  size="inherit"
                   className="w-fit"
                   disabled={busy || !values}
                   onClick={() => {
@@ -403,9 +481,12 @@ function ResourceDetail({
                       values ?? config.values
                     ).then(success => {
                       setSaveMessage(
-                        success ? '配置已保存。' : '配置保存失败。'
+                        success
+                          ? '配置已写入文件。连接参数重新登录后使用，插件热更新取决于插件自身。'
+                          : '配置保存失败。'
                       )
                       if (success) {
+                        void refetchPackages()
                         setValues(null)
                         void refetchConfig()
                       }

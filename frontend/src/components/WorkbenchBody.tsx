@@ -74,11 +74,6 @@ export function WorkbenchBody({
     setAppPortValue,
     setAppPortDialog,
     appPortBusy,
-    testPortDialog,
-    testPortValue,
-    setTestPortValue,
-    setTestPortDialog,
-    testPortBusy,
     directoryPickerOpen,
     setDirectoryPickerOpen,
     gitDestinationPickerOpen,
@@ -145,7 +140,7 @@ export function WorkbenchBody({
     robotListError,
     retryRobotList
   } = workbenchSession
-  const { confirmAppPort, confirmTestPort } = robotActions
+  const { confirmAppPort } = robotActions
   const { openAI, openExplorer, openAuxiliaryTool, syncEditedRobotFile } =
     workbenchTools
   const {
@@ -261,50 +256,6 @@ export function WorkbenchBody({
               </Button>
               <button className="primary-button" disabled={appPortBusy}>
                 {appPortBusy ? '保存中…' : '启动应用'}
-              </button>
-            </footer>
-          </form>
-        </Modal>
-        <Modal open={testPortDialog} ariaLabel="设置服务端口">
-          <form
-            className="modal-surface grid w-full max-w-sm gap-4"
-            onSubmit={event => {
-              event.preventDefault()
-              void confirmTestPort()
-            }}
-            onMouseDown={event => event.stopPropagation()}
-          >
-            <header className="grid gap-1">
-              <strong className="text-sm text-ink-950">配置服务端口</strong>
-              <span className="text-xs text-slate-500">
-                用于当前机器人的测试台（testone）。
-              </span>
-            </header>
-            <label className="grid gap-1.5 text-xs font-medium text-slate-600">
-              服务端口（1-65535）
-              <TextInput
-                className="h-10 rounded-md border border-slate-300 px-3 text-sm text-slate-800 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-                value={testPortValue}
-                onChange={event => setTestPortValue(event.target.value)}
-                type="number"
-                min={1}
-                max={65535}
-                autoFocus
-              />
-            </label>
-            <footer className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                size="inherit"
-                type="button"
-
-                onClick={() => setTestPortDialog(false)}
-                disabled={testPortBusy}
-              >
-                取消
-              </Button>
-              <button className="primary-button" disabled={testPortBusy}>
-                {testPortBusy ? '保存中…' : '启动测试'}
               </button>
             </footer>
           </form>
