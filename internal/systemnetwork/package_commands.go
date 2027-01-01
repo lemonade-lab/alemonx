@@ -1,8 +1,11 @@
 package systemnetwork
 
 import (
+	"encoding/json"
+	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"alemonx/internal/packagemanager"
@@ -188,4 +191,50 @@ func (p packageCommand) applyNetworkOptions(cmd *exec.Cmd, values map[string]str
 		}
 		insertCommandOptions(cmd, p.bootstrap, []string{"--registry=" + values["npm_config_registry"], "--proxy=" + proxyValue, "--https-proxy=" + proxyValue})
 	}
+}
+
+// localInstall skips registry selection only for plain installs with no
+// registry dependencies. Leave workspaces and transitive resolution to the
+// normal network policy. Keep proxy and registry environment handling intact.
+func (p packageCommand) localInstall(cmd *exec.Cmd) bool {
+	if (p.tool != "bun" && p.tool != "npm") || p.operation != "install" || p.bootstrap >= 0 || p.start+1 != len(cmd.Args) || cmd.Dir == "" {
+		return false
+	}
+	return localManifest(cmd.Dir, true)
+}
+
+func localManifest(dir string, allowFiles bool) bool {
+	file := filepath.Join(dir, "package.json")
+	info, err := os.Lstat(file)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return false
+	}
+	data, err := os.ReadFile(file)
+	var manifest map[string]json.RawMessage
+	if err != nil || json.Unmarshal(data, &manifest) != nil || manifest == nil || manifest["workspaces"] != nil {
+		return false
+	}
+	for _, field := range []string{"dependencies", "devDependencies", "optionalDependencies", "peerDependencies"} {
+		raw := manifest[field]
+		if raw == nil {
+			continue
+		}
+		var deps map[string]string
+		if json.Unmarshal(raw, &deps) != nil {
+			return false
+		}
+		for _, version := range deps {
+			name, ok := strings.CutPrefix(version, "file:")
+			if !allowFiles || !ok || !filepath.IsLocal(name) {
+				return false
+			}
+			child := filepath.Join(dir, name)
+			resolved, err := filepath.EvalSymlinks(child)
+			base, baseErr := filepath.EvalSymlinks(dir)
+			if err != nil || baseErr != nil || resolved != filepath.Join(base, name) || !localManifest(child, false) {
+				return false
+			}
+		}
+	}
+	return true
 }

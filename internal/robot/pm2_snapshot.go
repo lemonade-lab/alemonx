@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"alemonx/internal/packagemanager"
 	"alemonx/internal/processutil"
 	"alemonx/internal/resources"
 	"alemonx/internal/system"
@@ -41,7 +40,7 @@ var pm2Snapshots = struct {
 func installedPM2Launcher(root string) (name string, prefix []string, err error) {
 	switch {
 	case localPM2(root):
-		if packagemanager.UsesBunRuntime(root) {
+		if useBunForPM2(root) {
 			name = bunToolPath()
 		} else {
 			name = "node"
@@ -52,7 +51,7 @@ func installedPM2Launcher(root string) (name string, prefix []string, err error)
 			name = command
 		} else if command, args, ok := resources.ExistingToolCommand("pm2"); ok {
 			name, prefix = command, args
-			if packagemanager.UsesBunRuntime(root) {
+			if useBunForPM2(root) {
 				name = bunToolPath()
 			}
 		}

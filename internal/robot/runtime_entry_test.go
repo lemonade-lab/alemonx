@@ -565,3 +565,22 @@ func TestBunRuntimeCommandAndRepairPlan(t *testing.T) {
 		t.Fatalf("Bun repair plan = %+v, %v", plan, err)
 	}
 }
+
+func TestContainerBunPM2Launcher(t *testing.T) {
+	t.Setenv("ALX_CONTAINER", "1")
+	root := t.TempDir()
+	writeAppPageFixture(t, filepath.Join(root, "package.json"), `{"alemonxRuntime":"bun"}`)
+	entry := filepath.Join(root, "node_modules", "pm2", "bin", "pm2")
+	writeAppPageFixture(t, entry, "#!/usr/bin/env node\n")
+	name, args := pm2Launcher(root)
+	if name != nodeToolPath("node") || len(args) != 1 || args[0] != entry {
+		t.Fatalf("unexpected launcher %s %v", name, args)
+	}
+	reader, prefix, err := installedPM2Launcher(root)
+	if err != nil || filepath.Base(reader) == "bun" || len(prefix) != 1 || prefix[0] != entry {
+		t.Fatalf("unexpected reader %s %v %v", reader, prefix, err)
+	}
+	if !strings.Contains(pm2config.ConfigWithOptions(root, pm2config.DefaultOptions(root)), ": 'bun'") {
+		t.Fatal("robot must still use Bun")
+	}
+}

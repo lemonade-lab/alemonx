@@ -103,9 +103,10 @@ RUN set -eux; \
     /usr/local/bin/node --version
 
 # 3. 安装 Bun（固定版本，从 GitHub Releases 下载）。
+# AMD64 使用 baseline，兼容未暴露 AVX2 的虚拟机和跨架构容器。
 RUN set -eux; \
     case "$(dpkg --print-architecture)" in \
-        amd64) bun_arch=x64 ;; \
+        amd64) bun_arch=x64-baseline ;; \
         arm64) bun_arch=aarch64 ;; \
         *) echo "Bun 支持的架构: amd64, arm64" >&2; exit 1 ;; \
     esac; \

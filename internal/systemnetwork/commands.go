@@ -141,7 +141,7 @@ func ApplyCommand(cmd *exec.Cmd) (func(), error) {
 			values["NVM_NODEJS_ORG_MIRROR"] = strings.TrimSuffix(u.String(), "/")
 		}
 	}
-	if c.Mode == "auto" && packageCommand.mirrorRead() && !commandHasCredentials(cmd, env) {
+	if c.Mode == "auto" && packageCommand.mirrorRead() && !commandHasCredentials(cmd, env) && !packageCommand.localInstall(cmd) {
 		ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 		defer cancel()
 		state, err := m.selected(ctx, *c, groupConfig(*c, "npm"))

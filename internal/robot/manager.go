@@ -1374,12 +1374,18 @@ func observePM2Processes(processes []PM2Process) []PM2Process {
 	return result
 }
 
+// The image provides Node for PM2. With Bun the CLI may exit before
+// the daemon replies (EPIPE). The app interpreter stays in pm2.config.cjs.
+func useBunForPM2(root string) bool {
+	return !system.InContainer() && packagemanager.UsesBunRuntime(root)
+}
+
 // pm2Launcher resolves how to run PM2. Project-local installations are
 // preferred because their version matches the project lockfile; an existing
 // system installation preserves upgraded users' daemon; otherwise the bundled
 // PM2 keeps the workbench usable offline. npx remains the last resort.
 func pm2Launcher(root string) (string, []string) {
-	if packagemanager.UsesBunRuntime(root) {
+	if useBunForPM2(root) {
 		bun := bunToolPath()
 		if localPM2(root) {
 			return bun, []string{filepath.Join(root, "node_modules", "pm2", "bin", "pm2")}

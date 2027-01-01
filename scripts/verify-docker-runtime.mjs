@@ -15,12 +15,20 @@ const workspace = '/tmp/alx-verify'
 const root = workspace + '/bots/check'
 const secret = workspace + '/fixture'
 mkdirSync(root, { recursive: true })
-writeFileSync(root + '/package.json', '{"name":"alx-runtime-check"}')
+mkdirSync(root + '/local', { recursive: true })
+writeFileSync(root + '/local/package.json', '{"name":"local","version":"1.0.0"}')
+writeFileSync(root + '/package.json', JSON.stringify({
+  name: 'alx-runtime-check',
+  packageManager: 'npm@10.9.9',
+  scripts: { app: 'node index.js' },
+  dependencies: { local: 'file:./local' }
+}))
+writeFileSync(root + '/index.js', 'console.log(process.versions.bun || "node")')
 writeFileSync(secret, 'initialization-only-not-a-real-key', { mode: 0o600 })
 const base = 'http://127.0.0.1:17390'
 const api = '/api/v1/dsh/runtimes/' + Buffer.from(root).toString('base64url')
-async function request(path, body) {
-  const response = await fetch(base + api + path, {
+async function request(path, body, prefix = api) {
+  const response = await fetch(base + prefix + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -28,6 +36,18 @@ async function request(path, body) {
   })
   if (!response.ok) throw new Error(path + ' HTTP ' + response.status + ' ' + (await response.text()).slice(0, 200))
   return response.json()
+}
+
+// The verification stage runs without a network. Exercise the real switch
+// endpoint and launch the resulting app script with the packaged runtime.
+async function checkBunSwitch() {
+  const endpoint = '/api/v1/robot/runtime/switch'
+  const plan = await request('?root=' + encodeURIComponent(root) + '&target=bun', undefined, endpoint)
+  assert.deepEqual(plan.blocked, [])
+  const result = await request('', { root, target: 'bun', revision: plan.revision }, endpoint)
+  assert.equal(result.runtime, 'bun')
+  const version = execFileSync('bun', ['run', 'app'], { cwd: root, encoding: 'utf8' }).trim()
+  assert.equal(version, plan.version)
 }
 
 async function check(session) {
@@ -48,6 +68,7 @@ async function check(session) {
       await delay(250)
     }
     if (!session) {
+      await checkBunSwitch()
       await request('/config', { provider: 'deepseek-official', model: 'deepseek-chat' })
       const { sessionId } = await request('/sessions', {})
       assert.ok(sessionId, 'DSH 会话创建失败')
@@ -63,4 +84,4 @@ async function check(session) {
 }
 
 await check(await check())
-console.log('ALemonX', version, process.arch, '工作台、DSH 初始化和会话恢复验证通过')
+console.log('ALemonX', version, process.arch, '工作台、Node.js → Bun、DSH 初始化和会话恢复验证通过')

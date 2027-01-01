@@ -194,3 +194,47 @@ func TestClassicYarnOverridesSavedProxy(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalInstallRegistrySelection(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(root, "lib"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write("lib/package.json", `{"name":"lib"}`)
+	for _, tc := range []struct {
+		body  string
+		local bool
+	}{
+		{`{"dependencies":{"lib":"file:./lib"}}`, true},
+		{`{"workspaces":["packages/*"]}`, false},
+		{`{"optionalDependencies":{"a":"^1"}}`, false},
+		{`{"dependencies":{"a":"file:missing"}}`, false},
+		{`{"devDependencies":{"a":"latest"}}`, false},
+	} {
+		write("package.json", tc.body)
+		for _, tool := range []string{"bun", "npm"} {
+			cmd := exec.Command(tool, "install")
+			cmd.Dir = root
+			if inspectPackageCommand(cmd).localInstall(cmd) != tc.local {
+				t.Errorf("%s %s", tool, tc.body)
+			}
+			cmd.Args = append(cmd.Args, "remote")
+			if inspectPackageCommand(cmd).localInstall(cmd) {
+				t.Error("explicit package treated as local")
+			}
+		}
+	}
+	write("package.json", `{"dependencies":{"lib":"file:./lib"}}`)
+	write("lib/package.json", `{"peerDependencies":{"other":"*"}}`)
+	cmd := exec.Command("bun", "install")
+	cmd.Dir = root
+	if inspectPackageCommand(cmd).localInstall(cmd) {
+		t.Error("missed transitive dependency")
+	}
+}
