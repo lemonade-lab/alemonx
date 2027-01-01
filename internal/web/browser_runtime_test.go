@@ -298,7 +298,7 @@ func TestRobotAppProxyLoginThenState(t *testing.T) {
 			w.WriteHeader(401)
 			return
 		}
-		serveRobotAppProxy(w, r, target, token)
+		serveRobotAppProxy(w, r, target, token, robotAppScope(token, workbenchToken(r)))
 	}))
 	defer proxy.Close()
 	script := `

@@ -1,3 +1,5 @@
+import { PlanChanges } from './RobotMaintenance'
+import { preflight, type Plan } from '../store/robotTransfer'
 import { useState } from 'react'
 import { Loader2, RefreshCw } from './icons'
 import { useLazyLocalPackageVersionsQuery } from '../store/workspaceApi'
@@ -8,17 +10,18 @@ export function BackpackPackageUpdate({
   name,
   busy,
   status,
+  onSafeUpdate,
   onReplace,
   onRefresh
 }: BackpackPackageUpdateProps) {
-  const [phase, setPhase] = useState<'idle' | 'checking' | 'updating'>(
-    'idle'
-  )
+  const [phase, setPhase] = useState<'idle' | 'checking' | 'updating'>('idle')
   const [message, setMessage] = useState('')
+  const [plan, setPlan] = useState<Plan>()
   const [failed, setFailed] = useState(false)
   const [readVersions] = useLazyLocalPackageVersionsQuery()
   const update = async () => {
     if (busy || phase !== 'idle') return
+    setPlan(undefined)
     setMessage('')
     setFailed(false)
     setPhase('checking')
@@ -43,10 +46,21 @@ export function BackpackPackageUpdate({
       if (result.dirty || result.ahead || status?.dirty || status?.ahead) {
         throw new Error('有本地修改或领先提交，请进入插件详情处理后再更新。')
       }
+      if (result.source === 'git') {
+        const preview = await preflight(root, name)
+        setPlan(preview)
+        if (!preview.allowed) throw new Error(preview.advice)
+        if (preview.target !== latest || preview.current !== current)
+          throw new Error('版本已变化，请重新检查')
+      }
       setPhase('updating')
-      if (!(await onReplace(name, latest)))
+      if (
+        !(await (result.source === 'git'
+          ? onSafeUpdate()
+          : onReplace(name, latest)))
+      )
         throw new Error('更新失败，请查看任务记录后重试。')
-      setMessage('已更新')
+      setMessage('已提交更新')
       onRefresh()
     } catch (reason) {
       setFailed(true)
@@ -70,6 +84,7 @@ export function BackpackPackageUpdate({
           {message}
         </span>
       )}
+      <PlanChanges plan={plan} />
       <button
         type="button"
         className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:hover:bg-slate-700"

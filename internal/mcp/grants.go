@@ -15,17 +15,19 @@ func (s *Server) permitsTool(name string) bool {
 		return true
 	}
 	switch strings.TrimPrefix(name, "alemonjs_") {
-	case "list_robots", "get_robot_run_options", "get_robot_diagnostics", "list_robot_operations", "get_robot_logs", "list_robot_backpack", "get_robot_monitoring", "get_robot_incident", "list_robot_incidents", "list_robot_alerts", "verify_robot_runtime", "get_project_task", "list_project_tasks":
+	case "get_plugin_errors", "get_plugin_resources", "diagnose_image", "diagnose_duplicates", "diagnose_docker", "compare_runtime_config", "detect_command_conflicts", "compare_runtime_environment", "diagnose_plugin", "verify_plugin", "diagnose_message", "list_robots", "get_robot_run_options", "get_robot_diagnostics", "list_robot_operations", "get_robot_logs", "list_robot_backpack", "get_robot_monitoring", "get_robot_incident", "list_robot_incidents", "list_robot_alerts", "verify_robot_runtime", "get_project_task", "list_project_tasks":
 		return true
-	case "set_robot_monitoring", "ack_robot_alert", "silence_robot_alert", "control_robot_runtime", "restart_robot_process":
+	case "reload_robot_plugin":
+		return s.policy.Profile == "plugins" || s.policy.Profile == "runtime"
+	case "send_test_image", "set_robot_monitoring", "ack_robot_alert", "silence_robot_alert", "control_robot_runtime", "restart_robot_process":
 		return s.policy.Profile == "runtime"
-	case "get_backpack_plugin_details", "list_backpack_plugin_versions", "update_backpack_plugins", "manage_backpack_plugin_version", "set_robot_plugin_enabled", "manage_robot_plugin":
+	case "preflight_plugin_update", "rollback_plugin", "get_backpack_plugin_details", "list_backpack_plugin_versions", "update_backpack_plugins", "manage_backpack_plugin_version", "set_robot_plugin_enabled", "manage_robot_plugin":
 		return s.policy.Profile == "plugins"
 	case "read_project_file", "write_project_file", "list_project_files":
 		return s.policy.Profile == "development"
 	case "get_package_runtime_config", "save_package_runtime_config":
 		return s.policy.Profile == "config"
-	case "create_project_snapshot", "list_project_snapshots", "restore_project_snapshot":
+	case "list_robot_backups", "create_project_snapshot", "list_project_snapshots", "restore_project_snapshot":
 		return s.policy.Profile == "recovery" || s.policy.Profile == "development"
 	}
 	return false

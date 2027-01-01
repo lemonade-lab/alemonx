@@ -116,6 +116,8 @@ The workbench **Runtime → Production Diagnostics** view and MCP use the same p
 
 The `runtimeBindings` diagnostic field reports the login identifier, QQ app ID, backend origins, and channel mode so operators can check the target. When the workbench observes a platform-ready event after the current PM2 start, `platformConnection` reports `ready_observed` with the event timestamp.
 
+Use `alemonjs_reload_robot_plugin` with `{"root":"/workspace/bots/demo","package":"@example/plugin","confirm":true}` to reload one enabled plugin in a foreground or PM2 instance. The runtime, plugins and full profiles can use it. The local control channel works with `serverPort` off. Success returns the package, ready status, PID and runtime mode. If loading fails, fix the plugin and reload again. Check its status before retrying a timeout. Unsupported frameworks or runtimes without `module.registerHooks` never trigger a restart.
+
 To restart one background process, select an `online` process from diagnostics. Call `alemonjs_restart_robot_process` with the project `root`, its `id` as `processId`, its `pid` as `expectedPid`, and `confirm: true`. Save the task ID. After the task completes, check diagnostics again for the new PID, ports, and application health. The tool checks the current PM2 registration and rejects a changed PID.
 
 `alemonjs_get_package_runtime_config` and `alemonjs_get_catalog_package_config` use `configured` to indicate whether values are present. Credential values are omitted, and MCP rejects direct reads of `alemon.config.yaml`.
@@ -149,3 +151,44 @@ The protocol implementation follows the [MCP 2025-06-18 tool specification](http
 Use the workbench HTTP connection for persistent monitoring. `tools/list` reflects the key profile. Use `alemonjs_get_robot_diagnostics` for the latest five incidents and monitoring state. `alemonjs_get_robot_monitoring`, `alemonjs_set_robot_monitoring`, `alemonjs_list_robot_incidents`, `alemonjs_get_robot_incident`, `alemonjs_list_robot_alerts`, `alemonjs_ack_robot_alert` and `alemonjs_silence_robot_alert` operate on one registered root. Mutations require `confirm: true`. Silence applies to future alerts for 1–1440 minutes. Configure outbound notifications with `ALX_OPS_WEBHOOK_URL` and optionally `ALX_OPS_WEBHOOK_SECRET`.
 
 Both transports support `alemonjs_verify_robot_runtime` (two samples, 1–30 seconds apart) and `alemonjs_create_project_snapshot`, `alemonjs_list_project_snapshots`, `alemonjs_restore_project_snapshot` for registered robots. Specify 1–20 existing managed text files in `paths`. Preview a restore with `snapshotId`, then supply the returned `preview` with confirmation. Concurrent changes require a new preview. A backup is saved before writing. Multi-file restoration is not atomic. Protect the workspace's `mcp-snapshots` directory like source code.
+
+### Plugin health and message traces
+
+Supply the registered robot's `root`. Diagnostics do not require an HTTP port.
+
+- `alemonjs_diagnose_plugin` accepts an optional `package`. Check installation, required configuration, dependencies, activation and command count.
+- `alemonjs_verify_plugin` requires `package`. Inspect `ready` and `plugin.advice`. Older instances may only provide disk information.
+- `alemonjs_diagnose_message` returns up to 20 recent completed traces or a single `traceId`. The process keeps up to 100 traces for 15 minutes. Responses omit message bodies, account identifiers and configuration values.
+- `alemonjs_update_backpack_plugins` accepts `packages` and `confirm: true`. Live updates require a healthy, reloadable Git plugin with a matching directory and clean fast-forward history. Disabled, unlinked offline sources receive file updates only.
+- `alemonjs_rollback_plugin` accepts `package` and `confirm: true`. The restore point is tied to the branch and commit. Inspect both operations with `alemonjs_get_project_task`.
+
+Updates block detected dependency and migration changes. A confirmed load failure triggers restoration and verification. Inspect the instance manually after lost replies or concurrent changes. Git rollback cannot undo external writes.
+
+### Runtime comparison
+
+Pass a registered robot's `root`. These tools never start, switch or restart a process.
+
+- `alemonjs_compare_runtime_config` lists changed top-level fields and recommended actions without values. Older instances with inspection support return a summary marked `legacy`.
+- `alemonjs_detect_command_conflicts` lists overlapping command names and aliases, completions and recent plugin-attributed send receipts. Regex comparison covers identical expressions only.
+- `alemonjs_compare_runtime_environment` compares the current sample with the last sample from the other mode. Sample foreground and PM2 separately. One sample per mode is retained in the project's private control directory. Differences cover runtime, executable, working directory, selected environment keys and up to 100 package resolutions. Environment values and fingerprints are omitted from the response.
+
+### Diagnostic checks
+
+Pass a registered robot's `root`.
+
+- `alemonjs_diagnose_duplicates` lists instances, similar subscriptions, recurring jobs with matching schedules and recent traces with multiple successful sends. These are leads only. Older runtimes may only report instances.
+- `alemonjs_diagnose_image` checks Chromium screenshots, Canvas rendering and Chinese glyphs locally without sending a message.
+- `alemonjs_send_test_image` requires full or runtime permissions and explicit user confirmation. Supply `botId`, `destination`, `channel` (false for direct messages, true for channels or groups) and `confirm: true`. Check the recipient before retrying an uncertain delivery.
+- `alemonjs_diagnose_docker` checks container addresses, the existing application listener, offline account count and Linux mount coverage. A local TCP connection does not verify host port publication.
+
+### Resources, preflight and migration
+
+- `alemonjs_get_plugin_resources` takes `root` and an optional `package`. Handler calls, errors, elapsed time, subscriptions and scheduled tasks are per plugin. CPU and memory are process-wide.
+- `alemonjs_get_plugin_errors` takes `root` and optional `package`. Groups the latest 256 incidents within 24 hours by plugin, phase and category with timestamps and available trace IDs. In-memory only. Older runtimes report unsupported.
+- `alemonjs_preflight_plugin_update` takes `root` and `package`. It refreshes remote refs and checks Git state, runtime requirements, readiness and changed files without activating the target. The preview includes file counts and up to 200 manifest changes covering dependencies, configuration fields and runtime requirements, even when compatibility blocks activation. Defaults, scripts and dependency URLs are hidden.
+- `alemonjs_list_robot_backups` takes `root`. Safe updates save one project backup per batch before changing files.
+- `alemonjs_export_robot` takes `root` and `confirm: true` and returns the local archive path and metadata.
+- `alemonjs_restore_robot_backup` takes `root`, `backupId`, a new directory `name` and `confirm: true`.
+- `alemonjs_import_robot` reads `imports/<backupId>.alx.zip` in the destination workspace. Pass `backupId`, a new `name` and `confirm: true`. Only import trusted files within authorized paths.
+
+Archives under `~/.alemonjs/backups` are unencrypted and may include credentials. Each archive includes project files, configuration and an environment manifest, capped at 256 MiB and 12,000 files. Move databases and external storage separately. Dependency trees, Git history, symlinks, logs, caches and common database files are excluded. File checksums do not authenticate a package or ensure transactional consistency. Restoration and import create a new directory without installing dependencies or starting a robot.

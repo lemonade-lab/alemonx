@@ -1,3 +1,6 @@
+import { RobotMaintenance } from './RobotMaintenance'
+import { RuntimeChecks } from './RuntimeChecks'
+import { RuntimeComparison } from './RuntimeComparison'
 import { RefreshButton } from './RefreshButton'
 import { useState, Fragment, useEffect, useId } from 'react'
 import { Activity, X } from './icons'
@@ -6,6 +9,7 @@ import {
   useRobotDiagnosticLogsQuery,
   useRobotDiagnosticTaskQuery,
   useSetRobotMonitoringMutation,
+  useLiveDiagnosticsQuery,
   useRobotDiagnosticsQuery
 } from '../store/workspaceApi'
 import { Button } from './Button'
@@ -52,7 +56,7 @@ const timestamp = (value: string) => new Date(value).toLocaleString()
 export function RobotDiagnostics({ root }: { root: string }) {
   const prefix = useId()
   const [tab, setTab] = useState<
-    'overview' | 'monitor' | 'logs' | 'history'
+    'maintenance' | 'checks' | 'compare' | 'plugins' | 'messages' | 'overview' | 'monitor' | 'logs' | 'history'
   >('overview')
   const [open, setOpen] = useState(false)
   const [taskId, setTaskId] = useState('')
@@ -136,8 +140,23 @@ export function RobotDiagnostics({ root }: { root: string }) {
       ...(report?.preflight?.missing ?? [])
     ])
   ]
+  const live = tab === 'plugins' || tab === 'messages'
+  const {
+    currentData: snapshot,
+    isFetching: checking,
+    error: liveError,
+    refetch: refreshLive
+  } = useLiveDiagnosticsQuery(
+    { root, view: tab === 'messages' ? 'messages' : 'plugins' },
+    { skip: !open || !live, refetchOnMountOrArgChange: true }
+  )
   const panels = [
     { id: 'overview', label: '概览' },
+    { id: 'plugins', label: '插件健康' },
+    { id: 'messages', label: '消息追踪' },
+    { id: 'compare', label: '运行对比' },
+    { id: 'checks', label: '专项自检' },
+    { id: 'maintenance', label: '资源与备份' },
     {
       id: 'monitor',
       label: '监控',
@@ -169,15 +188,18 @@ export function RobotDiagnostics({ root }: { root: string }) {
                 {report?.project?.name || root} {report?.project?.version}
               </p>
             </div>
-            <RefreshButton
-              label="刷新诊断"
-              busy={isFetching || loadingLogs || loadingTask}
-              onClick={() => {
-                void refetch()
-                if (tab === 'logs') void refreshLogs()
-                if (tab === 'history' && taskId) void refreshTask()
-              }}
-            />
+            {tab !== 'compare' && tab !== 'checks' && tab !== 'maintenance' && (
+              <RefreshButton
+                label="刷新诊断"
+                busy={isFetching || loadingLogs || loadingTask}
+                onClick={() => {
+                  void refetch()
+                  if (live) void refreshLive()
+                  if (tab === 'logs') void refreshLogs()
+                  if (tab === 'history' && taskId) void refreshTask()
+                }}
+              />
+            )}
             <Button variant="icon" aria-label="关闭" onClick={close}>
               <X className="size-4" />
             </Button>
@@ -203,6 +225,76 @@ export function RobotDiagnostics({ root }: { root: string }) {
               <p role="alert">
                 无法刷新诊断。{report ? '以下为上次采集结果。' : '请重试。'}
               </p>
+            )}
+            {tab === 'maintenance' && open && <RobotMaintenance root={root} />}
+            {tab === 'checks' && open && <RuntimeChecks root={root} />}
+            {tab === 'compare' && open && <RuntimeComparison root={root} />}
+            {live && (
+              <div className="grid gap-3">
+                {checking && <p role="status">正在检查…</p>}
+                {liveError ? (
+                  <p role="alert">
+                    {(liveError as { data?: { error?: string } }).data?.error ||
+                      '无法读取运行实例'}
+                  </p>
+                ) : null}
+                {tab === 'plugins' && snapshot?.plugins?.length === 0 && (
+                  <p>未找到插件</p>
+                )}
+                {tab === 'plugins' &&
+                  snapshot?.plugins?.map(p => (
+                    <section
+                      className="grid gap-1 rounded-lg border p-3 text-sm break-all"
+                      key={p.name}
+                    >
+                      <strong>
+                        {p.name} {p.version} ·{' '}
+                        {p.ready
+                          ? '已就绪'
+                          : p.status === 'failed'
+                            ? '加载失败'
+                            : p.status === 'unknown'
+                              ? '未验证'
+                              : '未就绪'}
+                      </strong>
+                      <span>
+                        {p.installed ? '已安装' : '未检出'} ·{' '}
+                        {p.enabled ? '已启用' : '未启用'} ·{' '}
+                        {p.configComplete === undefined
+                          ? ''
+                          : p.configComplete
+                            ? '配置完整 · '
+                            : '配置待检查 · '}
+                        {p.commands} 条指令
+                      </span>
+                      {p.advice && <p>{p.advice}</p>}
+                    </section>
+                  ))}
+                {tab === 'messages' && snapshot?.messages?.length === 0 && (
+                  <p>暂无近期记录，请检查平台连接后重新发送</p>
+                )}
+                {tab === 'messages' &&
+                  snapshot?.messages?.map(m => (
+                    <details
+                      key={m.id}
+                      className="rounded-lg border p-3 text-sm break-all"
+                    >
+                      <summary className="cursor-pointer">
+                        {new Date(m.time).toLocaleTimeString()} · {m.result}
+                      </summary>
+                      <p>{m.advice}</p>
+                      <ol>
+                        {m.steps.map((s, i) => (
+                          <li key={i}>
+                            {s.ms} ms · {s.plugin} {s.label}
+                          </li>
+                        ))}
+                      </ol>
+                      {m.truncated && <p>仅显示部分步骤</p>}
+                      <code>{m.id}</code>
+                    </details>
+                  ))}
+              </div>
             )}
             {report && (
               <>

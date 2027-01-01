@@ -97,6 +97,7 @@ export {
   useLazyRobotConsoleQuery,
   useRobotRuntimeQuery,
   useSetRobotMonitoringMutation,
+  useLiveDiagnosticsQuery,
   useRobotDiagnosticsQuery,
   useRobotDiagnosticTaskQuery,
   useRobotDiagnosticLogsQuery,

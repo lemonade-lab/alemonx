@@ -147,6 +147,10 @@ func (m Manager) PackageConfigs(root string) ([]PackageConfig, error) {
 }
 
 func packageConfigFromManifest(path string, data []byte, subject string) (PackageConfig, error) {
+	return parsePluginConfig(path, data, subject, readRuntimeConfigFile)
+}
+
+func parsePluginConfig(path string, data []byte, subject string, readConfig func(string) ([]byte, error)) (PackageConfig, error) {
 	declaration, err := packageschema.Parse(data)
 	if err != nil {
 		return PackageConfig{}, errors.New(subject + "的 " + err.Error())
@@ -169,7 +173,7 @@ func packageConfigFromManifest(path string, data []byte, subject string) (Packag
 	if len(declaration.Config) == 0 {
 		return config, nil
 	}
-	content, err := readRuntimeConfigFile(filepath.Join(path, "alemon.config.yaml"))
+	content, err := readConfig(filepath.Join(path, "alemon.config.yaml"))
 	if err != nil && !os.IsNotExist(err) {
 		return PackageConfig{}, fmt.Errorf("无法读取机器人运行配置：%w", err)
 	}

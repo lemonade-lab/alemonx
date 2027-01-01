@@ -217,32 +217,12 @@ export function BackpackPanel({
     setSelectedNames([])
   }
   const syncSelectedSafely = async () => {
-    for (const name of selectedNames) {
-      const response = await fetch(
-        `/api/v1/robot/package-versions?${new URLSearchParams({ root, package: name })}`
-      )
-      if (!response.ok) continue
-      const version = (await response.json()) as {
-        latest?: string
-        current?: string
-        source?: string
-        dirty?: boolean
-        ahead?: number
-      }
-      if (
-        !version.latest ||
-        version.latest === version.current ||
-        (version.source === 'git' &&
-          version.current &&
-          version.current.length >= 7 &&
-          version.latest.startsWith(version.current)) ||
-        version.dirty ||
-        version.ahead
-      )
-        continue
-      await onReplace(name, version.latest)
-    }
-    setSelectedNames([])
+    const completed = await onPackageAction(
+      'safe-update-backpack-plugins',
+      '',
+      JSON.stringify(selectedNames)
+    )
+    if (completed) setSelectedNames([])
     onRefresh()
   }
   if (selected)
@@ -407,7 +387,7 @@ export function BackpackPanel({
                   disabled={busy}
                   onClick={() => void syncSelectedSafely()}
                 >
-                  检查并安全同步
+                  安全更新 Git 插件
                 </Button>
                 <Button variant="ghost" size="inherit"
                   className="text-xs"
@@ -630,6 +610,13 @@ export function BackpackPanel({
                           name={item.name}
                           status={statusByName.get(item.name)}
                           busy={busy}
+                          onSafeUpdate={() =>
+                            onPackageAction(
+                              'safe-update-backpack-plugins',
+                              item.name,
+                              JSON.stringify([item.name])
+                            )
+                          }
                           onReplace={onReplace}
                           onRefresh={onRefresh}
                         />

@@ -330,6 +330,10 @@ func (Manager) EnabledApps(root string) ([]string, error) {
 	if err != nil {
 		return []string{}, nil
 	}
+	return enabledFromConfig(content)
+}
+
+func enabledFromConfig(content []byte) ([]string, error) {
 	_, apps, err := readAppsConfig(string(content))
 	if err != nil {
 		return nil, err

@@ -23,6 +23,25 @@ func robotTools() []map[string]any {
 		tool("alemonjs_get_robot_run_options", "查看机器人启动方式", "查看已启用插件、项目可用的启动脚本和此机器人的后台进程。", objectSchema(map[string]any{"root": root}, "root"), true, false),
 		tool("alemonjs_manage_robot_plugin", "安装或卸载机器人插件", "从官方资源目录安装 Git 插件到指定机器人的背包，或卸载背包内指定插件。返回操作任务。", objectSchema(map[string]any{"root": root, "action": map[string]any{"type": "string", "enum": []string{"install", "uninstall"}}, "resourceId": stringSchema("安装时填写官方 Git 插件资源 ID。"), "package": stringSchema("卸载时填写背包包名。"), "confirm": confirm}, "root", "action", "confirm"), false, true),
 		tool("alemonjs_set_robot_plugin_enabled", "启用或停用背包插件", "调整指定机器人下次启动时加载的背包插件。", objectSchema(map[string]any{"root": root, "package": stringSchema("背包中的包名。"), "enabled": boolSchema("true 为启用，false 为停用。"), "confirm": confirm}, "root", "package", "enabled", "confirm"), false, true),
+		tool("alemonjs_get_plugin_errors", "查看插件异常", "按插件、阶段与类型查看当前实例最近 24 小时内最多 256 条异常的发生时间和追踪编号。", objectSchema(map[string]any{"root": root, "package": stringSchema("可选插件名")}, "root"), true, false),
+		tool("alemonjs_get_plugin_resources", "插件资源趋势", "查看近一小时插件耗时与任务趋势，CPU 和内存为进程级。", objectSchema(map[string]any{"root": root, "package": stringSchema("插件包名")}, "root"), true, false),
+		tool("alemonjs_preflight_plugin_update", "预检插件更新", "获取 Git 目标提交，比较依赖、配置及运行要求，检查兼容性，不切换版本。", objectSchema(map[string]any{"root": root, "package": stringSchema("插件包名")}, "root", "package"), true, false),
+		tool("alemonjs_list_robot_backups", "列出机器人备份", "列出本项目备份，不读取配置内容。", objectSchema(map[string]any{"root": root}, "root"), true, false),
+		tool("alemonjs_export_robot", "导出机器人", "用户确认后生成本机迁移包，包含配置凭据，仅返回路径和清单摘要。", objectSchema(map[string]any{"root": root, "confirm": confirm}, "root", "confirm"), false, true),
+		tool("alemonjs_restore_robot_backup", "恢复机器人副本", "仅在用户确认后恢复到新目录，不自动运行。", objectSchema(map[string]any{"root": root, "backupId": stringSchema("迁移包编号"), "name": stringSchema("新目录名"), "confirm": confirm}, "root", "backupId", "name", "confirm"), false, true),
+		tool("alemonjs_import_robot", "导入机器人", "从工作区 imports/编号.alx.zip 导入可信迁移包到新目录，不安装、不运行。", objectSchema(map[string]any{"backupId": stringSchema("迁移包编号"), "name": stringSchema("新目录名"), "confirm": confirm}, "backupId", "name", "confirm"), false, true),
+		tool("alemonjs_diagnose_image", "图片渲染自检", "本地测试 Chromium、字体与 Canvas，不发送消息。", objectSchema(map[string]any{"root": root}, "root"), true, false),
+		tool("alemonjs_diagnose_duplicates", "排查重复回复", "检查同项目实例、监听、定时任务和近期多次发送。", objectSchema(map[string]any{"root": root}, "root"), true, false),
+		tool("alemonjs_diagnose_docker", "容器网络自检", "检查容器地址、应用端口、服务可达性与挂载。", objectSchema(map[string]any{"root": root}, "root"), true, false),
+		tool("alemonjs_send_test_image", "发送测试图片", "仅在用户确认接收目标后发送一张固定测试图片。未确认结果时不要重试。", objectSchema(map[string]any{"root": root, "botId": stringSchema("机器人账号"), "destination": stringSchema("接收目标 ID"), "channel": boolSchema("群或频道传 true，私聊传 false"), "confirm": confirm}, "root", "botId", "destination", "channel", "confirm"), false, true),
+		tool("alemonjs_compare_runtime_config", "对比运行配置", "核对磁盘与实例配置，返回字段名和处理建议。", objectSchema(map[string]any{"root": root}, "root"), true, false),
+		tool("alemonjs_detect_command_conflicts", "检测指令冲突", "按指令与事件范围检查候选插件、完成次数和近期回复。", objectSchema(map[string]any{"root": root}, "root"), true, false),
+		tool("alemonjs_compare_runtime_environment", "对比前台与 PM2 环境", "采样当前运行环境，与另一模式最近样本对比，不启动或切换进程。", objectSchema(map[string]any{"root": root}, "root"), true, false),
+		tool("alemonjs_diagnose_plugin", "诊断插件", "检查安装、配置、依赖、加载状态与指令。", objectSchema(map[string]any{"root": root, "package": stringSchema("可选插件包名")}, "root"), true, false),
+		tool("alemonjs_verify_plugin", "验证插件", "核实指定插件是否已就绪。", objectSchema(map[string]any{"root": root, "package": stringSchema("插件包名")}, "root", "package"), true, false),
+		tool("alemonjs_diagnose_message", "追踪消息", "查询最近完成的处理步骤或指定追踪编号，不返回消息原文。", objectSchema(map[string]any{"root": root, "traceId": stringSchema("可选追踪编号")}, "root"), true, false),
+		tool("alemonjs_rollback_plugin", "回退插件", "回退至上次安全更新前的 Git 提交并重载，返回任务编号。", objectSchema(map[string]any{"root": root, "package": stringSchema("插件包名"), "confirm": confirm}, "root", "package", "confirm"), false, true),
+		tool("alemonjs_reload_robot_plugin", "热重载单个机器人插件", "在运行中的机器人内重载指定的已启用插件，等待插件就绪。无需开启应用端口，不重启机器人。", objectSchema(map[string]any{"root": root, "package": stringSchema("已启用插件的完整包名。"), "confirm": confirm}, "root", "package", "confirm"), false, true),
 		tool("alemonjs_control_robot_runtime", "启动或停止机器人", "按开发模式或 PM2 后台模式启动或停止指定机器人。工作台连接还支持前台模式。", objectSchema(map[string]any{"root": root, "mode": map[string]any{"type": "string", "enum": []string{"development", "foreground", "background"}}, "action": map[string]any{"type": "string", "enum": []string{"start", "stop"}}, "confirm": confirm}, "root", "mode", "action", "confirm"), false, true),
 		tool("alemonjs_restart_robot_process", "重启指定 PM2 进程", "按生产诊断返回的 PM2 进程 ID 和当前 PID 重启一个机器人后台进程。进程变更时拒绝执行。返回任务 ID，完成后另行核对启动状态。", objectSchema(map[string]any{
 			"root": root, "processId": map[string]any{"type": "integer", "minimum": 0}, "expectedPid": map[string]any{"type": "integer", "minimum": 1}, "confirm": confirm,
@@ -95,6 +114,10 @@ func (s *Server) robotTool(ctx context.Context, name string, arguments []byte) (
 	var input struct {
 		ResourceID  string `json:"resourceId"`
 		Root        string `json:"root"`
+		BotID       string `json:"botId"`
+		Destination string `json:"destination"`
+		Channel     *bool  `json:"channel"`
+		TraceID     string `json:"traceId"`
 		Package     string `json:"package"`
 		Enabled     *bool  `json:"enabled"`
 		Confirm     bool   `json:"confirm"`
@@ -163,6 +186,72 @@ func (s *Server) robotTool(ctx context.Context, name string, arguments []byte) (
 			return "", err
 		}
 		return encodeResult(map[string]any{"message": result.Output, "enabled": *input.Enabled, "appliesOnNextStart": true})
+	case "alemonjs_diagnose_image", "alemonjs_diagnose_duplicates", "alemonjs_diagnose_docker", "alemonjs_send_test_image":
+		scope := map[string]string{"alemonjs_diagnose_image": "image", "alemonjs_diagnose_duplicates": "duplicates", "alemonjs_diagnose_docker": "container", "alemonjs_send_test_image": "image"}[name]
+		var target *robot.ImageTarget
+		if name == "alemonjs_send_test_image" {
+			if input.Channel == nil || !input.Confirm {
+				return "", fmt.Errorf("请确认接收目标及类型")
+			}
+			target = &robot.ImageTarget{BotID: input.BotID, Destination: input.Destination, Channel: *input.Channel, Confirm: true}
+		}
+		result, e := s.robots.CheckRuntime(ctx, root, scope, target)
+		if e != nil {
+			return "", e
+		}
+		return encodeResult(result)
+	case "alemonjs_compare_runtime_config", "alemonjs_detect_command_conflicts", "alemonjs_compare_runtime_environment":
+		scope := map[string]string{"alemonjs_compare_runtime_config": "config", "alemonjs_detect_command_conflicts": "conflicts", "alemonjs_compare_runtime_environment": "environment"}[name]
+		result, e := s.robots.CompareRuntime(ctx, root, scope)
+		if e != nil {
+			return "", e
+		}
+		return encodeResult(result)
+	case "alemonjs_diagnose_plugin", "alemonjs_verify_plugin":
+		verify := name == "alemonjs_verify_plugin"
+		if verify && input.Package == "" {
+			return "", fmt.Errorf("请指定插件包名")
+		}
+		rows, e := s.robots.DiagnosePlugins(ctx, root, input.Package)
+		if e != nil {
+			return "", e
+		}
+		if verify {
+			if len(rows) != 1 {
+				return "", fmt.Errorf("未找到指定插件")
+			}
+			return encodeResult(map[string]any{"ready": rows[0].Ready, "plugin": rows[0]})
+		}
+		return encodeResult(map[string]any{"plugins": rows})
+	case "alemonjs_diagnose_message":
+		rows, e := s.robots.DiagnoseMessages(ctx, root, input.TraceID)
+		if e != nil {
+			return "", e
+		}
+		result := map[string]any{"messages": rows}
+		if len(rows) == 0 {
+			result["notice"] = "未找到近期记录，请检查平台连接后重新发送"
+		}
+		return encodeResult(result)
+	case "alemonjs_rollback_plugin":
+		if !input.Confirm || input.Package == "" {
+			return "", fmt.Errorf("请指定插件并确认回退")
+		}
+		return s.submitProjectAction(ProjectAction{Root: root, Action: "rollback-backpack-plugin", Package: input.Package})
+	case "alemonjs_reload_robot_plugin":
+		if !input.Confirm {
+			return "", fmt.Errorf("请在用户确认后传 confirm=true")
+		}
+		release, e := robot.BeginOperation(ctx, root)
+		if e != nil {
+			return "", e
+		}
+		defer release()
+		rt, err := s.robots.ReloadPlugin(ctx, root, input.Package)
+		if err != nil {
+			return "", err
+		}
+		return encodeResult(map[string]any{"package": input.Package, "status": "ready", "pid": rt.PID, "manager": rt.Manager, "kind": rt.Kind})
 	case "alemonjs_control_robot_runtime":
 		if !input.Confirm {
 			return "", fmt.Errorf("请在用户确认后传 confirm=true")

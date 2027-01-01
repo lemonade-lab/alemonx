@@ -383,6 +383,12 @@ export function useWorkbenchContent(
               root,
               action,
               package: packageName,
+              ...([
+                'safe-update-backpack-plugins',
+                'rollback-backpack-plugin'
+              ].includes(action)
+                ? { confirm: 'true' }
+                : {}),
               ...(action === 'stash-sync-local-package-release'
                 ? { version: value }
                 : { message: value })

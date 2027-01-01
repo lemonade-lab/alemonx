@@ -379,8 +379,10 @@ func (s *Server) execute(ctx context.Context, name string, arguments json.RawMes
 		return s.recoveryTool(ctx, name, arguments)
 	case "alemonjs_get_robot_monitoring", "alemonjs_set_robot_monitoring", "alemonjs_list_robot_incidents", "alemonjs_get_robot_incident", "alemonjs_list_robot_alerts", "alemonjs_ack_robot_alert", "alemonjs_silence_robot_alert":
 		return s.monitorTool(ctx, name, arguments)
+	case "alemonjs_get_plugin_errors", "alemonjs_get_plugin_resources", "alemonjs_preflight_plugin_update", "alemonjs_list_robot_backups", "alemonjs_export_robot", "alemonjs_restore_robot_backup", "alemonjs_import_robot":
+		return s.robotTransfer(ctx, name, arguments)
 	case "alemonjs_list_robots", "alemonjs_list_robot_backpack", "alemonjs_get_robot_run_options",
-		"alemonjs_manage_robot_plugin", "alemonjs_set_robot_plugin_enabled", "alemonjs_control_robot_runtime", "alemonjs_get_robot_logs",
+		"alemonjs_manage_robot_plugin", "alemonjs_set_robot_plugin_enabled", "alemonjs_diagnose_image", "alemonjs_diagnose_duplicates", "alemonjs_diagnose_docker", "alemonjs_send_test_image", "alemonjs_compare_runtime_config", "alemonjs_detect_command_conflicts", "alemonjs_compare_runtime_environment", "alemonjs_diagnose_plugin", "alemonjs_verify_plugin", "alemonjs_diagnose_message", "alemonjs_rollback_plugin", "alemonjs_reload_robot_plugin", "alemonjs_control_robot_runtime", "alemonjs_get_robot_logs",
 		"alemonjs_get_robot_diagnostics", "alemonjs_list_robot_operations", "alemonjs_restart_robot_process":
 		return s.robotTool(ctx, name, arguments)
 	case "alemonjs_get_backpack_plugin_details", "alemonjs_list_backpack_plugin_versions",

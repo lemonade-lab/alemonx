@@ -346,3 +346,111 @@ export const applyRobotRuntimeSwitchEndpoint = /* @__PURE__ */ mutationEndpoint<
 })
 export const useApplyRobotRuntimeSwitchMutation =
   applyRobotRuntimeSwitchEndpoint.useWrite
+
+export const liveDiagnosticsEndpoint = /* @__PURE__ */ queryEndpoint<
+  {
+    plugins?: Array<{
+      name: string
+      version?: string
+      installed: boolean
+      enabled: boolean
+      ready: boolean
+      status: string
+      commands: number
+      advice?: string
+      configComplete?: boolean
+    }>
+    messages?: Array<{
+      id: string
+      time: number
+      result: string
+      advice?: string
+      truncated?: boolean
+      steps: Array<{ ms: number; label: string; plugin?: string }>
+    }>
+  },
+  { root: string; view: 'plugins' | 'messages' }
+>('liveDiagnostics', {
+  query: args => 'robot/diagnostics?' + new URLSearchParams(args)
+})
+export const useLiveDiagnosticsQuery = liveDiagnosticsEndpoint.useRead
+
+export type ComparisonScope = 'config' | 'conflicts' | 'environment'
+type Sample = {
+  manager: string
+  time: number
+  runtime: string
+  cwd: string
+  executable: string
+  truncated?: boolean
+}
+export const runtimeComparisonEndpoint = /* @__PURE__ */ queryEndpoint<
+  {
+    state?: string
+    legacy?: boolean
+    truncated?: boolean
+    changes?: { key: string; advice: string }[]
+    conflicts?: {
+      trigger: string
+      truncated?: boolean
+      candidates: { app: string; kind: string; completed: number; replied: boolean }[]
+    }[]
+    current?: Sample
+    previous?: Sample
+    differences?: string[]
+    missing?: string[]
+    notice?: string
+  },
+  { root: string; view: ComparisonScope }
+>('runtimeComparison', {
+  query: args => 'robot/diagnostics?' + new URLSearchParams(args)
+})
+export const useRuntimeComparisonQuery = runtimeComparisonEndpoint.useRead
+
+export type CheckScope = 'image' | 'duplicates' | 'container'
+type DiagnosticImage = {
+  canvas: boolean
+  chromium: string
+  font: boolean
+  bytes: number
+  delivery: string
+}
+type DiagnosticChecks = Partial<DiagnosticImage> & {
+  multiple?: boolean
+  partial?: boolean
+  instances?: Array<{
+    pid: number
+    manager: string
+    kind: string
+    notice?: string
+    report?: {
+      findings: Array<{ plugin: string; kind: string; detail: string; count: number }>
+      truncated?: boolean
+    }
+  }>
+  container?: boolean
+  addresses?: string[]
+  address?: string
+  port?: number
+  reachable?: boolean | null
+  configMounted?: boolean | null
+  projectMounted?: boolean | null
+  packagesMounted?: boolean | null
+  accounts?: number
+  offline?: number
+  advice?: string[]
+}
+export const diagnosticChecksEndpoint = /* @__PURE__ */ queryEndpoint<
+  DiagnosticChecks,
+  {root:string;view:CheckScope}
+>('diagnosticChecks', {
+  query: args => 'robot/diagnostics?' + new URLSearchParams(args)
+})
+export const useDiagnosticChecksQuery = diagnosticChecksEndpoint.useRead
+export const sendTestImageEndpoint = /* @__PURE__ */ mutationEndpoint<
+  DiagnosticImage,
+  {root:string;botId:string;channel:boolean;destination:string;confirm:true}
+>('sendTestImage', {
+  query: ({root,...body}) => ({url:'robot/diagnostics?'+new URLSearchParams({root,view:'send-image'}),method:'POST',body})
+})
+export const useSendTestImageMutation = sendTestImageEndpoint.useWrite

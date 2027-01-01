@@ -164,6 +164,8 @@ export function useRobotOperations(
           'uninstall-module',
           'remove-local-package',
           'replace-local-package',
+          'safe-update-backpack-plugins',
+          'rollback-backpack-plugin',
           'sync-local-package-release',
           'force-sync-local-package-release',
           'stash-sync-local-package-release',
@@ -189,7 +191,15 @@ export function useRobotOperations(
       }
       if (current.status === 'failed' || current.status === 'cancelled')
         throw new Error(current.error || current.output || '操作失败。')
-      showTaskNotice(taskId, data.root, '操作完成', 'success')
+      const pluginChange = ['safe-update-backpack-plugins', 'rollback-backpack-plugin'].includes(data.action)
+      const skipped = pluginChange && current.output?.includes('跳过')
+      showTaskNotice(
+        taskId,
+        data.root,
+        skipped ? '有插件已跳过，查看任务记录' : '操作完成',
+        skipped ? 'warning' : 'success'
+      )
+      if (skipped) return false
       return true
     } catch (reason) {
       if (taskId) showTaskNotice(taskId, data.root, '操作未完成', 'error')

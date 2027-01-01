@@ -66,6 +66,7 @@ MCP 连接使用同一份列表。启用账户认证后，CLI 启动的 STDIO �
 | 安装官方 Git 插件或卸载背包插件 | `alemonjs_manage_robot_plugin` |
 | 启用或停用背包插件 | `alemonjs_set_robot_plugin_enabled` |
 | 查看可用启动模式、启用插件和后台状态 | `alemonjs_get_robot_run_options` |
+| 热重载单个已启用插件 | `alemonjs_reload_robot_plugin` |
 | 启动或停止机器人 | `alemonjs_control_robot_runtime` |
 | 查看本机运行日志、后台日志和诊断 | `alemonjs_get_robot_logs` |
 
@@ -139,6 +140,8 @@ Git 版本查询读取已拉取的远程引用。需要最新引用时，在确�
 
 诊断的 `runtimeBindings` 提供登录标识、QQ 应用 ID、后端来源地址及渠道模式，方便重启前核对目标。工作台观测到本次 PM2 启动后的平台就绪事件时，`platformConnection` 返回 `ready_observed` 和事件时间。
 
+热重载单个插件时，向 `alemonjs_reload_robot_plugin` 传入 `{"root":"/workspace/bots/demo","package":"@example/plugin","confirm":true}`。需要运行管理、插件管理或完整权限。前台和 PM2 均通过本地控制通道操作，不需要开启 `serverPort`。成功返回插件包名、`ready` 状态、PID 和运行方式。目标插件加载失败后可能暂时不可用，修复后可以再次重载。若超时请先检查插件状态。旧框架或缺少 `module.registerHooks` 的运行时不会自动重启。
+
 要重启单个后台进程，从诊断选择 `online` 进程，并将它的 `id` 和 `pid` 分别作为 `processId` 和 `expectedPid` 传给 `alemonjs_restart_robot_process`，附上项目 `root` 和 `confirm: true`。保存返回的任务 ID，待任务完成后重新读取诊断，核对新 PID、端口和应用状态。MCP 在重启前查询当前 PM2 登记，目标 PID 变化时拒绝执行。
 
 `alemonjs_get_package_runtime_config` 和 `alemonjs_get_catalog_package_config` 用 `configured` 表示字段是否已有值。凭据值不会通过这些接口返回，MCP 也拒绝直接读取 `alemon.config.yaml`。
@@ -192,3 +195,58 @@ STDIO 和工作台 HTTP 在具备相应权限时均可使用下列工具。常�
 1. 调用 `alemonjs_create_project_snapshot`，传入 root、paths 和 confirm。可指定 1 至 20 个已存在的普通文本文件，每个最多 1 MiB。沿用文件访问限制。快照包含源码，保存在工作区的 `mcp-snapshots`，请按源码保护。
 2. 修改后用 `alemonjs_verify_robot_runtime` 对比两次进程、端口和平台观测。seconds 为 1 至 30，默认 5。PM2 在线进程稳定不能证明平台登录成功，两次采样也不能证明期间始终在线。
 3. 用 `alemonjs_list_project_snapshots` 查询最近 40 个快照。向 `alemonjs_restore_project_snapshot` 传入 root 和 snapshotId 预览，核对 changes 后传回 preview 和 confirm。版本变化会拒绝恢复。执行前保存恢复点，逐文件检查并写入，中途失败可能部分恢复，请按返回的快照 ID 核查。不会创建或删除项目文件，也不会重启进程。
+
+### 插件健康与消息追踪
+
+所有工具都需要已登记机器人的 `root`。只读诊断无需开启应用端口。
+
+- `alemonjs_diagnose_plugin` 可选传 `package`。检查入口、依赖、必填配置、启用状态和指令数。没有指令的服务插件也可以就绪。
+- `alemonjs_verify_plugin` 必传 `package`。检查返回的 `ready` 和 `plugin.advice`。旧实例只能显示可获得的磁盘信息。
+- `alemonjs_diagnose_message` 默认返回最近完成的最多 20 条记录，传 `traceId` 查询单条。进程最多保留 15 分钟内的 100 条记录，不返回消息正文、账号或配置值。发送成功表示平台调用返回成功。
+- `alemonjs_update_backpack_plugins` 传 `packages` 和 `confirm: true`。在线更新要求插件就绪、支持单插件重载、目录与运行入口一致，且 Git 分支干净、可快进。未启用且未链接的离线插件仅同步代码。
+- `alemonjs_rollback_plugin` 传 `package` 和 `confirm: true`，按当前分支和提交回退。两项操作均需用 `alemonjs_get_project_task` 查看结果与跳过原因。
+
+安全更新拒绝检测到的依赖和迁移文件变更。确认加载失败时会尝试恢复原提交并再次验证。实例变更、响应丢失或工作区变化时请先检查现场。只恢复 Git 文件，无法撤销插件执行产生的外部写入。
+
+### 运行对比
+
+在「生产诊断 → 运行对比」查看，也可通过以下工具传入已登记的机器人 `root`。无需开启应用端口。
+
+| 工具 | 结果 |
+|---|---|
+| `alemonjs_compare_runtime_config` | 顶层字段差异和处理建议。旧实例支持 `workbench.inspect` 时退回摘要，`legacy` 为 true。 |
+| `alemonjs_detect_command_conflicts` | 同名触发词及别名的候选插件、指令完成次数、近期同一条追踪中可归属的发送回执。正则只比较相同表达式。 |
+| `alemonjs_compare_runtime_environment` | 当前实例和另一模式上次采样的时间、运行时、工作目录、可执行文件、环境变量及依赖差异。 |
+
+首次查看环境时记录当前模式，不自动切换进程。前台和 PM2 各采样一次后可对比。工作台在本机该项目的私有控制目录内每种模式保留一份最新样本。仅比较 NODE_ENV、NODE_OPTIONS、NODE_PATH、PATH、TZ、LANG、HOME 和 BUN_ENV 的指纹，接口只返回差异项名称。依赖按目录、版本与入口比对，最多检查 100 个。配置、冲突及环境诊断均不会自动修复或重启机器人。
+
+### 专项自检
+
+在「生产诊断 → 专项自检」选择检查项。MCP 工具使用已登记的机器人 `root`。
+
+| 工具 | 用途 |
+|---|---|
+| `alemonjs_diagnose_duplicates` | 分实例列出 PID、相似订阅、同周期任务和近期多次发送记录。旧版仅列出可识别的实例。 |
+| `alemonjs_diagnose_image` | 本机测试 Chromium 截图、Canvas 和中文字体，不发消息。 |
+| `alemonjs_send_test_image` | 用户确认后，指定 `botId`、`destination`、`channel` 和 `confirm: true`，向私聊（false）或群、频道（true）发送一张固定测试图。仅完整权限和运行管理权限可用。 |
+| `alemonjs_diagnose_docker` | 检查容器地址、已开启的应用端口、平台离线数和挂载。不会开启端口或连接任意目标。 |
+
+重复项可能是有意的多段回复或同周期任务。自检不负责停止实例、移除监听或修改定时任务。容器内 TCP 可达不保证宿主机端口已发布，挂载检测不验证数据备份。发图结果为 `accepted` 表示发送接口已确认，未确认时请先核对接收端。
+
+### 资源、更新预检和迁移
+
+| 工具 | 参数和行为 |
+|---|---|
+| `alemonjs_get_plugin_resources` | 传入 `root`，可选 `package`。查看插件调用、异常、耗时、活跃订阅及定时任务趋势。CPU 和内存属于整个进程。 |
+| `alemonjs_get_plugin_errors` | 传入 `root`，可选 `package`。按插件、阶段和类型查看当前进程近 24 小时内最近 256 条异常的时间和可用追踪编号。重启清空，旧版提示不支持。 |
+| `alemonjs_preflight_plugin_update` | 传入 `root` 和 `package`。刷新当前 Git 分支远端引用，核实工作区、提交历史、运行版本、加载状态和文件差异。不会切换代码。 同时返回文件统计和最多 200 项依赖、配置字段及运行要求变化，版本不兼容时仍可查看。隐藏默认值、脚本内容与依赖地址。 |
+| `alemonjs_list_robot_backups` | 传入 `root` 查看备份编号、时间、大小和文件数量。 |
+| `alemonjs_export_robot` | 传入 `root` 和 `confirm: true`。在本机生成迁移包，返回文件路径和备份摘要。 |
+| `alemonjs_restore_robot_backup` | 传入原项目 `root`、`backupId`、新目录名 `name` 和 `confirm: true`。将本机备份恢复到工作区 bots 下的新目录。 |
+| `alemonjs_import_robot` | 把可信的 `<backupId>.alx.zip` 放入目标工作区 imports 目录，传入 `backupId`、`name` 和 `confirm: true`。来源和目的目录都必须在授权范围内。 |
+
+安全更新在首个插件通过检查后、切换前自动创建一份项目备份，同一批次复用该备份。备份失败时阻止切换。单插件 Git 回退仍可用。旧版框架可做文件备份，无法提供的版本和趋势不会推测。未启用且未链接的离线插件仅做文件检查。
+
+工作台在「生产诊断 → 资源与备份」创建、下载和恢复迁移包。目标工作台从机器人列表的「导入迁移包」选择文件。导入和恢复都不会覆盖现有目录、执行安装脚本或启动机器人。先检查配置和依赖，再决定是否启动，避免同一账号重复登录。
+
+迁移包为未加密 ZIP，包含项目代码、配置、锁文件和环境清单，可能含登录凭据。只向受信任的目标传输。单包限制 256 MiB 和 12000 个项目文件。跳过依赖目录、Git 历史、软链接、日志、缓存和常见数据库文件，外部存储与数据库需单独迁移。清单校验仅检查文件一致性，不能证明来源可信。运行中逐文件读取不保证跨文件事务一致性。备份保存在工作台用户的 `~/.alemonjs/backups` 下，不自动删除。

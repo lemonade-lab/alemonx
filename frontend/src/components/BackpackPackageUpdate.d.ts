@@ -4,6 +4,7 @@ export type BackpackPackageUpdateProps = {
   name: string
   busy: boolean
   status?: LocalPackageStatus
+  onSafeUpdate:()=>Promise<boolean>
   onReplace: (
     name: string,
     version: string,

@@ -16,6 +16,7 @@ import (
 // LocalPackageStatus is a local, side-effect-free health snapshot. It never
 // fetches a remote: checking a backpack must not unexpectedly use the network.
 type LocalPackageStatus struct {
+	Rollback         bool     `json:"rollback,omitempty"`
 	Current          string   `json:"current,omitempty"`
 	Name             string   `json:"name"`
 	Enabled          bool     `json:"enabled"`
@@ -184,6 +185,9 @@ func (m Manager) LocalPackageStatus(root, name string) (LocalPackageStatus, erro
 		}
 		if release, releaseErr := releaseGitStatus(item.Path); releaseErr == nil {
 			status.Ahead = release.Ahead
+			if isGitBranch(release.Branch) && !release.Dirty && release.Ahead == 0 {
+				status.Rollback = commitID(item.Path, rollbackRef(release.Branch, commitID(item.Path, "HEAD"))) != ""
+			}
 			if status.Ahead > 0 {
 				status.Issues = append(status.Issues, fmt.Sprintf("本地领先远程 %d 个提交", status.Ahead))
 			}

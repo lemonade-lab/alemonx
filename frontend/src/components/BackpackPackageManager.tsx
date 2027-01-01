@@ -1,3 +1,4 @@
+import { PluginPreflight } from './RobotMaintenance'
 import { pluginState, useInspection } from '../hooks/useInspection'
 import { Button } from './Button'
 import { TextInput } from './ui/fields'
@@ -315,12 +316,44 @@ export function BackpackPackageManager({
                 ))}
               </div>
             ) : null}
+            {status?.source === 'git' && (
+              <PluginPreflight key={item.name} root={root} name={item.name} busy={busy} />
+            )}
             <div className="flex gap-2 justify-end">
+              {status?.rollback && (
+                <Button
+                  variant="secondary"
+                  size="inherit"
+                  className="text-xs"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      window.confirm(
+                        '回退 ' + item.name + ' 到上次安全更新前的版本并重载？'
+                      ) &&
+                      (await onPackageAction(
+                        'rollback-backpack-plugin',
+                        item.name
+                      ))
+                    ) {
+                      onRefresh()
+                      void refetchStatus()
+                    }
+                  }}
+                >
+                  回退并重载
+                </Button>
+              )}
               <RefreshButton
                 label="刷新插件状态"
                 onClick={() => void refetchStatus()}
               />
-              <Button variant="secondary" size="inherit" className="text-xs" onClick={onOpenLogs}>
+              <Button
+                variant="secondary"
+                size="inherit"
+                className="text-xs"
+                onClick={onOpenLogs}
+              >
                 日志
               </Button>
             </div>

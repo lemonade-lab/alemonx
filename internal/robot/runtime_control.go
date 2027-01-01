@@ -1,6 +1,7 @@
 package robot
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -17,9 +18,15 @@ import (
 )
 
 type RuntimeIdentity struct {
-	InspectSupported bool `json:"inspectSupported,omitempty"`
-	HealthSupported  bool `json:"healthSupported,omitempty"`
-	Protocol         int  `json:"protocol,omitempty"`
+	ErrorsSupported      bool `json:"errorsSupported,omitempty"`
+	ResourcesSupported   bool `json:"resourcesSupported,omitempty"`
+	ChecksSupported      bool `json:"checksSupported,omitempty"`
+	ComparisonSupported  bool `json:"comparisonSupported,omitempty"`
+	DiagnosticsSupported bool `json:"diagnosticsSupported,omitempty"`
+	ReloadSupported      bool `json:"reloadSupported,omitempty"`
+	InspectSupported     bool `json:"inspectSupported,omitempty"`
+	HealthSupported      bool `json:"healthSupported,omitempty"`
+	Protocol             int  `json:"protocol,omitempty"`
 
 	Kind     string `json:"kind"`
 	Manager  string `json:"manager"`
@@ -30,9 +37,23 @@ type RuntimeIdentity struct {
 }
 
 type runtimeReply struct {
-	Inspection   *Inspection     `json:"inspection,omitempty"`
-	Health       *PlatformHealth `json:"health,omitempty"`
-	Capabilities []string        `json:"capabilities,omitempty"`
+	Incidents    *PluginIncidents  `json:"errors,omitempty"`
+	Resources    *PluginResources  `json:"resources,omitempty"`
+	Incompatible []string          `json:"incompatible"`
+	Image        *ImageCheck       `json:"image,omitempty"`
+	Container    *ContainerCheck   `json:"container,omitempty"`
+	Duplicates   *DuplicateReport  `json:"duplicates,omitempty"`
+	ConfigDiff   *ConfigComparison `json:"configDiff,omitempty"`
+	Conflicts    []CommandConflict `json:"conflicts,omitempty"`
+	Environment  *environmentProbe `json:"environment,omitempty"`
+	Truncated    bool              `json:"truncated,omitempty"`
+	Plugins      []pluginProbe     `json:"plugins,omitempty"`
+	Messages     []MessageHealth   `json:"messages,omitempty"`
+	Package      string            `json:"package,omitempty"`
+	Status       string            `json:"status,omitempty"`
+	Inspection   *Inspection       `json:"inspection,omitempty"`
+	Health       *PlatformHealth   `json:"health,omitempty"`
+	Capabilities []string          `json:"capabilities,omitempty"`
 	RuntimeIdentity
 	Ticket  string `json:"ticket"`
 	Success bool   `json:"success"`
@@ -57,10 +78,16 @@ func runtimeDirectory(root string) (string, error) {
 }
 
 func callRuntime(file, action string, port int, scope string) (runtimeReply, error) {
+	return sendRuntime(context.Background(), file, map[string]any{"action": action, "port": port, "scope": scope}, 3*time.Second)
+}
+
+func sendRuntime(ctx context.Context, file string, request map[string]any, timeout time.Duration) (runtimeReply, error) {
 	var reply runtimeReply
 	var conn io.ReadWriteCloser
 	var err error
-	request := map[string]any{"action": action, "port": port, "scope": scope}
+	if err := ctx.Err(); err != nil {
+		return reply, err
+	}
 	if runtime.GOOS == "windows" {
 		secret, e := os.ReadFile(file)
 		if e != nil {
@@ -75,8 +102,13 @@ func callRuntime(file, action string, port int, scope string) (runtimeReply, err
 		return reply, err
 	}
 	defer conn.Close()
-	timer := time.AfterFunc(3*time.Second, func() { conn.Close() })
-	defer timer.Stop()
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	if err := ctx.Err(); err != nil {
+		return reply, err
+	}
 	if err = json.NewEncoder(conn).Encode(request); err != nil {
 		return reply, err
 	}
@@ -160,6 +192,12 @@ func (m Manager) RuntimeAppPort(root, action string, port int) (AppPortInfo, err
 			return info, err
 		}
 	}
+	current.ErrorsSupported = slices.Contains(current.Capabilities, "workbench.errors")
+	current.ResourcesSupported = slices.Contains(current.Capabilities, "workbench.resources")
+	current.ChecksSupported = slices.Contains(current.Capabilities, "workbench.check")
+	current.ComparisonSupported = slices.Contains(current.Capabilities, "workbench.compare")
+	current.DiagnosticsSupported = slices.Contains(current.Capabilities, "workbench.diagnose")
+	current.ReloadSupported = slices.Contains(current.Capabilities, "plugin.reload")
 	current.InspectSupported = slices.Contains(current.Capabilities, "workbench.inspect")
 	current.HealthSupported = slices.Contains(current.Capabilities, "workbench.health")
 	info.Runtime = &current.RuntimeIdentity
@@ -189,4 +227,38 @@ func (info AppPortInfo) WorkbenchTicket(scope string) (string, error) {
 		return "", errors.New("应用实例已变更，请重新打开")
 	}
 	return reply.Ticket, nil
+}
+
+// ReloadPlugin targets the same live instance that advertised plugin.reload.
+// A lost reply is not safe to retry: disposal or activation may already have run.
+func (m Manager) ReloadPlugin(ctx context.Context, root, name string) (*RuntimeIdentity, error) {
+	if name == "main" || len(name) > 214 || !packageNamePattern.MatchString(name) {
+		return nil, errors.New("请指定有效的插件包名")
+	}
+	info, err := m.RuntimeAppPort(root, "server.status", 0)
+	if err != nil {
+		return nil, err
+	}
+	return info.reloadPlugin(ctx, name)
+}
+
+func (info AppPortInfo) reloadPlugin(ctx context.Context, name string) (*RuntimeIdentity, error) {
+	rt := info.Runtime
+	if rt == nil {
+		return nil, errors.New("未发现运行中的机器人控制通道，请检查运行状态和框架版本")
+	}
+	if !rt.ReloadSupported || rt.Instance == "" || rt.PID <= 0 {
+		return nil, errors.New("当前实例不支持插件热重载，请检查 AlemonJS 版本及 Node.js 的 module.registerHooks 支持")
+	}
+	reply, err := sendRuntime(ctx, info.endpoint, map[string]any{"action": "plugin.reload", "instance": rt.Instance, "package": name}, time.Minute)
+	if err != nil {
+		if reply.Error != "" {
+			return nil, err
+		}
+		return nil, uncertainReload
+	}
+	if reply.Instance != rt.Instance || reply.PID != rt.PID || reply.Package != name || reply.Status != "ready" {
+		return nil, uncertainReload
+	}
+	return rt, nil
 }

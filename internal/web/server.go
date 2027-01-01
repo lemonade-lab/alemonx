@@ -1072,6 +1072,7 @@ func newServerRuntimeWithAuth(version string, staticFiles fs.FS, identity *acces
 	mux.HandleFunc("/api/v1/robot/test/", s.robotTestHandler)
 	mux.HandleFunc("/api/v1/robot/runtime", s.robotRuntimeHandler)
 	mux.HandleFunc("/api/v1/robot/monitoring", s.robotMonitoringHandler)
+	mux.HandleFunc("/api/v1/robot/transfer", s.robotTransfer)
 	mux.HandleFunc("/api/v1/robot/diagnostics", s.robotDiagnosticsHandler)
 	mux.HandleFunc("/api/v1/robot/runtime/preflight", s.robotRuntimePreflightHandler)
 	mux.HandleFunc("/api/v1/robot/runtime/repair", s.robotRuntimeRepairHandler)
@@ -7083,6 +7084,7 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 	if token == "" {
 		token = robotAppToken(root)
 	}
+	session := ""
 	canAuthorize := false
 	if s.auth != nil {
 		identity, err := s.auth.Status(s.authToken(r))
@@ -7091,7 +7093,8 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if identity.Enabled {
-			canAuthorize = identity.Authenticated && identity.SuperAdmin && s.authToken(r) != ""
+			session = s.authToken(r)
+			canAuthorize = identity.Authenticated && identity.SuperAdmin && session != ""
 			if !identity.Authenticated {
 				writeError(w, 401, "请先登录工作台。")
 				return
@@ -7129,38 +7132,56 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "应用地址无效。")
 		return
 	}
-	r.Header.Del("X-ALX-Workbench")
-	r.Header.Del("X-ALX-Ticket")
-	if canAuthorize && info.Runtime != nil && info.Runtime.Instance != "" && r.Method == http.MethodPost {
-		origin, e := url.Parse(r.Header.Get("Origin"))
-		if e == nil && origin.Host == r.Host && (origin.Scheme == "https" || origin.Scheme == "http") && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
-			base := robotAppMount + token + "/api/console/"
-			if r.URL.Path == base+"auth-options" {
-				r.Header.Set("X-ALX-Workbench", "1")
-			}
-			if r.URL.Path == base+"auth-login" && r.Header.Get("X-ALX-Authorize") == "1" {
-				scope := sha256.Sum256([]byte("robot-app:" + token + "\x00" + workbenchToken(r)))
-				ticket, err := info.WorkbenchTicket(hex.EncodeToString(scope[:]))
-				if err != nil {
-					writeError(w, http.StatusConflict, err.Error())
-					return
-				}
-				r.Header.Set("X-ALX-Ticket", ticket)
-			}
-		}
+	// Only an authenticated workbench session may select a privileged scope.
+	// In particular, disabled authentication must not revive old cookies.
+	scope := robotAppScope(token, session)
+	if err := prepareConsoleLogin(r, token, scope, canAuthorize && info.Runtime != nil && info.Runtime.Instance != "", info.WorkbenchTicket); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
 	}
-	r.Header.Del("X-ALX-Authorize")
-	serveRobotAppProxy(w, r, target, token)
+	serveRobotAppProxy(w, r, target, token, scope)
 }
 
-func serveRobotAppProxy(w http.ResponseWriter, r *http.Request, target *url.URL, token string) {
+func robotAppScope(token, session string) [32]byte {
+	return sha256.Sum256([]byte("robot-app:" + token + "\x00" + session))
+}
+
+func prepareConsoleLogin(r *http.Request, token string, scope [32]byte, allowed bool, issue func(string) (string, error)) error {
+	for _, name := range []string{"X-ALX-Workbench", "X-ALX-Workbench-Auto", "X-ALX-Ticket", "X-ALX-Session-Scope"} {
+		r.Header.Del(name)
+	}
+	defer r.Header.Del("X-ALX-Authorize")
+	if !allowed || r.Method != http.MethodPost || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+		return nil
+	}
+	origin := r.Header.Get("Origin")
+	if len(r.Header.Values("Origin")) != 1 || (origin != "https://"+r.Host && origin != "http://"+r.Host) {
+		return nil
+	}
+	base := robotAppMount + token + "/api/console/"
+	switch r.URL.Path {
+	case base + "auth-options":
+		r.Header.Set("X-ALX-Workbench", "1")
+		r.Header.Set("X-ALX-Workbench-Auto", "1")
+	case base + "auth-login":
+		if r.Header.Get("X-ALX-Authorize") == "1" {
+			ticket, err := issue(hex.EncodeToString(scope[:]))
+			if err != nil {
+				return err
+			}
+			r.Header.Set("X-ALX-Ticket", ticket)
+		}
+	}
+	return nil
+}
+
+func serveRobotAppProxy(w http.ResponseWriter, r *http.Request, target *url.URL, token string, scope [32]byte) {
 	const mount = robotAppMount
 	// appPrefix is the mount plus the root token, e.g. /api/v1/robot/app/<token>/
 	// Every rewritten link, base href and redirect targets this prefix so the
 	// root travels inside the URL path.
 	appPrefix := mount + token + "/"
 	// Keep the workbench credential out of upstream headers and cookie names.
-	scope := sha256.Sum256([]byte("robot-app:" + token + "\x00" + workbenchToken(r)))
 	namespace := sha256.Sum256(scope[:])
 	cookiePrefix := "alxrobot_" + base64.RawURLEncoding.EncodeToString(namespace[:]) + "."
 	proxy := &httputil.ReverseProxy{

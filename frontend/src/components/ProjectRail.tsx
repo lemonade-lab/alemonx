@@ -1,3 +1,4 @@
+import { ImportRobot } from './RobotMaintenance'
 import { RobotDirectoryTree } from './RobotDirectoryTree'
 import { useState, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import cn from 'classnames'
@@ -66,6 +67,7 @@ export function ProjectRail({
   }
   const robotActions = (
     <div className="flex items-center gap-0.5">
+      <ImportRobot />
       <button
         className="inline-flex size-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
         onClick={onClone}

@@ -11,6 +11,7 @@ import (
 func (m Manager) SafeUpdateBackpackPlugins(root string, packages []string) (Result, error) {
 	messages := make([]string, 0, len(packages))
 	failed := false
+	var batch Backup
 	for _, name := range packages {
 		item, err := m.localPackage(root, name)
 		if err != nil {
@@ -35,12 +36,12 @@ func (m Manager) SafeUpdateBackpackPlugins(root string, packages []string) (Resu
 			(versions.Source == "git" && len(versions.Current) >= 7 && strings.HasPrefix(versions.Latest, versions.Current)):
 			messages = append(messages, name+"：已是最新版本")
 		default:
-			result, err := m.Run(root, "sync-local-package-release", "", name, versions.Latest, "", "", true)
+			result, err := m.prepareRevision(root, item, versions.Latest, false, false, &batch)
 			if err != nil {
 				messages = append(messages, fmt.Sprintf("%s：更新失败：%v\n%s", name, err, result.Output))
 				failed = true
 			} else {
-				messages = append(messages, name+"：已更新到 "+versions.Latest)
+				messages = append(messages, result.Output)
 			}
 		}
 	}

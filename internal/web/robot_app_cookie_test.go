@@ -1,16 +1,17 @@
 package web
 
 import (
-	"alemonx/internal/access"
-	"path/filepath"
-
+	"encoding/hex"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"alemonx/internal/access"
 )
 
 // Exercise the full proxy with one browser jar. Both upstreams deliberately
@@ -54,7 +55,7 @@ func TestRobotAppPanelSessionIsolation(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		serveRobotAppProxy(w, r, targets[token], token)
+		serveRobotAppProxy(w, r, targets[token], token, robotAppScope(token, workbenchToken(r)))
 	}))
 	defer proxy.Close()
 	client := proxy.Client()
@@ -158,5 +159,58 @@ func TestWorkbenchBrowserAccountSwitch(t *testing.T) {
 	status, err := m.Status(cookies[0].Value)
 	if err != nil || !status.Authenticated || status.Account != "bob" {
 		t.Fatal("wrong active account")
+	}
+}
+
+func TestConsoleLoginRequiresTrustedProxy(t *testing.T) {
+	const token = "robot"
+	base := robotAppMount + token + "/api/console/"
+	scope := robotAppScope(token, "session")
+	if scope == robotAppScope("another", "session") || scope == robotAppScope(token, "") {
+		t.Fatal("scope did not bind both identities")
+	}
+	for _, tc := range []struct {
+		name, action, origin, site string
+		allowed, advertise, issue  bool
+	}{
+		{"options", "auth-options", "https://test", "same-origin", true, true, false},
+		{"login", "auth-login", "https://test", "same-origin", true, false, true},
+		{"ordinary", "auth-options", "https://test", "same-origin", false, false, false},
+		{"forged", "auth-login", "https://test", "same-origin", false, false, false},
+		{"wrong origin", "auth-login", "https://other", "same-origin", true, false, false},
+		{"missing site", "auth-login", "https://test", "", true, false, false},
+		{"cross-site", "auth-login", "https://test", "cross-site", true, false, false},
+		{"other path", "auth-session", "https://test", "same-origin", true, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "https://test"+base+tc.action, nil)
+			r.Header.Set("Origin", tc.origin)
+			r.Header.Set("Sec-Fetch-Site", tc.site)
+			r.Header.Set("X-ALX-Authorize", "1")
+			for _, key := range []string{"X-ALX-Workbench", "X-ALX-Workbench-Auto", "X-ALX-Ticket", "X-ALX-Session-Scope"} {
+				r.Header.Set(key, "forged")
+			}
+			issued := false
+			err := prepareConsoleLogin(r, token, scope, tc.allowed, func(value string) (string, error) {
+				if value != hex.EncodeToString(scope[:]) {
+					t.Fatal("wrong scope")
+				}
+				issued = true
+				return "from-runtime", nil
+			})
+			if err != nil || issued != tc.issue {
+				t.Fatalf("issued=%v err=%v", issued, err)
+			}
+			wantTicket, wantHint := "", ""
+			if tc.issue {
+				wantTicket = "from-runtime"
+			}
+			if tc.advertise {
+				wantHint = "1"
+			}
+			if r.Header.Get("X-ALX-Workbench") != wantHint || r.Header.Get("X-ALX-Workbench-Auto") != wantHint || r.Header.Get("X-ALX-Ticket") != wantTicket || r.Header.Get("X-ALX-Session-Scope") != "" || r.Header.Get("X-ALX-Authorize") != "" {
+				t.Fatal("unexpected proxy headers")
+			}
+		})
 	}
 }

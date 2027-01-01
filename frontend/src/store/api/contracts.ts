@@ -120,6 +120,7 @@ export type LocalPackageStatus = {
   dirty?: boolean
   ahead?: number
   workspaceEnabled: boolean
+  rollback?: boolean
   configComplete: boolean
   issues: string[]
 }

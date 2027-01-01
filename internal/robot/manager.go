@@ -2144,6 +2144,11 @@ func (m Manager) Run(root, action, message, packageName, version, tag, token str
 		return m.syncLocalPackageOperation(root, func() (Result, error) {
 			return replaceLocalPackage(root, packageName, version)
 		})
+	case "rollback-backpack-plugin":
+		if !confirmed {
+			return Result{}, errors.New("请确认回退插件")
+		}
+		return m.RollbackBackpackPlugin(root, packageName)
 	case "safe-update-backpack-plugins":
 		if !confirmed {
 			return Result{}, errors.New("请确认后更新背包插件")

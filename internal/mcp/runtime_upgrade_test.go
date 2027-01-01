@@ -103,3 +103,34 @@ func TestProjectFileListingSupportsSubdirectoryAndCursor(t *testing.T) {
 		t.Fatal("directory escaped the project")
 	}
 }
+
+func TestSinglePluginReloadGuards(t *testing.T) {
+	s, root := backpackFixture(t)
+	const tool = "alemonjs_reload_robot_plugin"
+	for profile, want := range map[string]bool{"runtime": true, "plugins": true, "full": true, "development": false, "diagnostics": false, "config": false, "recovery": false} {
+		s.policy.Profile = profile
+		if s.permitsTool(tool) != want {
+			t.Errorf("unexpected access for %s", profile)
+		}
+	}
+	s.policy.Profile = "plugins"
+	args := map[string]any{"root": root, "package": "example"}
+	if _, err := backpackCall(t, s, tool, args); err == nil || !strings.Contains(err.Error(), "confirm") {
+		t.Fatalf("missing confirmation: %v", err)
+	}
+	args["confirm"] = true
+	for _, name := range []string{"", "main", "../demo", "@scope/a/b", "file:local"} {
+		args["package"] = name
+		if _, err := backpackCall(t, s, tool, args); err == nil || !strings.Contains(err.Error(), "包名") {
+			t.Fatalf("accepted %q: %v", name, err)
+		}
+	}
+	args["package"] = "@scope/demo"
+	if _, err := backpackCall(t, s, tool, args); err == nil || !strings.Contains(err.Error(), "控制通道") {
+		t.Fatalf("offline project: %v", err)
+	}
+	args["root"] = t.TempDir()
+	if _, err := backpackCall(t, s, tool, args); err == nil || !strings.Contains(err.Error(), "机器人列表") {
+		t.Fatalf("unregistered project: %v", err)
+	}
+}

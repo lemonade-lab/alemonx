@@ -17,7 +17,7 @@ import (
 )
 
 func (s *server) robotDiagnosticsHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
+	if r.Method != http.MethodGet && !(r.Method == http.MethodPost && r.URL.Query().Get("view") == "send-image") {
 		writeError(w, http.StatusMethodNotAllowed, "该操作暂不支持。")
 		return
 	}
@@ -40,6 +40,70 @@ func (s *server) robotDiagnosticsHandler(w http.ResponseWriter, r *http.Request)
 	for _, entry := range list.Projects {
 		if root == "" || !workspace.SameRobotPath(root, entry.Path) {
 			continue
+		}
+		switch r.URL.Query().Get("view") {
+		case "plugin-errors":
+			rows, e := s.robots.PluginErrors(r.Context(), entry.Path, r.URL.Query().Get("package"))
+			if e != nil {
+				writeError(w, 400, e.Error())
+				return
+			}
+			writeJSON(w, 200, rows)
+			return
+		case "resources":
+			rows, e := s.robots.PluginResources(r.Context(), entry.Path, r.URL.Query().Get("package"))
+			if e != nil {
+				writeError(w, 400, e.Error())
+				return
+			}
+			writeJSON(w, 200, rows)
+			return
+		case "send-image", "image", "duplicates", "container":
+			scope := r.URL.Query().Get("view")
+			var target *robot.ImageTarget
+			if scope == "send-image" {
+				if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
+					writeError(w, 400, "请确认发送")
+					return
+				}
+				target = &robot.ImageTarget{}
+				if json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(target) != nil {
+					writeError(w, 400, "发送参数无效")
+					return
+				}
+				scope = "image"
+			}
+			result, e := s.robots.CheckRuntime(r.Context(), entry.Path, scope, target)
+			if e != nil {
+				writeError(w, 400, e.Error())
+				return
+			}
+			writeJSON(w, 200, result)
+			return
+		case "config", "conflicts", "environment":
+			result, e := s.robots.CompareRuntime(r.Context(), entry.Path, r.URL.Query().Get("view"))
+			if e != nil {
+				writeError(w, 400, e.Error())
+				return
+			}
+			writeJSON(w, 200, result)
+			return
+		case "plugins":
+			rows, e := s.robots.DiagnosePlugins(r.Context(), entry.Path, r.URL.Query().Get("package"))
+			if e != nil {
+				writeError(w, 400, e.Error())
+				return
+			}
+			writeJSON(w, 200, map[string]any{"plugins": rows})
+			return
+		case "messages":
+			rows, e := s.robots.DiagnoseMessages(r.Context(), entry.Path, r.URL.Query().Get("traceId"))
+			if e != nil {
+				writeError(w, 400, e.Error())
+				return
+			}
+			writeJSON(w, 200, map[string]any{"messages": rows})
+			return
 		}
 		if r.URL.Query().Get("view") == "monitor-archive" {
 			history, err := s.monitorArchive(entry.Path)

@@ -15,6 +15,7 @@ const sample = {
 async function fixture(
   page: Page,
   options: {
+    blocked?: boolean
     dirty?: boolean
     latest?: string
     fail?: boolean
@@ -61,6 +62,9 @@ async function fixture(
       return route.fulfill({
         json: url.searchParams.has('package') ? status : { items: [status] }
       })
+    }
+    if (url.pathname.endsWith('/robot/transfer') && url.searchParams.get('action') === 'preflight') {
+      return route.fulfill({json:{current:'1234567',target:'abcdef0123456789',allowed:!options.blocked,advice:'不满足运行要求',changedFiles:1,changeCount:1,changes:[{group:'配置',name:'contact.apiKey',action:'新增',after:'string · 必填'}]}})
     }
     if (url.pathname.endsWith('/package-versions')) {
       versionQueries++
@@ -155,7 +159,7 @@ async function fixture(
     function Fixture(){const [moveApp]=useMoveAppMutation();const {currentData,isFetching,error,refetch}=useLocalPackagesQuery(root);return React.createElement(BackpackPanel,{
       root,items:currentData?.items??[],loading:isFetching,failed:!!error,busy:false,onRefresh:refetch,
       onSetPrivate:async()=>true,onSaveConfig:window.saveFixtureConfig,onConfigChanged:async()=>{},onSetAppEnabled:async()=>{},onMoveApp:(source,target,after)=>moveApp({root,source,target,after}).unwrap(),onRemove:async()=>{},
-      onReplace:(name,version,force)=>window.replaceFixturePackage({name,version,force}),onPackageAction:async()=>true,onOpenLogs:()=>{},onClone:()=>{},onOpenPlugins:()=>{}
+      onReplace:(name,version,force)=>window.replaceFixturePackage({name,version,force}),onPackageAction:async(action,name)=>action==='safe-update-backpack-plugins' && window.replaceFixturePackage({name,version:'safe-update'}),onOpenLogs:()=>{},onClone:()=>{},onOpenPlugins:()=>{}
     })}
     ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement(Fixture)));
     </script>`
@@ -302,9 +306,17 @@ test('list shows installed version and Git revision, then updates without openin
   await page.getByRole('button', { name: '更新 fixture-plugin' }).click()
   await expect(page.getByText('v1.2.4', { exact: true })).toBeVisible()
   expect(state.operations).toEqual([
-    { name: sample.name, version: 'abcdef0123456789' }
+    { name: sample.name, version: 'safe-update' }
   ])
   await expect(page.getByRole('tablist', { name: '插件详情' })).toHaveCount(0)
+})
+
+test('blocked Git update shows required fields without changing the plugin', async ({page}) => {
+  const state = await fixture(page, {blocked:true})
+  await page.getByRole('button', {name:'更新 fixture-plugin'}).click()
+  await expect(page.getByRole('alert')).toContainText('不满足运行要求')
+  await expect(page.getByText(/contact.apiKey.*必填/)).toBeVisible()
+  expect(state.operations).toEqual([])
 })
 
 test('dirty plugins never force-update from the list', async ({ page }) => {

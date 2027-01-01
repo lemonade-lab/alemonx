@@ -27,7 +27,7 @@ func backpackTools() []map[string]any {
 		toolExternal("alemonjs_list_backpack_plugin_versions", "查询背包插件版本", "查询当前版本、候选版本、本地修改和领先提交。Git 使用本地已拉取的远程引用，npm 版本来自包仓库。", objectSchema(map[string]any{
 			"root": root, "package": pkg, "page": map[string]any{"type": "integer", "minimum": 1, "maximum": 100000},
 		}, "root", "package")),
-		tool("alemonjs_update_backpack_plugins", "安全更新背包插件", "检查最新版本，只更新安全的插件，跳过有本地改动或领先提交的 Git 插件，返回任务 ID。", objectSchema(map[string]any{
+		tool("alemonjs_update_backpack_plugins", "安全更新背包插件", "在线更新已启用的 Git 插件，重载并验证。跳过本地改动，拒绝依赖或迁移文件变更。返回任务 ID，请检查任务输出。", objectSchema(map[string]any{
 			"root": root, "packages": batch, "confirm": confirm,
 		}, "root", "packages", "confirm"), false, true),
 		tool("alemonjs_manage_backpack_plugin_version", "切换或恢复背包插件", "刷新 Git 历史、配置 Git 来源、切换版本、保存改动后切换、强制切换、恢复或删除 stash。强制切换会丢弃本地改动或领先提交。返回任务 ID。", objectSchema(map[string]any{
