@@ -36,24 +36,6 @@ WORKDIR /out
 COPY internal/cli/resources/packages/yarn/package.json internal/cli/resources/packages/yarn/package-lock.json ./yarn/
 RUN cd yarn && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund
 
-# DSH is an application-owned sidecar, never a user-global installation. The
-# lockfile is copied separately so changes to Go or the frontend do not bust
-# the expensive Harness dependency layer.
-FROM node-runtime AS dsh-runtime
-WORKDIR /out/dsh
-COPY internal/cli/resources/packages/dsh/package.json internal/cli/resources/packages/dsh/package-lock.json ./
-COPY internal/cli/resources/packages/dsh/plugins ./plugins
-RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY internal/cli/resources/packages/dsh/scripts ./scripts
-ARG BUILDPLATFORM
-ARG TARGETPLATFORM
-ARG DSH_WEB_STARTUP_TIMEOUT_MS
-# Keep the target-platform startup check, with more time under emulation.
-RUN if [ "$BUILDPLATFORM" != "$TARGETPLATFORM" ]; then \
-      export DSH_WEB_STARTUP_TIMEOUT_MS="${DSH_WEB_STARTUP_TIMEOUT_MS:-120000}"; \
-    fi && npm run check
-
-# 后端构建阶段
 FROM golang:1.24 AS source
 WORKDIR /src
 
@@ -79,8 +61,8 @@ COPY . ./
 # virtualized/emulated CPU bottleneck, especially during multi-platform builds.
 COPY internal/cli/dist ./internal/cli/dist
 COPY --from=yarn-runtime /out/yarn ./internal/cli/resources/packages/yarn
-COPY --from=dsh-runtime /out/dsh ./internal/cli/resources/packages/dsh
-RUN go run ./scripts/pack-dsh.go
+COPY internal/cli/resources/packages/dsh/package.json internal/cli/resources/packages/dsh/package-lock.json ./internal/cli/resources/packages/dsh/
+COPY internal/cli/resources/packages/dsh/plugins ./internal/cli/resources/packages/dsh/plugins
 
 # 打包 go 支持多架构
 ARG VERSION=dev
@@ -153,4 +135,4 @@ COPY scripts/verify-docker-runtime.mjs /tmp/verify-docker-runtime.mjs
 RUN --network=none node /tmp/verify-docker-runtime.mjs && touch /tmp/passed
 
 FROM runtime AS final
-COPY --from=runtime-verification /tmp/passed /app/.dsh-runtime-verified
+COPY --from=runtime-verification /tmp/passed /app/.workbench-verified

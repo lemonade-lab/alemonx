@@ -17,13 +17,10 @@ if [ "${ALX_PREBUILT_FRONTEND:-0}" = 1 ]; then
 else
   yarn --cwd frontend build
 fi
-(cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=win32 --cpu=x64)
-ALX_DSH_TARGET_OS=windows ALX_DSH_TARGET_ARCH=amd64 ALX_DSH_ARCHIVE="$stage/dsh.zip" go run ./scripts/pack-dsh.go
 for dir in internal/cli/resources/packages/yarn internal/cli/resources/packages/pm2; do
   (cd "$dir" && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund)
 done
-printf '{"Replace":{"%s/internal/cli/resources/dsh/runtime.zip":"%s/dsh.zip"}}\n' "$repo_dir" "$stage" > "$stage/alx-overlay.json"
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -overlay "$stage/alx-overlay.json" -trimpath -ldflags "-s -w -X main.Version=$version -X main.FrontendBuild=$version" -o "$stage/payload/alx.exe" ./internal/cli
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$version -X main.FrontendBuild=$version" -o "$stage/payload/alx.exe" ./internal/cli
 
 cd "$desktop_dir"
 mkdir "$stage/launcher"

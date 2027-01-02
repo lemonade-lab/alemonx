@@ -584,7 +584,6 @@ func serve(host, port, redisPort, mcpPort string, redisOff bool, workspaceRoot s
 	if !isLoopbackHost(host) {
 		fmt.Printf("\n  注意：已监听 %s，局域网或公网可直接访问。\n  强烈建议先执行 alx auth enable 开启身份认证，并配合防火墙限制访问来源。\n", host)
 	}
-	prepareDevelopmentDSH(stopCtx)
 	if desktop && os.Getenv("ALX_ANDROID_PROOT") == "1" {
 		go runtime.StartMobileBot(stopCtx)
 	}

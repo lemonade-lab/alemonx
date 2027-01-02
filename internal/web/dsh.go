@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"alemonx/internal/dsh"
+	"alemonx/internal/resources"
 	"alemonx/internal/robot"
 	"alemonx/internal/system"
 	"alemonx/internal/workspace"
@@ -111,6 +112,14 @@ func (s *server) dshHandler(w http.ResponseWriter, r *http.Request) {
 		checkDSHUpdate(w, r)
 		return
 	}
+	if path == "install" && r.Method == http.MethodPost && resources.DSHOnDemand() {
+		if err := resources.InstallDSH(r.Context()); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"ready": true})
+		return
+	}
 	if path == "status" && r.Method == http.MethodGet {
 		err := dsh.CheckWebProgram()
 		result := map[string]any{"ready": err == nil, "version": dsh.Version, "external": os.Getenv("ALX_DSH_BIN") != "", "credential": dshCredentialSource()}
@@ -119,6 +128,9 @@ func (s *server) dshHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			result["message"] = err.Error()
+			if errors.Is(err, resources.ErrDSHNotInstalled) {
+				result["onDemand"] = true
+			}
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, 200, result)

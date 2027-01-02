@@ -76,15 +76,16 @@ func TestDSHWebRejectsUnreadableSecret(t *testing.T) {
 // composition and exercises the production opener and existing browser proxy.
 func TestDSHOfficialWebThroughBrowserProxy(t *testing.T) {
 	if os.Getenv("ALX_DSH_WEB_SMOKE") != "1" {
-		t.Skip("requires packed DSH archive and Node.js")
+		t.Skip("requires Node.js and npm")
 	}
 	t.Setenv("ALX_DSH_BIN", "")
 	t.Setenv("ALX_DSH_SECRET_FILE", "")
 	layout := workspace.Layout{Root: t.TempDir()}
 	resources.Init(os.DirFS("../cli/resources"), layout)
 	defer resources.Init(nil, workspace.Layout{})
-	// Production prepares the archive in the background before the opener.
-	// Keep cold extraction outside the HTTP startup deadline in this smoke test.
+	if err := resources.InstallDSH(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := resources.DSHProgram(); err != nil {
 		t.Fatal(err)
 	}

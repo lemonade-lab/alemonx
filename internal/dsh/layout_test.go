@@ -144,21 +144,22 @@ func TestProjectRelocationRetainsStorageAndSessions(t *testing.T) {
 	}
 }
 
-func TestBundledWorkspaceDSHInitializesSDK(t *testing.T) {
+func TestOnDemandWorkspaceDSHInitializesSDK(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", "cli", "resources"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "dsh", "runtime.zip")); err != nil {
-		t.Skip("run make dsh-runtime to prepare bundled SDK")
+	if os.Getenv("ALX_DSH_INSTALL_SMOKE") != "1" {
+		t.Skip("set ALX_DSH_INSTALL_SMOKE=1 for npm installation")
 	}
 	t.Setenv("ALX_DSH_BIN", "")
 	ws := t.TempDir()
 	resources.Init(os.DirFS(root), workspace.Layout{Root: ws})
 	defer resources.Init(nil, workspace.Layout{})
 	r := New(filepath.Join(ws, "dsh", "runtimes", "smoke"), nil)
-	// Materializing the bundled archive is a separate cold-install step.
-	// Start the RPC deadline after verifying the real SDK is available.
+	if err := resources.InstallDSH(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := resources.DSHProgram(); err != nil {
 		t.Fatal(err)
 	}

@@ -1,8 +1,9 @@
 package resources
 
 import (
-	"golang.org/x/sys/windows"
 	"os"
+
+	"golang.org/x/sys/windows"
 )
 
 func lockDSHPackage(file *os.File) error {

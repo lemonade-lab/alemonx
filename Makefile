@@ -11,12 +11,9 @@ help: ## Show available commands
 internal/cli/dist/index.html:
 	$(MAKE) build-fe
 
-internal/cli/resources/dsh/runtime.zip:
-	$(MAKE) dsh-runtime
+test test-all test-sqlite lint verify-sse: internal/cli/dist/index.html
 
-test test-all test-sqlite lint verify-sse: internal/cli/dist/index.html internal/cli/resources/dsh/runtime.zip
-
-dev: internal/cli/dist/index.html ## Start the setup guide; prepare DSH asynchronously after startup
+dev: internal/cli/dist/index.html ## Start the setup guide; prepare DSH on first use
 	@set -e; \
 	port=17390; \
 	pids="$$(lsof -tiTCP:$$port -sTCP:LISTEN 2>/dev/null || true)"; \
@@ -55,9 +52,8 @@ dsh-runtime: ## Install and verify the pinned application-owned DSH runtime
 	@set -e; \
 	[ -f internal/cli/resources/packages/dsh/package-lock.json ] || { echo "缺少 DSH 锁文件" >&2; exit 1; }; \
 	(cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund && npm run check)
-	go run ./scripts/pack-dsh.go
 
-build: bundle-resources dsh-runtime build-fe ## Build the production binary
+build: bundle-resources build-fe ## Build the production binary
 	go build -o app ./internal/cli
 
 test: ## Run Go tests

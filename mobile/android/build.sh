@@ -30,8 +30,6 @@ if [[ ${1:-} != --reuse-core ]]; then
     cp -R internal/cli/dist "$stage/internal/cli/"
     cd "$stage"
     make bundle-resources
-    (cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu=arm64)
-    ALX_DSH_TARGET_OS=linux ALX_DSH_TARGET_ARCH=arm64 go run ./scripts/pack-dsh.go
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$out/assets/alx" ./internal/cli
     cd "$out"
     rm -rf "$stage"

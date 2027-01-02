@@ -39,14 +39,14 @@ export function DSHRuntimePanel() {
           <>
             <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
               {[
-                ['内置版本', data.version],
+                ['锁定版本', data.version],
                 [
                   '程序状态',
                   data.ready
                     ? data.external
                       ? '外部程序可用'
-                      : '内置程序可用'
-                    : '不可用'
+                      : '本地程序可用'
+                    : data.onDemand ? '首次打开自动安装' : '不可用'
                 ],
                 ['Node.js', data.node || '未检测到']
               ].map(([label, value]) => (
@@ -60,7 +60,7 @@ export function DSHRuntimePanel() {
             </dl>
             {data.message && <p role="alert">{data.message}</p>}
             <p className="mt-3 text-xs leading-5 text-(--theme-text-muted)">
-              内置版需要 Node.js 24.22.3 以上的 24.x 或 ≥ 26.13.1。
+              首次打开会自动安装。需要 npm 和 Node.js，版本为 24.22.3 以上的 24.x 或 ≥ 26.13.1。
               {data.credential === 'docker-secret'
                 ? '已指定 Docker Secret 路径。'
                 : data.credential === 'keyring'
@@ -73,7 +73,7 @@ export function DSHRuntimePanel() {
       <SettingsCard
         icon={<PackageOpen />}
         title="版本更新"
-        description="内置版随工作台更新"
+        description="依赖版本随工作台更新"
         actions={
           <Button
             loading={update.isFetching}
@@ -92,7 +92,7 @@ export function DSHRuntimePanel() {
               npm 最新版 {update.data.latest} ·{' '}
               {update.data.available
                 ? '有新版，需等待包含该版本的工作台发布。'
-                : '内置版本已是最新。'}
+                : '锁定版本已是最新。'}
             </p>
           )
         )}

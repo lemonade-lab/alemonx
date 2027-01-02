@@ -11,6 +11,7 @@ export const useLazyDshUpdateQuery = dshUpdateEndpoint.useLazy
 
 export const dshWebStatusEndpoint = /* @__PURE__ */ queryEndpoint<
   {
+    onDemand?: boolean
     ready: boolean
     message?: string
     version: string

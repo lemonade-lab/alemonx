@@ -30,8 +30,6 @@ if [ "${ALX_PREBUILT_FRONTEND:-0}" = 1 ]; then
 else
   yarn --cwd frontend build
 fi
-(cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund)
-go run ./scripts/pack-dsh.go
 for dir in internal/cli/resources/packages/yarn internal/cli/resources/packages/pm2; do
   (cd "$dir" && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund)
 done

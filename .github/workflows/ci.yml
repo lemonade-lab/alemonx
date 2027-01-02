@@ -28,9 +28,6 @@ jobs:
         env:
           VITE_ALX_BUILD_ID: ${{ github.ref_name }}
         working-directory: frontend
-      - name: Verify bundled DSH runtime
-        run: cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund && npm run check
-      - run: go run ./scripts/pack-dsh.go
       - name: Bundle embedded Yarn
         run: |
           for dir in internal/cli/resources/packages/*; do
@@ -85,15 +82,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
-      - name: Prepare target-platform DSH dependencies
-        shell: bash
-        run: |
-          target_os='${{ matrix.goos }}'
-          target_arch='${{ matrix.goarch }}'
-          case "$target_os" in windows) target_os=win32 ;; esac
-          case "$target_arch" in amd64) target_arch=x64 ;; 386) target_arch=ia32 ;; esac
-          (cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os="$target_os" --cpu="$target_arch")
-          ALX_DSH_TARGET_OS='${{ matrix.goos }}' ALX_DSH_TARGET_ARCH='${{ matrix.goarch }}' go run ./scripts/pack-dsh.go
       - name: Bundle embedded Yarn
         run: |
           for dir in internal/cli/resources/packages/*; do
@@ -106,7 +94,6 @@ jobs:
           mkdir -p bundle release
           GOARM=${{ matrix.goarm }} CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags "-s -w -X main.Version=${GITHUB_REF_NAME} -X main.FrontendBuild=${GITHUB_REF_NAME}" -o "bundle/${{ matrix.binary }}" ./internal/cli
           printf '{"version":"%s","platform":"%s","architecture":"%s"}\n' "${GITHUB_REF_NAME}" "${{ matrix.goos }}" "${{ matrix.goarch }}" > bundle/alx-update.json
-          test -s internal/cli/resources/dsh/runtime.zip
           (cd bundle && zip -r "../release/${{ matrix.bundle }}" .)
           (cd release && sha256sum "${{ matrix.bundle }}" > "${{ matrix.bundle }}.sha256")
       - uses: actions/upload-artifact@v4

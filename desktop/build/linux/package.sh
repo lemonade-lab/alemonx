@@ -14,8 +14,7 @@ pkg-config --exists gtk4 webkitgtk-6.0 || {
 
 arch=$(go env GOHOSTARCH)
 case "$arch" in
-  amd64) npm_arch=x64 ;;
-  arm64) npm_arch=arm64 ;;
+  amd64|arm64) ;;
   *) echo "不支持的 Linux 桌面架构：$arch" >&2; exit 1 ;;
 esac
 export GOOS=linux GOARCH="$arch"
@@ -33,8 +32,6 @@ if [ "${ALX_PREBUILT_FRONTEND:-0}" = 1 ]; then
 else
   yarn --cwd frontend build
 fi
-(cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu="$npm_arch")
-ALX_DSH_TARGET_OS=linux ALX_DSH_TARGET_ARCH="$arch" go run ./scripts/pack-dsh.go
 for dir in internal/cli/resources/packages/yarn internal/cli/resources/packages/pm2; do
   (cd "$dir" && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund)
 done

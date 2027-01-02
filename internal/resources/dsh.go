@@ -1,14 +1,7 @@
 package resources
 
 import (
-	"archive/zip"
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"io"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -32,21 +25,8 @@ func completeDSHPackage(dir string) bool {
 	return true
 }
 
-// Development can publish a complete archive after the server has started.
-// A failed refresh retains the previously usable package.
-func SetDSHPreparation(err error) {
-	mu.Lock()
-	defer mu.Unlock()
-	if err != nil {
-		provisionErrors["dsh"] = err.Error()
-	} else {
-		delete(provisionErrors, "dsh")
-		delete(materialized, "dsh")
-	}
-}
-
-// DSHProgram materializes the exact sidecar shipped in this executable.
-// Versions are immutable and retained so rolling back alx also rolls back DSH.
+// DSHProgram is a passive lookup. Startup, restoration and status polling
+// must not install dependencies or require npm.
 func DSHProgram() (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -54,111 +34,37 @@ func DSHProgram() (string, error) {
 		return "", fmt.Errorf("DSH 工作区尚未初始化")
 	}
 	if entry := materialized["dsh"]; entry != "" {
-		root := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(entry)))))
+		root := entry
+		for range strings.Split(dshEntry, "/") {
+			root = filepath.Dir(root)
+		}
 		if completeDSHPackage(root) {
 			return entry, nil
 		}
 	}
-	data, err := fs.ReadFile(embedded, "dsh/runtime.zip")
+	recipe := dshRecipe()
+	if recipe == nil {
+		return "", fmt.Errorf("缺少 DSH 依赖清单")
+	}
+	digest, err := dshRecipeID(recipe)
 	if err != nil {
-		if message := provisionErrors["dsh"]; message != "" {
-			return "", fmt.Errorf("%s", message)
-		}
-		return "", fmt.Errorf("安装包缺少 DSH 程序，请使用完整构建：%w", err)
+		return "", err
 	}
-	entry, err := materializeDSH(data, filepath.Join(workspaceRoot, "dsh", "packages", runtime.GOOS+"-"+runtime.GOARCH))
-	if err == nil {
-		materialized["dsh"] = entry
+	target := filepath.Join(dshPackageBase(), digest)
+	if !completeDSHPackage(target) {
+		return "", ErrDSHNotInstalled
 	}
-	return entry, err
+	entry := filepath.Join(target, filepath.FromSlash(dshEntry))
+	materialized["dsh"] = entry
+	return entry, nil
 }
 
-func materializeDSH(data []byte, base string) (string, error) {
-	sum := sha256.Sum256(data)
-	target := filepath.Join(base, hex.EncodeToString(sum[:]))
-	entry := filepath.Join(target, filepath.FromSlash(dshEntry))
-	if completeDSHPackage(target) {
-		return entry, nil
-	}
-	if err := os.MkdirAll(base, 0700); err != nil {
-		return "", err
-	}
-	// Serialize publishers across workbench processes, not only goroutines.
-	lock, err := os.OpenFile(filepath.Join(base, ".install.lock"), os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return "", err
-	}
-	defer lock.Close()
-	if err := lockDSHPackage(lock); err != nil {
-		return "", err
-	}
-	defer unlockDSHPackage(lock)
-	if completeDSHPackage(target) {
-		return entry, nil
-	}
-	staging, err := os.MkdirTemp(base, ".prepare-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(staging)
-	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return "", err
-	}
-	var remaining int64 = 1024 << 20
-	for _, item := range archive.File {
-		name := item.Name
-		if name == "alx-runtime-platform.json" {
-			in, err := item.Open()
-			if err != nil {
-				return "", err
-			}
-			var platform struct {
-				OS   string `json:"os"`
-				Arch string `json:"arch"`
-			}
-			err = json.NewDecoder(io.LimitReader(in, 4096)).Decode(&platform)
-			in.Close()
-			if err != nil || platform.OS != runtime.GOOS || platform.Arch != runtime.GOARCH {
-				return "", fmt.Errorf("DSH 程序包平台不匹配，需要 %s/%s", runtime.GOOS, runtime.GOARCH)
-			}
-		}
-		if !fs.ValidPath(name) || strings.ContainsAny(name, "\\:") || item.Mode()&os.ModeSymlink != 0 {
-			return "", fmt.Errorf("DSH 程序包路径无效：%s", name)
-		}
-		output := filepath.Join(staging, filepath.FromSlash(name))
-		if item.FileInfo().IsDir() {
-			continue
-		}
-		if item.UncompressedSize64 > uint64(remaining) {
-			return "", fmt.Errorf("DSH 程序包过大")
-		}
-		if err := os.MkdirAll(filepath.Dir(output), 0700); err != nil {
-			return "", err
-		}
-		in, err := item.Open()
-		if err != nil {
-			return "", err
-		}
-		out, err := os.OpenFile(output, os.O_CREATE|os.O_EXCL|os.O_WRONLY, item.Mode().Perm()&0755|0600)
-		if err != nil {
-			in.Close()
-			return "", err
-		}
-		n, copyErr := io.Copy(out, io.LimitReader(in, remaining+1))
-		in.Close()
-		closeErr := out.Close()
-		remaining -= n
-		if copyErr != nil {
-			return "", copyErr
-		}
-		if closeErr != nil {
-			return "", closeErr
-		}
-		if remaining < 0 {
-			return "", fmt.Errorf("DSH 程序包过大")
-		}
-	}
+func dshPackageBase() string {
+	return filepath.Join(workspaceRoot, "dsh", "packages", runtime.GOOS+"-"+runtime.GOARCH)
+}
+
+func publishDSH(staging, target, entry string) (string, error) {
+	base := filepath.Dir(target)
 	for _, required := range dshRequiredFiles {
 		if info, err := os.Lstat(filepath.Join(staging, filepath.FromSlash(required))); err != nil || !info.Mode().IsRegular() {
 			return "", fmt.Errorf("DSH 程序包缺少 %s", required)
