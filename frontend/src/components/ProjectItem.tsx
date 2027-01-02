@@ -9,7 +9,7 @@ import {
 import cn from 'classnames'
 import { Bot, FolderGit2, MoreVertical, Pin, Trash2 } from './icons'
 import { Button } from './Button'
-import { DSHWhaleIcon } from './DSHWhaleIcon'
+import { MessageSquare as DSHChatIcon } from './icons'
 import { useViewportPopoverPosition } from '../hooks/useViewportPopoverPosition'
 import { useLazyRobotProjectQuery } from '../store/workspaceApi'
 import { type Project } from './dashboardProjectUtils'
@@ -178,7 +178,7 @@ export function ProjectItem({
           title="在 DSH 中打开"
           onClick={() => onOpenDSH(project.id)}
         >
-          <DSHWhaleIcon className="size-3.5" />
+          <DSHChatIcon className="size-3.5" />
         </Button>
         <div
           ref={moreRef}

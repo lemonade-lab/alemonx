@@ -136,6 +136,25 @@ func (r *RuntimeRegistry) MigrateLegacy() error {
 	return nil
 }
 
+// AgentWorkspace is separate from robot projects, credentials and runtime homes.
+func (r *RuntimeRegistry) AgentWorkspace() (string, error) {
+	if r.initErr != nil {
+		return "", r.initErr
+	}
+	root := filepath.Join(r.baseDir, "agent-workspace")
+	if !filepath.IsAbs(root) {
+		return "", fmt.Errorf("DSH 工作区不可用")
+	}
+	if err := os.Mkdir(root, 0700); err != nil && !os.IsExist(err) {
+		return "", err
+	}
+	info, err := os.Lstat(root)
+	if err != nil || !info.IsDir() {
+		return "", fmt.Errorf("DSH 独立工作区不可用")
+	}
+	return root, nil
+}
+
 func NewWorkspaceRegistry(root string) *RuntimeRegistry {
 	r := NewRegistry(filepath.Join(root, "dsh"), nil)
 	if root == "" || !filepath.IsAbs(root) {

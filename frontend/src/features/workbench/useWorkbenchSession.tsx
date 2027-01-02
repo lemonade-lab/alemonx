@@ -14,6 +14,7 @@ import { useLocation, useNavigate } from '../../hooks/useWorkbenchRoute'
 import {
   readDashboardNavigation,
   writeDashboardNavigation,
+  type DashboardSection,
   type DashboardBuildMode,
   type DashboardConfigEditor
 } from '../../lib/dashboardNavigation'
@@ -368,7 +369,7 @@ export function useWorkbenchSession({
   // first prevents the URL restoration effect from immediately selecting the
   // previous project again.
   const openProject = useCallback(
-    (id: string, dshOpen = false) => {
+    (id: string, dshOpen = false, section: DashboardSection = 'runtime') => {
       const project = projects.find(item => item.id === id)
       if (!project) return
       const search = writeDashboardNavigation(
@@ -376,7 +377,7 @@ export function useWorkbenchSession({
         {
           root: project.path,
           page: 'robot',
-          section: 'runtime',
+          section,
           buildMode,
           configEditor,
           dshOpen

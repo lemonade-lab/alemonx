@@ -30,7 +30,7 @@ export const openDSHWebEndpoint = /* @__PURE__ */ mutationEndpoint<
   string
 >('openDSHWeb', {
   query: root => ({
-    url: `dsh/runtimes/${btoa(unescape(encodeURIComponent(root)))
+    url: !root ? 'dsh/runtimes/~agent/web' : `dsh/runtimes/${btoa(unescape(encodeURIComponent(root)))
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=/g, '')}/web`,

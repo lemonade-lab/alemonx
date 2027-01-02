@@ -21,7 +21,7 @@ function subscribeToTheme(onChange: () => void) {
   return () => window.removeEventListener(themeEvent, onChange)
 }
 
-function setTheme(theme: Theme) {
+export function setTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme
   document.documentElement.style.colorScheme = theme
   preferenceStorage.setItem(key, theme)

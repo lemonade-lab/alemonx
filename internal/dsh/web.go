@@ -88,6 +88,14 @@ func writeWebWorkspacePatch(home, entry string) (string, error) {
 // SDK and Web process never write the same DSH_HOME concurrently. The launch
 // token stays in memory and is returned only to the authenticated opener.
 func (r *Runtime) StartWeb(ctx context.Context, root, apiKey string) (string, error) {
+	return r.startWeb(ctx, root, apiKey, root)
+}
+
+func (r *Runtime) StartAgentWeb(ctx context.Context, root, apiKey string) (string, error) {
+	return r.startWeb(ctx, root, apiKey, "")
+}
+
+func (r *Runtime) startWeb(ctx context.Context, root, apiKey, panelRoot string) (string, error) {
 	r.startMu.Lock()
 	defer r.startMu.Unlock()
 	if !filepath.IsAbs(root) {

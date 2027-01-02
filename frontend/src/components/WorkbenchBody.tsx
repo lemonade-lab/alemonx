@@ -551,6 +551,10 @@ export function WorkbenchBody({
                             key={JSON.stringify([robotScope, dshTarget])}
                             root={dshTarget}
                             robotRoots={dshRobotRoots}
+                            onOpenRuntime={(path, keepDSH, section) => {
+                              const project = projects.find(item => item.path === path)
+                              if (project) openProject(project.id, keepDSH, section)
+                            }}
                             visible={workbenchView === 'dsh'}
                           />
                         </DeferredPanel>

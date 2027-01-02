@@ -47,6 +47,17 @@ function client(
   window.parent = embedded
     ? { postMessage: ({ type }, origin) => messages.push({ type, origin }) }
     : window;
+  if (embedded) {
+    window.frameElement = { ownerDocument: { documentElement: {} } };
+    window.parent.getComputedStyle = () => ({
+      getPropertyValue: (key) => ({
+        "--theme-accent": "#8e4b13",
+        "--theme-surface-panel": "#fcfaf7",
+        "--theme-success-text": "#2c7a4b",
+        "--theme-danger-soft": "#fdefef",
+      })[key] || "",
+    });
+  }
   vm.runInNewContext(clientSource, { window });
 
   const imported = [];
@@ -61,7 +72,20 @@ function client(
   const opened = [],
     effects = [],
     events = new Map();
+  let scheme = "light";
   const services = {
+    theme: {
+      getTheme: () => ({ active: { colorScheme: scheme } }),
+      overrideTokens(source, palette) {
+        assert.equal(source, "alemonx.workbench");
+        this.palette = palette;
+        return () => { delete this.palette; };
+      },
+      setTheme(next) {
+        scheme = next;
+        events.get("theme/change")?.(this.getTheme());
+      },
+    },
     workspaces,
     sessions,
     uiWorkspace: { openWorkspace, openSession: (id) => opened.push(id) },
@@ -81,6 +105,13 @@ function client(
     events,
     imported,
     messages,
+    theme: services.theme,
+    sendTheme(theme) {
+      window.dispatchEvent(Object.assign(new Event("message"), {
+        source: window.parent, origin: window.location.origin,
+        data: { type: "alx:theme", theme },
+      }));
+    },
     receive(roots, { source = window.parent, origin = window.location.origin } = {}) {
       window.dispatchEvent(Object.assign(new Event("message"), {
         source,
@@ -176,8 +207,22 @@ const embedded = client(workspaceState, sessionState, undefined, {
   },
 });
 assert.deepEqual(embedded.messages, [
+  { type: "alx:dsh-theme-ready", origin: "http://127.0.0.1:4242" },
   { type: "alx:dsh-workspaces-ready", origin: "http://127.0.0.1:4242" },
 ]);
+embedded.sendTheme("dark");
+assert.equal(embedded.theme.palette["--dsw-alias-brand-primary"].light, "#8e4b13");
+for (const [role, value] of Object.entries({
+  "surface-panel": "#fcfaf7", "success-text": "#2c7a4b", "danger-soft": "#fdefef",
+})) {
+  const token = embedded.theme.palette["--dsw-alx-" + role];
+  assert.equal(token.light, value);
+  assert.equal(token.dark, value);
+}
+assert.equal(embedded.theme.getTheme().active.colorScheme, "dark");
+embedded.sendTheme("invalid");
+embedded.theme.setTheme("light");
+assert.equal(embedded.messages.filter(m => m.type === "alx:dsh-theme").length, 2);
 embedded.receive(["/wrong-origin"], { origin: "http://localhost:4242" });
 embedded.receive(["/wrong-source"], { source: {} });
 embedded.receive(["/robot-a", null, "", "/robot-a", "/robot-b"]);
@@ -190,6 +235,7 @@ embedded.receive(["/retry", "/robot-a"]);
 assert.equal(importAttempts, 2, "a failed workspace import is retryable");
 const importedBeforeDispose = embedded.imported.slice();
 embedded.dispose();
+assert.equal(embedded.theme.palette, undefined);
 embedded.receive(["/after-dispose"]);
 assert.deepEqual(embedded.imported, importedBeforeDispose);
 

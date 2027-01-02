@@ -77,9 +77,12 @@ test('DSH opens the official Web UI in the workbench and offers robot folders ad
         contentType: 'text/html',
         body: `<p>官方 DSH 工作区</p><script>
       window.addEventListener('message', event => {
+        if (event.source === parent && event.data?.type === 'alx:theme')
+          document.body.dataset.theme = event.data.theme
         if (event.source === parent && event.data?.type === 'alx:dsh-robot-workspaces')
           document.body.dataset.robotRoots = JSON.stringify(event.data.roots)
       });
+      parent.postMessage({type: 'alx:dsh-theme-ready'}, location.origin);
       parent.postMessage({type: 'alx:dsh-workspaces-ready'}, location.origin);
     </script>`
       })
@@ -95,6 +98,15 @@ test('DSH opens the official Web UI in the workbench and offers robot folders ad
   await expect(header.getByRole('button', { name: '打开终端' })).toBeVisible()
   const frame = page.frameLocator('iframe[title="DSH Web 工作区"]')
   await expect(frame.getByText('官方 DSH 工作区')).toBeVisible()
+
+  for (const theme of ['dark', 'light']) {
+    await frame.locator('body').evaluate((body, theme) => {
+      body.ownerDocument.defaultView!.parent.postMessage({ type: 'alx:dsh-theme', theme }, location.origin)
+    }, theme)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    await expect(frame.locator('body')).toHaveAttribute('data-theme', theme)
+    expect(await page.evaluate(() => localStorage.getItem('alemonjs-theme'))).toBe(theme)
+  }
   const workspace = page.locator('.workbench-content-column')
   const iframe = page.getByTitle('DSH Web 工作区', { exact: true })
   for (const width of [1440, 390]) {
@@ -234,11 +246,17 @@ test('DSH startup failure can be retried in place', async ({ page }) => {
   expect(attempts).toBe(2)
 })
 
-test('DSH asks for a robot directory when none is selected', async ({
+test('DSH opens a standalone workspace without any robot', async ({
   page
 }) => {
   await mount(page, '')
+  await page.route('**/api/v1/dsh/runtimes/~agent/web', route =>
+    route.fulfill({ json: { url: 'http://127.0.0.1:4242/?token=agent' } })
+  )
+  await page.route(`**/api/v1/browser/http/${originToken}/?token=agent`, route =>
+    route.fulfill({ contentType: 'text/html', body: '<p>独立工作区</p>' })
+  )
   await page.goto('/dashboard/robot')
   await launchButton(page).click()
-  await expect(page.getByText('请先在主页选择机器人目录。')).toBeVisible()
+  await expect(page.getByTitle('DSH Web 工作区')).toBeVisible()
 })

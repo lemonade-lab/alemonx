@@ -157,6 +157,11 @@ func TestBundledWorkspaceDSHInitializesSDK(t *testing.T) {
 	resources.Init(os.DirFS(root), workspace.Layout{Root: ws})
 	defer resources.Init(nil, workspace.Layout{})
 	r := New(filepath.Join(ws, "dsh", "runtimes", "smoke"), nil)
+	// Materializing the bundled archive is a separate cold-install step.
+	// Start the RPC deadline after verifying the real SDK is available.
+	if _, err := resources.DSHProgram(); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if err := r.Start(ctx, Config{Provider: "deepseek-official", Model: "deepseek-flash", Root: ws, APIKey: "initialization-only"}); err != nil {

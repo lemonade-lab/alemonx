@@ -1,3 +1,4 @@
+import { setTheme } from './ThemeToggle'
 import { RefreshButton } from './RefreshButton'
 import { useEffect, useRef } from 'react'
 import {
@@ -31,14 +32,14 @@ function getFrameURL(url?: string) {
   }
 }
 
-export function DSHWorkspace({ root, robotRoots, visible }: DSHWorkspaceProps) {
+export function DSHWorkspace({ root, robotRoots, visible, onOpenRuntime }: DSHWorkspaceProps) {
   const {
     data: status,
     isFetching,
     isError,
     refetch
   } = useDshWebStatusQuery(undefined, {
-    skip: !visible || !root
+    skip: !visible
   })
   const [openWeb, { data, isLoading, error }] = useOpenDSHWebMutation()
   const started = useRef(false)
@@ -46,10 +47,35 @@ export function DSHWorkspace({ root, robotRoots, visible }: DSHWorkspaceProps) {
   const frameURL = getFrameURL(data?.url)
 
   useEffect(() => {
-    if (!visible || !root || !status?.ready || started.current) return
+    if (!visible || !status?.ready || started.current) return
     started.current = true
     void openWeb(root)
   }, [openWeb, root, status?.ready, visible])
+
+  useEffect(() => {
+    const sendTheme = () => {
+      frame.current?.contentWindow?.postMessage(
+        { type: 'alx:theme', theme: document.documentElement.dataset.theme },
+        window.location.origin
+      )
+    }
+    const receiveTheme = (event: MessageEvent) => {
+      if (!frame.current || event.source !== frame.current.contentWindow ||
+          event.origin !== window.location.origin) return
+      if (event.data?.type === 'alx:dsh-theme-ready') return sendTheme()
+      if (event.data?.type !== 'alx:dsh-theme') return
+      const theme = event.data.theme
+      if ((theme === 'dark' || theme === 'light') && theme !== document.documentElement.dataset.theme)
+        setTheme(theme)
+    }
+    window.addEventListener('message', receiveTheme)
+    window.addEventListener('alx:theme-changed', sendTheme)
+    sendTheme()
+    return () => {
+      window.removeEventListener('message', receiveTheme)
+      window.removeEventListener('alx:theme-changed', sendTheme)
+    }
+  }, [frameURL])
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -57,9 +83,17 @@ export function DSHWorkspace({ root, robotRoots, visible }: DSHWorkspaceProps) {
         !frame.current ||
         event.source !== frame.current.contentWindow ||
         event.origin !== window.location.origin ||
-        event.data?.type !== 'alx:dsh-workspaces-ready'
-      )
+        !event.data
+      ) return
+      const selectRobot = event.data.type === 'alx:dsh-select-robot'
+      if (event.data.type === 'alx:dsh-open-runtime' || selectRobot) {
+        if (visible && robotRoots.includes(event.data.root) && (!selectRobot || event.data.root !== root))
+          onOpenRuntime(event.data.root, selectRobot,
+            !selectRobot && (event.data.section === 'config' || event.data.section === 'backpack')
+              ? event.data.section : 'runtime')
         return
+      }
+      if (event.data.type !== 'alx:dsh-workspaces-ready') return
       frame.current.contentWindow?.postMessage(
         { type: 'alx:dsh-robot-workspaces', roots: robotRoots },
         window.location.origin
@@ -67,7 +101,7 @@ export function DSHWorkspace({ root, robotRoots, visible }: DSHWorkspaceProps) {
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
-  }, [robotRoots])
+  }, [root, robotRoots, visible, onOpenRuntime])
 
   useEffect(() => {
     frame.current?.contentWindow?.postMessage(
@@ -81,6 +115,17 @@ export function DSHWorkspace({ root, robotRoots, visible }: DSHWorkspaceProps) {
       <iframe
         ref={frame}
         src={frameURL}
+        onLoad={e => {
+          const doc = e.currentTarget.contentDocument
+          if (!doc || doc.getElementById('alx-workspace-brand')) return
+          const style = doc.createElement('style')
+          style.id = 'alx-workspace-brand'
+          style.textContent = `
+            [class$="_brandIdentity"], [class$="_fishHitbox"], [class$="_wordmark"], [class$="_logoRow"] [class$="_brandMark"] { display: none !important }
+          `
+          doc.head.append(style)
+          doc.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(icon => icon.remove())
+        }}
         title="DSH Web 工作区"
         className="h-full w-full border-0 bg-(--theme-surface-panel)"
       />
@@ -95,11 +140,7 @@ export function DSHWorkspace({ root, robotRoots, visible }: DSHWorkspaceProps) {
       aria-label="DSH"
     >
       <h2 className="text-lg font-semibold">DSH</h2>
-      {!root ? (
-        <p className="text-sm text-(--theme-text-muted)">
-          请先在主页选择机器人目录。
-        </p>
-      ) : failedToOpen ? (
+      {failedToOpen ? (
         <>
           <p role="alert" className="text-sm">
             {failure?.error || 'DSH Web 启动失败。'}

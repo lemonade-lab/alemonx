@@ -11,7 +11,7 @@ import {
   Settings,
   Terminal
 } from './icons'
-import { DSHWhaleIcon } from './DSHWhaleIcon'
+import { MessageSquare as DSHChatIcon } from './icons'
 import { DeferredPanel } from './DeferredPanel'
 import { SidebarWindowActions, SidebarWindowSectionNav } from './SidebarWindow'
 import { type Check } from './dashboardProjectUtils'
@@ -107,7 +107,7 @@ export function EnvironmentPage({
             aria-current={environmentView === 'dsh' ? 'page' : undefined}
             onClick={() => setEnvironmentView('dsh')}
           >
-            <DSHWhaleIcon className="size-4" /> DSH
+            <DSHChatIcon className="size-4" /> DSH
           </button>
         </SidebarWindowSectionNav>
       )}

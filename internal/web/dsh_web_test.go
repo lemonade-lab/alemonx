@@ -21,6 +21,31 @@ import (
 	"alemonx/internal/workspace"
 )
 
+func TestDSHWebIndependentWorkspace(t *testing.T) {
+	base := t.TempDir()
+	registry := dsh.NewRegistry(base, nil)
+	s := &server{dshRuntimes: registry}
+	t.Setenv("ALX_DSH_SECRET_FILE", filepath.Join(base, "absent-secret"))
+	for _, path := range []string{"~agent/status", "~agent/web"} {
+		response := httptest.NewRecorder()
+		s.dshHandler(response, httptest.NewRequest(http.MethodPost, "/api/v1/dsh/runtimes/"+path, nil))
+		if path == "~agent/status" && response.Code != 400 {
+			t.Fatalf("unexpected route: %d", response.Code)
+		}
+		if path == "~agent/web" && response.Code != 503 {
+			t.Fatalf("opener failed before credential check: %d %s", response.Code, response.Body)
+		}
+	}
+	root, err := registry.AgentWorkspace()
+	if err != nil || root != filepath.Join(base, "agent-workspace") {
+		t.Fatal(root, err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 0 {
+		t.Fatal("agent workspace must start empty")
+	}
+}
+
 func TestDSHWebRejectsInvalidRoots(t *testing.T) {
 	s := &server{dshRuntimes: dsh.NewRegistry(t.TempDir(), nil)}
 	for _, token := range []string{"invalid", base64.RawURLEncoding.EncodeToString([]byte("relative/path")), base64.RawURLEncoding.EncodeToString([]byte(filepath.Join(t.TempDir(), "missing")))} {

@@ -130,11 +130,18 @@ func (s *server) dshHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	root, ok := decodeRobotRootToken(parts[1])
-	if !ok {
+	standalone := path == "runtimes/~agent/web" && r.Method == http.MethodPost
+	if standalone {
+		var err error
+		root, err = s.dshRuntimes.AgentWorkspace()
+		if err != nil {
+			writeError(w, 503, err.Error())
+			return
+		}
+	} else if !ok {
 		writeError(w, 400, "机器人目录令牌无效。")
 		return
-	}
-	if _, err := (robot.Manager{}).Validate(root); err != nil {
+	} else if _, err := (robot.Manager{}).Validate(root); err != nil {
 		writeError(w, 400, "请先选择一个有效的机器人目录。")
 		return
 	}
@@ -153,7 +160,11 @@ func (s *server) dshHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
 		defer cancel()
-		address, err := runtime.StartWeb(ctx, root, key)
+		start := runtime.StartWeb
+		if standalone {
+			start = runtime.StartAgentWeb
+		}
+		address, err := start(ctx, root, key)
 		if err != nil {
 			writeError(w, 503, err.Error())
 			return

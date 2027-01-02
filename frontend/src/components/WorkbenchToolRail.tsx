@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { FolderTree, House, Settings } from './icons'
 import { Button } from './Button'
-import { DSHWhaleIcon } from './DSHWhaleIcon'
+import { MessageSquare as DSHChatIcon } from './icons'
 import { ExperimentalBadge } from './ExperimentalBadge'
 import { WorkbenchTools } from './WorkbenchTools'
 import { useWorkbenchWindowDrag } from '../hooks/useWorkbenchWindowDrag'
@@ -175,7 +175,7 @@ export function WorkbenchToolRail({
     {
       id: 'dsh',
       label: 'DSH',
-      icon: <DSHWhaleIcon />,
+      icon: <DSHChatIcon />,
       onClick: onOpenDSH
     }
   ]
