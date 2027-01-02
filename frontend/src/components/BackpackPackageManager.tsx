@@ -122,6 +122,11 @@ export function BackpackPackageManager({
       refetchOnMountOrArgChange: true
     }
   )
+  // Git omits dirty=false and ahead=0. A clean switch must still use the
+  // non-destructive backend action so it rechecks the worktree after fetch.
+  const needsForceConfirmation = Boolean(
+    !versions?.branch || !versions.current || versions.dirty || versions.ahead
+  )
   const { data: status, refetch: refetchStatus } = useLocalPackageStatusQuery(
     { root, package: item.name },
     { skip: !item.valid }
@@ -329,7 +334,7 @@ export function BackpackPackageManager({
                   onClick={async () => {
                     if (
                       window.confirm(
-                        '回退 ' + item.name + ' 到上次安全更新前的版本并重载？'
+                        '回退 ' + item.name + ' 到上次安全更新前的版本并重载？依赖会同步，数据库不会回退。如涉及迁移，请先另行备份数据库。'
                       ) &&
                       (await onPackageAction(
                         'rollback-backpack-plugin',
@@ -624,9 +629,11 @@ export function BackpackPackageManager({
                         )}
                       </div>
                     )}
-                    <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
-                      强制切换会永久覆盖本地 Git 修改。
-                    </p>
+                    {needsForceConfirmation && (
+                      <p className="text-xs leading-5 text-amber-700 dark:text-amber-300">
+                        强制切换可能丢弃未提交的修改或本地领先的提交。
+                      </p>
+                    )}
                   </>
                 ) : (
                   <p className="text-xs leading-5 text-slate-500">
@@ -677,7 +684,8 @@ export function BackpackPackageManager({
                               disabled={busy}
                               onClick={() => {
                                 setVersion(candidate)
-                                setForceSwitchOpen(true)
+                                if (needsForceConfirmation) setForceSwitchOpen(true)
+                                else void onReplace(item.name, candidate)
                               }}
                             >
                               强制切换
@@ -755,7 +763,7 @@ export function BackpackPackageManager({
         open={forceSwitchOpen}
         title="强制切换 commit"
         subtitle="此操作只影响当前背包插件的 Git 工作区"
-        message={`将把“${item.name}”切换到所选 commit，并永久丢弃该插件目录中所有未提交及未跟踪的 Git 文件。\n\n机器人主项目和其他插件不会受到影响。`}
+        message={`将把“${item.name}”切换到所选 commit，未提交的修改和未跟踪的文件将被丢弃，本地领先的提交也会从当前分支移除。\n\n机器人主项目和其他插件不会受到影响。`}
         confirmLabel="丢弃修改并切换"
         destructive
         busy={busy}

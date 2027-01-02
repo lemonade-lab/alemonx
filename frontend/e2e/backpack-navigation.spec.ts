@@ -15,8 +15,11 @@ const sample = {
 async function fixture(
   page: Page,
   options: {
+    migration?: boolean
+    dataFile?: boolean
     blocked?: boolean
     dirty?: boolean
+    ahead?: number
     latest?: string
     fail?: boolean
     delayList?: boolean
@@ -64,7 +67,10 @@ async function fixture(
       })
     }
     if (url.pathname.endsWith('/robot/transfer') && url.searchParams.get('action') === 'preflight') {
-      return route.fulfill({json:{current:'1234567',target:'abcdef0123456789',allowed:!options.blocked,advice:'不满足运行要求',changedFiles:1,changeCount:1,changes:[{group:'配置',name:'contact.apiKey',action:'新增',after:'string · 必填'}]}})
+      return route.fulfill({json:{current:'1234567',target:'abcdef0123456789',sourceCommit:'1234567890',allowed:!options.blocked && !options.dataFile,
+        migrations:options.migration ? ['lib/migrate-contacts.js'] : [],
+        syncDependencies:options.migration, dataFiles:options.dataFile ? ['data/chat.sqlite'] : [],
+        advice:options.dataFile ? '禁止覆盖运行数据' : '不满足运行要求',changedFiles:1,changeCount:1,changes:[{group:'配置',name:'contact.apiKey',action:'新增',after:'string · 必填'}]}})
     }
     if (url.pathname.endsWith('/package-versions')) {
       versionQueries++
@@ -80,6 +86,7 @@ async function fixture(
           latest: options.latest ?? 'abcdef0123456789',
           versions: ['abcdef0123456789'],
           branch: 'main',
+          ahead: options.ahead,
           dirty: options.dirty
         }
       })
@@ -424,3 +431,70 @@ test('navigation scopes recognize Windows and UNC paths without folding Unix pat
     navigationKey('backpack.tab', ['/bots/demo', 'plugin'])
   )
 })
+
+test('migration needs consent and can be retried without leaving the list', async ({ page }) => {
+  const state = await fixture(page, { migration: true })
+  const update = page.getByRole('button', { name: '更新 fixture-plugin' })
+  let warning = ''
+  page.once('dialog', async dialog => {
+    warning = dialog.message()
+    await dialog.dismiss()
+  })
+  await update.click()
+  await expect(page.getByText(/已取消迁移/)).toBeVisible()
+  expect(warning).toContain('不包含 SQLite')
+  expect(warning).toContain('migrate-contacts.js')
+  await expect(page.getByText(/自动安装工作区依赖/)).toBeVisible()
+  expect(state.operations).toHaveLength(0)
+  page.once('dialog', dialog => dialog.accept())
+  await update.click()
+  await expect.poll(() => state.operations.length).toBe(1)
+})
+
+test('runtime data paths are visible and cannot be updated', async ({ page }) => {
+  const state = await fixture(page, { dataFile: true })
+  await page.getByRole('button', { name: '更新 fixture-plugin' }).click()
+  await expect(page.getByText(/data\/chat.sqlite/)).toBeVisible()
+  expect(state.operations).toHaveLength(0)
+})
+
+test('batch skips a declined migration', async ({ page }) => {
+  const state = await fixture(page, { migration: true })
+  await page.getByRole('checkbox', { name: '选择 fixture-plugin' }).check()
+  const dialogs: string[] = []
+  page.on('dialog', async dialog => {
+    dialogs.push(dialog.message())
+    await dialog.dismiss()
+  })
+  await page.getByRole('button', {name: '安全更新 Git 插件'}).click()
+  await expect.poll(() => dialogs.length).toBe(2)
+  expect(dialogs[1]).toContain('取消迁移')
+  expect(state.operations).toHaveLength(0)
+})
+
+test('force switch on a clean plugin uses guarded checkout without a dialog', async ({ page }) => {
+  const state = await fixture(page)
+  await page.getByRole('button', { name: /fixture-plugin.*v1.2.3/ }).click()
+  await page.getByRole('tab', { name: '版本', exact: true }).click()
+  await page.getByRole('button', { name: '强制切换', exact: true }).click()
+  await expect.poll(() => state.operations).toEqual([
+    { name: sample.name, version: 'abcdef0123456789' }
+  ])
+  await expect(page.getByText('强制切换 commit')).toHaveCount(0)
+})
+
+for (const options of [{ dirty: true }, { ahead: 1 }]) {
+  test('force switch requires consent for ' + JSON.stringify(options), async ({ page }) => {
+    const state = await fixture(page, options)
+    await page.getByRole('button', { name: /fixture-plugin.*v1.2.3/ }).click()
+    await page.getByRole('tab', { name: '版本', exact: true }).click()
+    await page.getByRole('button', { name: '强制切换', exact: true }).click()
+    const confirm = page.getByRole('button', { name: '丢弃修改并切换' })
+    await expect(confirm).toBeVisible()
+    expect(state.operations).toHaveLength(0)
+    await confirm.click()
+    await expect.poll(() => state.operations).toEqual([
+      { name: sample.name, version: 'abcdef0123456789', force: true }
+    ])
+  })
+}

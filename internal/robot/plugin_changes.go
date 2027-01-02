@@ -20,6 +20,7 @@ type PluginChange struct {
 }
 
 var versionRange = regexp.MustCompile(`^[v0-9xX*~^>=<|. -]{1,100}$`)
+var scriptKey = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_:.-]{0,79}$`)
 var configKey = regexp.MustCompile(`^[\p{L}\p{N}_.@-]{1,128}$`)
 
 func safeRange(value any) string {
@@ -122,7 +123,9 @@ func describeChanges(before, after map[string]any) ([]PluginChange, error) {
 		sort.Strings(names)
 		for _, key := range names {
 			label := key
-			if group != "配置" && !packageNamePattern.MatchString(key) {
+			if group == "脚本" && !scriptKey.MatchString(key) {
+				label = "非标准名称"
+			} else if group != "脚本" && group != "配置" && !packageNamePattern.MatchString(key) {
 				label = "非标准名称"
 			}
 			add(group, label, a[key], b[key], format)
@@ -131,9 +134,10 @@ func describeChanges(before, after map[string]any) ([]PluginChange, error) {
 	asMap := func(v any) map[string]any { obj, _ := v.(map[string]any); return obj }
 	add("版本", "package.json", before["version"], after["version"], safeRange)
 	compare("运行要求", asMap(before["engines"]), asMap(after["engines"]), safeRange)
-	for _, key := range []string{"os", "cpu", "libc", "packageManager", "type", "main", "exports", "scripts"} {
+	for _, key := range []string{"os", "cpu", "libc", "packageManager", "type", "main", "exports"} {
 		add("运行要求", key, before[key], after[key], nil)
 	}
+	compare("脚本", asMap(before["scripts"]), asMap(after["scripts"]), nil)
 	old, newer := asMap(before["alemonjs"]), asMap(after["alemonjs"])
 	a, e := configurationFields(old["config"])
 	if e != nil {
@@ -179,14 +183,9 @@ func (p *UpdatePlan) describe(path, from, to string) error {
 	if err != nil {
 		return errors.New("无法读取变更文件")
 	}
-	for _, f := range strings.Split(files, "\x00") {
-		if f == "" {
-			continue
-		}
-		p.ChangedFiles++
-		if sensitiveChange.MatchString(f) {
-			p.SensitiveFiles++
-		}
+	p.classify(files)
+	if err := p.protectData(path); err != nil {
+		return err
 	}
 	rows, err := describeChanges(versions[0], versions[1])
 	if err != nil {
@@ -197,5 +196,12 @@ func (p *UpdatePlan) describe(path, from, to string) error {
 		rows = rows[:200]
 	}
 	p.Changes = rows
-	return nil
+	if len(p.ManualFiles) > 0 {
+		return errors.New("锁文件或安装配置发生变化，请手动检查：" + strings.Join(p.ManualFiles, "、"))
+	}
+	raw, err := gitRun(path, "diff", "--raw", "--no-renames", from, to, "--")
+	if err != nil || changedLink.MatchString(raw) {
+		return errors.New("请手动检查链接或子模块变更")
+	}
+	return p.checkManifest(versions[0], versions[1])
 }

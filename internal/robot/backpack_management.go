@@ -390,6 +390,9 @@ func (m Manager) StashAndSyncLocalPackage(root, name, version string) (Result, e
 	logs := []string{}
 	savedHead := ""
 	if status.Dirty {
+		if err := guardManualData(item.Path, "HEAD", true); err != nil {
+			return Result{}, err
+		}
 		if output, err := gitRun(item.Path, "stash", "push", "--include-untracked", "-m", "AlemonX 同步前保存"); err != nil {
 			return Result{}, errors.New("无法保存插件本地修改到 stash")
 		} else {

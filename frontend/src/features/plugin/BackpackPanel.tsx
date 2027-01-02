@@ -1,3 +1,4 @@
+import { preflight, reviewUpdate } from '../../store/robotTransfer'
 import { pluginState, useInspection } from '../../hooks/useInspection'
 import { Button } from '../../components/Button'
 import { TextInput } from '../../components/ui/fields'
@@ -216,14 +217,36 @@ export function BackpackPanel({
     for (const name of selectedNames) await toggleApp(name, enabled)
     setSelectedNames([])
   }
+  const [reviewing, setReviewing] = useState(false)
   const syncSelectedSafely = async () => {
-    const completed = await onPackageAction(
-      'safe-update-backpack-plugins',
-      '',
-      JSON.stringify(selectedNames)
-    )
-    if (completed) setSelectedNames([])
-    onRefresh()
+    if (busy || reviewing) return
+    setReviewing(true)
+    const plans: NonNullable<ReturnType<typeof reviewUpdate>>[] = []
+    const skipped: string[] = []
+    try {
+      for (const name of selectedNames) {
+        try {
+          const plan = await preflight(root, name)
+          if (!plan.allowed) {
+            skipped.push(name + ' · ' + plan.advice)
+            continue
+          }
+          const approval = reviewUpdate(name, plan)
+          if (approval) plans.push(approval)
+          else skipped.push(name + ' · 已取消迁移')
+        } catch (error) {
+          skipped.push(name + ' · ' + (error instanceof Error ? error.message : '预检失败'))
+        }
+      }
+      if (skipped.length) window.alert('以下插件未更新\n' + skipped.join('\n'))
+      if (!plans.length) return
+      if (await onPackageAction('safe-update-backpack-plugins', '', JSON.stringify({ plans }))) {
+        setSelectedNames(current => current.filter(n => !plans.some(p => p.name === n)))
+      }
+      onRefresh()
+    } finally {
+      setReviewing(false)
+    }
   }
   if (selected)
     return (
@@ -384,10 +407,10 @@ export function BackpackPanel({
                 </Button>
                 <Button variant="secondary" size="inherit"
                   className="text-xs"
-                  disabled={busy}
+                  disabled={busy || reviewing}
                   onClick={() => void syncSelectedSafely()}
                 >
-                  安全更新 Git 插件
+                  {reviewing ? '正在检查并更新…' : '安全更新 Git 插件'}
                 </Button>
                 <Button variant="ghost" size="inherit"
                   className="text-xs"
@@ -610,11 +633,11 @@ export function BackpackPanel({
                           name={item.name}
                           status={statusByName.get(item.name)}
                           busy={busy}
-                          onSafeUpdate={() =>
+                          onSafeUpdate={message =>
                             onPackageAction(
                               'safe-update-backpack-plugins',
                               item.name,
-                              JSON.stringify([item.name])
+                              message
                             )
                           }
                           onReplace={onReplace}

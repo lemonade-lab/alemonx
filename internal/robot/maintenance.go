@@ -107,15 +107,20 @@ func checkEngines(ctx context.Context, info AppPortInfo, path, to string) error 
 }
 
 type UpdatePlan struct {
-	Changes        []PluginChange `json:"changes,omitempty"`
-	ChangedFiles   int            `json:"changedFiles"`
-	SensitiveFiles int            `json:"sensitiveFiles"`
-	ChangeCount    int            `json:"changeCount"`
-	Name           string         `json:"name"`
-	Current        string         `json:"current"`
-	Target         string         `json:"target"`
-	Allowed        bool           `json:"allowed"`
-	Advice         string         `json:"advice"`
+	SourceCommit     string         `json:"sourceCommit"`
+	SyncDependencies bool           `json:"syncDependencies"`
+	Migrations       []string       `json:"migrations,omitempty"`
+	DataFiles        []string       `json:"dataFiles,omitempty"`
+	ManualFiles      []string       `json:"manualFiles,omitempty"`
+	Changes          []PluginChange `json:"changes,omitempty"`
+	ChangedFiles     int            `json:"changedFiles"`
+	SensitiveFiles   int            `json:"sensitiveFiles"`
+	ChangeCount      int            `json:"changeCount"`
+	Name             string         `json:"name"`
+	Current          string         `json:"current"`
+	Target           string         `json:"target"`
+	Allowed          bool           `json:"allowed"`
+	Advice           string         `json:"advice"`
 }
 
 func (m Manager) PreflightPlugin(root, name string) (UpdatePlan, error) {
@@ -141,11 +146,12 @@ func (m Manager) PreflightPlugin(root, name string) (UpdatePlan, error) {
 	if from == "" || !strings.HasPrefix(from, versions.Current) || versions.Latest == "" {
 		return plan, errors.New("版本已变化，请重新预检")
 	}
+	plan.SourceCommit = from
 	if e = plan.describe(item.Path, from, versions.Latest); e != nil {
 		plan.Advice = e.Error()
 		return plan, nil
 	}
-	result, e := m.prepareRevision(root, item, versions.Latest, false, true, nil)
+	result, e := m.prepareRevision(root, item, versions.Latest, false, &plan, nil, updateApproval{})
 	if e != nil {
 		plan.Advice = e.Error()
 		return plan, nil

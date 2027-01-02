@@ -116,6 +116,7 @@ export function SystemPluginCenter({
       <Button
         variant="secondary"
         size="sm"
+        aria-label={sidebarLayout ? '清理下载缓存' : undefined}
         className={sidebarLayout ? 'sidebar-window-action' : undefined}
         disabled={clearingDownloadCache || !downloadCacheSummary?.entries}
         onClick={() => void clearDownloads()}
@@ -126,11 +127,12 @@ export function SystemPluginCenter({
         }
       >
         {sidebarLayout && <Trash2 className="size-4" />}
-        {sidebarLayout
-          ? clearingDownloadCache
-            ? '清理缓存中…'
-            : '清理下载缓存'
-          : downloadCacheSummary
+        {sidebarLayout ? (
+          <>
+            <span data-rail-full>{clearingDownloadCache ? '清理缓存中…' : '清理下载缓存'}</span>
+            <span data-rail-short aria-hidden="true">{clearingDownloadCache ? '清理中' : '清缓存'}</span>
+          </>
+        ) : downloadCacheSummary
             ? `${(downloadCacheSummary.bytes / 1024 / 1024).toFixed(1)} MB · ${downloadCacheSummary.entries} 项`
             : '正在读取…'}
         {!sidebarLayout && (clearingDownloadCache ? '清理中…' : '清理下载缓存')}

@@ -564,6 +564,9 @@ func switchLocalPackageVersionWithBackup(root, packageName, version string, forc
 				}
 				target = resolved
 			}
+			if err := guardManualData(item.Path, target, force); err != nil {
+				return Result{}, err
+			}
 			var logs []string
 			if force {
 				resetOutput, resetErr := gitRun(item.Path, "reset", "--hard")
@@ -576,7 +579,7 @@ func switchLocalPackageVersionWithBackup(root, packageName, version string, forc
 				}
 				logs = append(logs, "已丢弃该插件工作区的本地 Git 修改。", resetOutput, cleanOutput)
 			}
-			output, checkoutErr := gitRun(item.Path, "checkout", "-B", status.Branch, target)
+			output, checkoutErr := gitRun(item.Path, "checkout", "--no-overwrite-ignore", "-B", status.Branch, target)
 			logs = append(logs, output)
 			output = strings.TrimSpace(strings.Join(logs, "\n"))
 			if checkoutErr != nil {

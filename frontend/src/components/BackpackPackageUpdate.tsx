@@ -1,5 +1,5 @@
 import { PlanChanges } from './RobotMaintenance'
-import { preflight, type Plan } from '../store/robotTransfer'
+import { preflight, reviewUpdate, type Plan } from '../store/robotTransfer'
 import { useState } from 'react'
 import { Loader2, RefreshCw } from './icons'
 import { useLazyLocalPackageVersionsQuery } from '../store/workspaceApi'
@@ -43,24 +43,32 @@ export function BackpackPackageUpdate({
         setMessage('已是最新版本')
         return
       }
-      if (result.dirty || result.ahead || status?.dirty || status?.ahead) {
-        throw new Error('有本地修改或领先提交，请进入插件详情处理后再更新。')
-      }
+      let request = ''
       if (result.source === 'git') {
         const preview = await preflight(root, name)
         setPlan(preview)
-        if (!preview.allowed) throw new Error(preview.advice)
+        if (preview.dataFiles?.length || !preview.allowed) throw new Error(preview.advice)
         if (preview.target !== latest || preview.current !== current)
           throw new Error('版本已变化，请重新检查')
+        if (result.dirty || result.ahead || status?.dirty || status?.ahead)
+          throw new Error('有本地修改或领先提交，请进入插件详情处理后再更新。')
+        const approval = reviewUpdate(name, preview)
+        if (!approval) {
+          setMessage('已取消迁移，插件未更新')
+          return
+        }
+        request = JSON.stringify({ plans: [approval] })
+      } else if (result.dirty || result.ahead || status?.dirty || status?.ahead) {
+        throw new Error('有本地修改或领先提交，请进入插件详情处理后再更新。')
       }
       setPhase('updating')
       if (
         !(await (result.source === 'git'
-          ? onSafeUpdate()
+          ? onSafeUpdate(request)
           : onReplace(name, latest)))
       )
         throw new Error('更新失败，请查看任务记录后重试。')
-      setMessage('已提交更新')
+      setMessage('更新完成')
       onRefresh()
     } catch (reason) {
       setFailed(true)

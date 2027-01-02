@@ -9,6 +9,10 @@ import (
 // SafeUpdateBackpackPlugins follows the workbench's bulk-sync policy. The
 // normal switch rechecks the worktree after fetching before changing it.
 func (m Manager) SafeUpdateBackpackPlugins(root string, packages []string) (Result, error) {
+	return m.updateApproved(root, packages, nil)
+}
+
+func (m Manager) updateApproved(root string, packages []string, approvals map[string]updateApproval) (Result, error) {
 	messages := make([]string, 0, len(packages))
 	failed := false
 	var batch Backup
@@ -36,7 +40,7 @@ func (m Manager) SafeUpdateBackpackPlugins(root string, packages []string) (Resu
 			(versions.Source == "git" && len(versions.Current) >= 7 && strings.HasPrefix(versions.Latest, versions.Current)):
 			messages = append(messages, name+"：已是最新版本")
 		default:
-			result, err := m.prepareRevision(root, item, versions.Latest, false, false, &batch)
+			result, err := m.prepareRevision(root, item, versions.Latest, false, nil, &batch, approvals[name])
 			if err != nil {
 				messages = append(messages, fmt.Sprintf("%s：更新失败：%v\n%s", name, err, result.Output))
 				failed = true

@@ -89,8 +89,18 @@ export function PlanChanges({ plan }: { plan?: Plan }) {
   return (
     <>
       {' '}
-      {!!plan?.changedFiles && (
-        <div className="grid gap-1 w-full max-h-64 overflow-auto break-all">
+      {plan && (!!plan.changedFiles || !!plan.dataFiles?.length) && (
+        <div className="grid w-full max-h-64 gap-1 overflow-auto break-all text-left text-xs">
+          {!!plan.dataFiles?.length && (
+            <strong className="text-red-700 dark:text-red-300">已阻止覆盖运行数据 · {plan.dataFiles.join('、')}</strong>
+          )}
+          {!!plan.manualFiles?.length && <span>需人工检查 · {plan.manualFiles.join('、')}</span>}
+          {!!plan.migrations?.length && (
+            <span className="text-orange-700 dark:text-orange-300">数据迁移 · {plan.migrations.join('、')}</span>
+          )}
+          {plan.syncDependencies && <span className="text-amber-700 dark:text-amber-300">依赖变更 · 更新时自动安装工作区依赖</span>}
+          {plan.allowed && !plan.syncDependencies && !plan.migrations?.length &&
+            <span className="text-emerald-700 dark:text-emerald-300">常规更新 · 无需安装依赖</span>}
           <strong>
             {plan.changedFiles} 个文件 · {plan.sensitiveFiles || 0} 个敏感文件 ·{' '}
             {plan.changeCount || 0} 项声明变更

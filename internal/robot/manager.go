@@ -2154,6 +2154,23 @@ func (m Manager) Run(root, action, message, packageName, version, tag, token str
 			return Result{}, errors.New("请确认后更新背包插件")
 		}
 		var packages []string
+		if strings.HasPrefix(strings.TrimSpace(message), "{") {
+			var req struct {
+				Plans []updateApproval `json:"plans"`
+			}
+			if json.Unmarshal([]byte(message), &req) != nil || len(req.Plans) == 0 {
+				return Result{}, errors.New("请选择要更新的背包插件")
+			}
+			approvals := map[string]updateApproval{}
+			for _, a := range req.Plans {
+				if !packageNamePattern.MatchString(a.Name) || approvals[a.Name].Name != "" || a.From == "" || a.Target == "" {
+					return Result{}, errors.New("插件预检信息无效")
+				}
+				packages = append(packages, a.Name)
+				approvals[a.Name] = a
+			}
+			return m.updateApproved(root, packages, approvals)
+		}
 		if err := json.Unmarshal([]byte(message), &packages); err != nil || len(packages) == 0 {
 			return Result{}, errors.New("请选择要更新的背包插件")
 		}

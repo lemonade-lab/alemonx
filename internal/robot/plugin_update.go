@@ -2,20 +2,18 @@ package robot
 
 import (
 	"context"
-	"encoding/json"
+
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
+
 	"regexp"
 	"slices"
 	"strings"
 )
 
 var uncertainReload = errors.New("无法确认重载结果，请核对实例和日志后手动处理")
-var sensitiveChange = regexp.MustCompile("(?i)(^|/)(node_modules|[^/]*migrat[^/]*|database|schema|prisma|drizzle|patches|package-lock.json|npm-shrinkwrap.json|yarn.lock|pnpm-lock.yaml|bun.lockb?|.gitmodules|.npmrc)(/|$)|[.](sql|sqlite|db)$")
-
 var changedLink = regexp.MustCompile("(?m)^:(120000|160000|[0-9]+ (120000|160000))")
 
 func commitID(path, ref string) string {
@@ -27,40 +25,6 @@ func commitID(path, ref string) string {
 }
 func rollbackRef(branch, head string) string { return "refs/alemonx/rollback/" + head + "/" + branch }
 
-// Only activate code changes in place. Never run package managers or migrations.
-func checkPluginDiff(path, from, to string) error {
-	raw, err := gitRun(path, "diff", "--raw", "--no-renames", from, to, "--")
-	if err != nil || changedLink.MatchString(raw) {
-		return errors.New("请手动检查链接或子模块变更")
-	}
-	files, err := gitRun(path, "diff", "--no-renames", "--name-only", "-z", from, to, "--")
-	if err != nil {
-		return errors.New("无法核对插件差异")
-	}
-	for _, f := range strings.Split(files, "\x00") {
-		if sensitiveChange.MatchString(f) || (filepath.Base(f) == "package.json" && f != "package.json") {
-			return errors.New("涉及依赖或数据文件，请手动检查版本")
-		}
-		if f != "package.json" {
-			continue
-		}
-		var manifests [2]map[string]any
-		for i, rev := range []string{from, to} {
-			raw, e := gitRun(path, "show", rev+":package.json")
-			if e != nil || json.Unmarshal([]byte(raw), &manifests[i]) != nil || manifests[i] == nil {
-				return errors.New("插件清单无效")
-			}
-			for _, field := range []string{"version", "description", "keywords", "author", "homepage"} {
-				delete(manifests[i], field)
-			}
-		}
-		if !reflect.DeepEqual(manifests[0], manifests[1]) {
-			return errors.New("插件依赖、入口或运行配置变化，请手动检查版本")
-		}
-	}
-	return nil
-}
-
 func (m Manager) RollbackBackpackPlugin(root, name string) (Result, error) {
 	item, err := m.localPackage(root, name)
 	if err != nil {
@@ -69,9 +33,9 @@ func (m Manager) RollbackBackpackPlugin(root, name string) (Result, error) {
 	if !isLocalPackageRepository(item.Path) {
 		return Result{}, errors.New("仅支持 Git 插件")
 	}
-	return m.prepareRevision(root, item, "", true, false, nil)
+	return m.prepareRevision(root, item, "", true, nil, nil, updateApproval{})
 }
-func (m Manager) prepareRevision(root string, item LocalPackage, to string, rollback, preview bool, batch *Backup) (Result, error) {
+func (m Manager) prepareRevision(root string, item LocalPackage, to string, rollback bool, preview *UpdatePlan, batch *Backup, approval updateApproval) (Result, error) {
 	path := item.Path
 	if dir, err := os.Lstat(filepath.Dir(path)); err != nil || !dir.IsDir() || !item.Valid || item.Name == "main" || !packageNamePattern.MatchString(item.Name) {
 		return Result{}, errors.New("请检查背包目录和插件名")
@@ -133,14 +97,47 @@ func (m Manager) prepareRevision(root string, item LocalPackage, to string, roll
 			}
 		}
 	}
-	if err = checkPluginDiff(path, from, to); err != nil {
-		return result, err
+	var plan UpdatePlan
+	if preview != nil {
+		if preview.SourceCommit != from || preview.Target != to {
+			return result, errors.New("预检期间插件版本已变化")
+		}
+		plan = *preview
+	} else {
+		if err = plan.describe(path, from, to); err != nil {
+			return result, err
+		}
+		if !rollback {
+			if err = plan.authorize(approval, from, to); err != nil {
+				return result, err
+			}
+		}
 	}
+	if plan.SyncDependencies {
+		manifest, e := m.PackageManifest(root)
+		if e != nil || !manifest.WorkspacesEnabled || !slices.Contains(manifest.Workspaces, "packages/*") {
+			return result, errors.New("请先开启 packages/* 背包工作区以同步依赖")
+		}
+	}
+	if rollback && len(plan.Migrations) > 0 {
+		saved, e := m.CreateBackup(ctx, root, "迁移版本回退前")
+		if e != nil {
+			return result, fmt.Errorf("备份失败，未回退：%w", e)
+		}
+		result.Output = "已备份 " + saved.ID + "，回退代码不会还原数据库。\n"
+	}
+
 	if !rollback {
-		if preview {
+		if preview != nil {
 			result.Output = "预检通过，更新前将自动备份"
 			if offline {
 				result.Output = "仅同步离线代码，无法验证运行版本"
+			}
+			if plan.SyncDependencies {
+				result.Output += "，将自动安装工作区依赖"
+			}
+			if len(plan.Migrations) > 0 {
+				result.Output += "，请另行备份数据库后确认迁移"
 			}
 			return result, nil
 		}
@@ -152,10 +149,24 @@ func (m Manager) prepareRevision(root string, item LocalPackage, to string, roll
 			*batch = saved
 			result.Output = "已备份 " + saved.ID + "\n"
 		}
-		// A backup can take time. Never activate on a replacement process.
+	}
+	// Backup and dependency installation can both outlive the original process.
+	sameInstance := func() bool {
 		now, e := m.RuntimeAppPort(root, "server.status", 0)
-		if e != nil || (offline && now.Runtime != nil) || (!offline && (now.Runtime == nil || now.Runtime.Instance != info.Runtime.Instance)) {
-			return result, errors.New("备份后实例状态发生变化，已取消更新")
+		if e != nil {
+			return false
+		}
+		if offline {
+			return now.Runtime == nil
+		}
+		return now.Runtime != nil && now.Runtime.Instance == info.Runtime.Instance
+	}
+	if !sameInstance() {
+		return result, errors.New("备份后实例状态发生变化，已取消切换")
+	}
+	if !rollback {
+		if commitID(path, "refs/remotes/origin/"+st.Branch) != to {
+			return result, errors.New("预检版本已变化，请重新检查")
 		}
 		if _, err = gitRun(path, "update-ref", rollbackRef(st.Branch, to), from); err != nil {
 			return result, errors.New("无法保存回退版本")
@@ -172,6 +183,9 @@ func (m Manager) prepareRevision(root string, item LocalPackage, to string, roll
 		return nil
 	}
 	verify := func(expected string, commands int) error {
+		if !sameInstance() || commitID(path, "HEAD") != expected {
+			return uncertainReload
+		}
 		if _, e := info.reloadPlugin(ctx, item.Name); e != nil {
 			return e
 		}
@@ -188,7 +202,33 @@ func (m Manager) prepareRevision(root string, item LocalPackage, to string, roll
 		}
 		return nil
 	}
+	syncDeps := func() error {
+		if !plan.SyncDependencies {
+			return nil
+		}
+		out, e := m.SyncWorkspaceDependencies(root)
+		result.Output += out + "\n"
+		return e
+	}
+	restore := func(cause error) error {
+		if e := switchTo(to, from); e != nil {
+			return fmt.Errorf("%w，未恢复：%v", cause, e)
+		}
+		if e := syncDeps(); e != nil {
+			return fmt.Errorf("%w，代码已还原，原依赖恢复失败：%v", cause, e)
+		}
+		if !offline {
+			if e := verify(from, before.Commands); e != nil {
+				return fmt.Errorf("%w，已恢复代码但原插件未通过验证：%v", cause, e)
+			}
+		}
+		return fmt.Errorf("%w，已恢复原版本 %s（不还原数据库）", cause, from[:8])
+	}
 	if err = switchTo(from, to); err != nil {
+		return result, err
+	}
+	if err = syncDeps(); err != nil {
+		err = restore(err)
 		return result, err
 	}
 	if offline {
@@ -203,13 +243,8 @@ func (m Manager) prepareRevision(root string, item LocalPackage, to string, roll
 		if errors.Is(err, uncertainReload) {
 			return result, err
 		}
-		if restore := switchTo(to, from); restore != nil {
-			return result, fmt.Errorf("%w，未恢复：%v", err, restore)
-		}
-		if restore := verify(from, before.Commands); restore != nil {
-			return result, fmt.Errorf("%w，已恢复代码但原插件未通过验证：%v", err, restore)
-		}
-		return result, fmt.Errorf("%w，已自动恢复并验证 %s", err, from[:8])
+		err = restore(err)
+		return result, err
 	}
 	result.Output += fmt.Sprintf("%s 已切换并验证 %s → %s", item.Name, from[:8], to[:8])
 	return result, nil
