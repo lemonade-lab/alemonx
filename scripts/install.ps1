@@ -22,7 +22,6 @@ function Get-Architecture {
     switch ($value.ToUpperInvariant()) {
         'AMD64' { return 'amd64' }
         'ARM64' { return 'arm64' }
-        'X86' { return '386' }
         default { throw "暂不支持 $value 架构。" }
     }
 }

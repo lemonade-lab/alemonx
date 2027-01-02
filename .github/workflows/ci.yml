@@ -62,28 +62,16 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     strategy:
-      # Do not cancel other packages when an optional architecture cannot be
-      # built by one dependency. Its job log remains available for diagnosis.
       fail-fast: false
       matrix:
         include:
-          # Required: one maintained package for each primary system.
-          - { goos: windows, goarch: amd64, binary: alx.exe, bundle: alx-windows-amd64.zip, optional: false }
-          - { goos: darwin, goarch: arm64, binary: alx, bundle: alx-darwin-arm64.zip, optional: false }
-          - { goos: linux, goarch: amd64, binary: alx, bundle: alx-linux-amd64.zip, optional: false }
-          - { goos: linux, goarch: arm64, binary: alx, bundle: alx-linux-arm64.zip, optional: false }
-          # Best effort: publish when successful, without blocking a release.
-          - { goos: windows, goarch: arm64, binary: alx.exe, bundle: alx-windows-arm64.zip, optional: true }
-          - { goos: windows, goarch: 386, binary: alx.exe, bundle: alx-windows-386.zip, optional: true }
-          - { goos: darwin, goarch: amd64, binary: alx, bundle: alx-darwin-amd64.zip, optional: true }
-          - { goos: linux, goarch: arm, goarm: 7, binary: alx, bundle: alx-linux-armv7.zip, optional: true }
-          - { goos: linux, goarch: 386, binary: alx, bundle: alx-linux-386.zip, optional: true }
-          - { goos: linux, goarch: ppc64le, binary: alx, bundle: alx-linux-ppc64le.zip, optional: true }
-          - { goos: linux, goarch: s390x, binary: alx, bundle: alx-linux-s390x.zip, optional: true }
-          - { goos: linux, goarch: riscv64, binary: alx, bundle: alx-linux-riscv64.zip, optional: true }
-          - { goos: freebsd, goarch: amd64, binary: alx, bundle: alx-freebsd-amd64.zip, optional: true }
-          - { goos: freebsd, goarch: arm64, binary: alx, bundle: alx-freebsd-arm64.zip, optional: true }
-    continue-on-error: ${{ matrix.optional }}
+          - { goos: windows, goarch: amd64, binary: alx.exe, bundle: alx-windows-amd64.zip }
+          - { goos: darwin, goarch: arm64, binary: alx, bundle: alx-darwin-arm64.zip }
+          - { goos: linux, goarch: amd64, binary: alx, bundle: alx-linux-amd64.zip }
+          - { goos: linux, goarch: arm64, binary: alx, bundle: alx-linux-arm64.zip }
+          - { goos: windows, goarch: arm64, binary: alx.exe, bundle: alx-windows-arm64.zip }
+          - { goos: darwin, goarch: amd64, binary: alx, bundle: alx-darwin-amd64.zip }
+          - { goos: linux, goarch: arm, goarm: 7, binary: alx, bundle: alx-linux-armv7.zip }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -149,9 +137,10 @@ jobs:
           path: desktop-release
           merge-multiple: true
       - run: |
-          for arch in amd64 arm64; do
-            test -s "release/alx-linux-$arch.zip"
-            (cd release && sha256sum -c "alx-linux-$arch.zip.sha256")
+          for target in windows-amd64 windows-arm64 darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 linux-armv7; do
+            archive="alx-$target.zip"
+            test -s "release/$archive"
+            (cd release && sha256sum -c "$archive.sha256")
           done
           release_base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
           # Publish the Windows Redis runtime separately from the ALemonX

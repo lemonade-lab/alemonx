@@ -74,8 +74,7 @@ platform() {
   case "$(uname -s)" in
     Darwin) printf '%s' darwin ;;
     Linux) printf '%s' linux ;;
-    FreeBSD) printf '%s' freebsd ;;
-    *) fail "暂不支持 $(uname -s)，请使用 Windows、macOS、Linux 或 FreeBSD。" ;;
+    *) fail "暂不支持 $(uname -s)，请使用 Windows、macOS、Linux。" ;;
   esac
 }
 
@@ -83,9 +82,7 @@ architecture() {
   case "$(uname -m)" in
     x86_64|amd64) printf '%s' amd64 ;;
     arm64|aarch64) printf '%s' arm64 ;;
-    i386|i486|i586|i686) printf '%s' 386 ;;
     armv7l|armv7|armhf) printf '%s' armv7 ;;
-    ppc64le|s390x|riscv64) uname -m ;;
     *) fail "暂不支持 $(uname -m) 架构。" ;;
   esac
 }
