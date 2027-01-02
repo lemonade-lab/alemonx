@@ -232,12 +232,20 @@ func (info AppPortInfo) WorkbenchTicket(scope string) (string, error) {
 // ReloadPlugin targets the same live instance that advertised plugin.reload.
 // A lost reply is not safe to retry: disposal or activation may already have run.
 func (m Manager) ReloadPlugin(ctx context.Context, root, name string) (*RuntimeIdentity, error) {
+	return m.ReloadPluginForInstance(ctx, root, name, "")
+}
+
+// ReloadPluginForInstance rejects a stale panel before sending the reload command.
+func (m Manager) ReloadPluginForInstance(ctx context.Context, root, name, expected string) (*RuntimeIdentity, error) {
 	if name == "main" || len(name) > 214 || !packageNamePattern.MatchString(name) {
 		return nil, errors.New("请指定有效的插件包名")
 	}
 	info, err := m.RuntimeAppPort(root, "server.status", 0)
 	if err != nil {
 		return nil, err
+	}
+	if expected != "" && (info.Runtime == nil || info.Runtime.Instance != expected) {
+		return nil, errors.New("运行实例已变化，请刷新后再重载")
 	}
 	return info.reloadPlugin(ctx, name)
 }

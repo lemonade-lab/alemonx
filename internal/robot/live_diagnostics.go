@@ -147,16 +147,27 @@ func (m Manager) checkPluginConfig(root string, p *PluginHealth) {
 }
 
 func (m Manager) DiagnosePlugins(ctx context.Context, root, name string) ([]PluginHealth, error) {
-	fields := map[string]any{}
-	if name != "" {
-		if !packageNamePattern.MatchString(name) || len(name) > 214 || name == "main" {
-			return nil, errors.New("插件包名无效")
-		}
-		fields["package"] = name
+	if name != "" && (len(name) > 214 || name == "main" || !packageNamePattern.MatchString(name)) {
+		return nil, errors.New("插件包名无效")
 	}
 	info, err := m.RuntimeAppPort(root, "server.status", 0)
 	if err != nil {
 		return nil, err
+	}
+	return info.pluginReport(ctx, root, name)
+}
+
+// ProjectPlugins lists all packages for the selected runtime.
+func (info AppPortInfo) ProjectPlugins(ctx context.Context, root string) ([]PluginHealth, error) {
+	return info.pluginReport(ctx, root, "")
+}
+
+// pluginReport uses the same runtime snapshot as the message timeline.
+func (info AppPortInfo) pluginReport(ctx context.Context, root string, name string) ([]PluginHealth, error) {
+	m := Manager{}
+	fields := map[string]any{}
+	if name != "" {
+		fields["package"] = name
 	}
 	local, err := m.LocalPackages(root)
 	if err != nil {
@@ -215,6 +226,11 @@ func (m Manager) DiagnoseMessages(ctx context.Context, root, id string) ([]Messa
 	if err != nil {
 		return nil, err
 	}
+	return info.RecentMessages(ctx, id)
+}
+
+// RecentMessages reads from the instance identified by this status snapshot.
+func (info AppPortInfo) RecentMessages(ctx context.Context, id string) ([]MessageHealth, error) {
 	reply, err := info.diagnose(ctx, map[string]any{"traceId": id})
 	if err != nil {
 		return nil, err

@@ -19,7 +19,7 @@ await writeFile(
   patch,
   "- insert:\n    - id: alemonx-workspace-entry\n      name: " +
     JSON.stringify(join(process.cwd(), "plugins/workspace-entry/index.js")) +
-    "\n",
+    "\n    - id: alemonx-robot-panel\n      name: " + JSON.stringify(join(process.cwd(), "plugins/robot-panel/index.js")) + "\n",
 );
 const child = spawn(
   process.execPath,
@@ -85,6 +85,11 @@ try {
   if (authenticated.status !== 303 || !cookie)
     throw new Error("token exchange failed: " + authenticated.status);
   const base = new URL(address).origin;
+  const panelURL = base + "/alemonx/robot";
+  const denied = await fetch(panelURL, { redirect: "manual" });
+  if (denied.ok) throw new Error("robot panel must require Web authentication");
+  const panel = await fetch(panelURL, { headers: { cookie } });
+  if (panel.status !== 503) throw new Error("missing robot bridge must return 503: " + panel.status);
   const index = await fetch(base + "/", {
     headers: { cookie },
     signal: AbortSignal.timeout(30_000),

@@ -1,3 +1,4 @@
+import { useDSHRobotControl } from "./useDSHRobotControl"
 import { setTheme } from './ThemeToggle'
 import { RefreshButton } from './RefreshButton'
 import { useEffect, useRef } from 'react'
@@ -44,6 +45,7 @@ export function DSHWorkspace({ root, robotRoots, visible, onOpenRuntime }: DSHWo
   const [openWeb, { data, isLoading, error }] = useOpenDSHWebMutation()
   const started = useRef(false)
   const frame = useRef<HTMLIFrameElement>(null)
+  useDSHRobotControl(frame, root, visible)
   const frameURL = getFrameURL(data?.url)
 
   useEffect(() => {

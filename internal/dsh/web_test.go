@@ -155,7 +155,11 @@ func TestWebWorkspacePatchUsesBundledPlugin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	quoted := strings.TrimSpace(strings.SplitN(string(data), "name:", 2)[1])
+	workspace, panel, found := strings.Cut(string(data), "    - id: alemonx-robot-panel")
+	if !found || !strings.Contains(panel, "robot-panel/index.js") {
+		t.Fatal("missing robot panel patch")
+	}
+	quoted := strings.TrimSpace(strings.SplitN(workspace, "name:", 2)[1])
 	var resolved string
 	if err := json.Unmarshal([]byte(quoted), &resolved); err != nil {
 		t.Fatal(err)

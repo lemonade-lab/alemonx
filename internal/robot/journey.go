@@ -54,14 +54,23 @@ func (m Manager) Journey(root string) (Journey, error) {
 	} else if !os.IsNotExist(e) {
 		return Journey{}, e
 	}
-	if info.Runtime != nil && info.Runtime.HealthSupported {
-		reply, e := callRuntime(info.endpoint, "workbench.health", 0, "")
-		if e != nil || reply.Instance != info.Runtime.Instance || reply.Health == nil {
-			return Journey{}, errors.New("暂时无法确认平台连接，稍后自动刷新")
-		}
-		out.Health = reply.Health
+	out.Health, err = info.PlatformStatus()
+	if err != nil {
+		return Journey{}, err
 	}
 	return out, nil
+}
+
+// PlatformStatus keeps account counters bound to the discovered process.
+func (info AppPortInfo) PlatformStatus() (*PlatformHealth, error) {
+	if info.Runtime == nil || !info.Runtime.HealthSupported {
+		return nil, nil
+	}
+	reply, err := callRuntime(info.endpoint, "workbench.health", 0, "")
+	if err != nil || reply.Instance != info.Runtime.Instance || reply.Health == nil {
+		return nil, errors.New("暂时无法确认平台连接，稍后自动刷新")
+	}
+	return reply.Health, nil
 }
 
 // Use only the framework test harness and a fixed handler. Never start the

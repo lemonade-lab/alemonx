@@ -5486,6 +5486,8 @@ func (s *server) robotEventsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 type robotTaskRequest struct {
+	PanelInstance string `json:"panelInstance,omitempty"`
+	PanelAction   string `json:"panelAction,omitempty"`
 	mcp.ProjectAction
 	Ready   string `json:"ready"`
 	Value   string `json:"value"`
@@ -5548,6 +5550,21 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 	if _, err := s.robots.Validate(input.Root); err != nil {
 		writeError(w, http.StatusBadRequest, "当前机器人目录不可用："+err.Error()+"。请在左侧移除后重新选择目录。")
 		return
+	}
+	if input.PanelAction != "" || input.Action == "plugin-reload" {
+		if account != "" || input.PanelAction != "true" || input.Confirm != "true" {
+			writeError(w, http.StatusForbidden, "请在机器人侧栏确认操作。")
+			return
+		}
+		info, err := s.robots.RuntimeAppPort(input.Root, "server.status", 0)
+		if err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		if err = validatePanelAction(input, info.Runtime); err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
 	}
 	// Proactively sniff the ports the robot will bind before any start action.
 	// An unrelated occupier is reported here instead of after the process boots
@@ -5800,7 +5817,7 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 			return
 		}
 	}
-	created.CanCancel = input.ExpectedPID == 0
+	created.CanCancel = input.ExpectedPID == 0 && input.PanelAction == ""
 	created.CanRetry = created.CanCancel && account == "" && input.Token == ""
 	if created.CanCancel {
 		var payload []byte
@@ -5825,7 +5842,12 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		// must never require an AI-operations lease, budget, policy or key.
 		// GuardedPM2Executor remains reserved for advanced automatic maintenance.
 		startedAt := time.Now()
-		if input.Action == "pm2-process-restart" && input.ExpectedPID > 0 {
+		if input.Action == "plugin-reload" {
+			_, err = s.robots.ReloadPluginForInstance(ctx, input.Root, input.Package, input.PanelInstance)
+			if err == nil {
+				result.Output = input.Package + " 已重载并就绪"
+			}
+		} else if input.Action == "pm2-process-restart" && input.ExpectedPID > 0 {
 			var id int
 			id, err = strconv.Atoi(input.Message)
 			if err == nil {

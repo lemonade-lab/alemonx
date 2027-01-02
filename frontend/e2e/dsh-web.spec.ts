@@ -260,3 +260,39 @@ test('DSH opens a standalone workspace without any robot', async ({
   await launchButton(page).click()
   await expect(page.getByTitle('DSH Web 工作区')).toBeVisible()
 })
+
+test('DSH controls stay on the same robot and wait for exit before restart', async ({ page }) => {
+  await mount(page)
+  const commands: string[] = []
+  await page.route('**/api/v1/robot/tasks**', route => {
+    if (route.request().method() === 'GET')
+      return route.fulfill({ json: { id: 'end', status: commands.at(-1) === 'dev' ? 'running' : 'completed' } })
+    const input = route.request().postDataJSON()
+    expect(input.root).toBe(root)
+    commands.push(input.action)
+    return route.fulfill({json:{id:'end',status:input.action === 'plugin-reload' ? 'completed' : 'running'}})
+  })
+  await page.route(`**/api/v1/dsh/runtimes/${token}/web`, route =>
+    route.fulfill({ json: { url: 'http://127.0.0.1:4242/?token=fixture' } }))
+  await page.route(`**/api/v1/browser/http/${originToken}/?token=fixture`,route =>
+    route.fulfill({contentType:'text/html',body:`<script>
+      window.onmessage = e => {
+        if (e.data.type === 'alx:dsh-control-result' && e.data.done)
+          document.body.textContent = e.data.message
+      }
+    </script><body>fixture</body>`}))
+  await page.goto('/dashboard/robot')
+  await launchButton(page).click()
+  const pane = page.frameLocator('iframe[title="DSH Web 工作区"]').locator('body')
+  await expect(pane).toHaveText('fixture')
+  page.on('dialog', dialog=>dialog.accept())
+  const send = (command: string) => pane.evaluate((body,{root,command}) =>
+    body.ownerDocument.defaultView!.parent.postMessage({type:'alx:dsh-control',id:command,root,command,
+      instance:'live',kind:'dev',package:'demo'},location.origin),{root,command})
+  await send('restart')
+  await expect(pane).toContainText('已执行启动命令')
+  await send('reload')
+  await expect(pane).toContainText('demo 已重载并就绪')
+  expect(commands).toEqual(['dev-stop','dev','plugin-reload'])
+  await expect(page.getByTitle('DSH Web 工作区')).toBeVisible()
+})

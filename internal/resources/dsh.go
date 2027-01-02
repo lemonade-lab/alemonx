@@ -20,7 +20,7 @@ const dshEntry = "node_modules/@deepseek-ai/dsh/lib/bin.js"
 
 const dshWebIndex = "node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html"
 
-var dshRequiredFiles = []string{dshEntry, dshWebIndex, "plugins/workspace-entry/package.json", "plugins/workspace-entry/index.js", "plugins/workspace-entry/client.js", "plugins/approval-bridge/package.json", "plugins/approval-bridge/index.js", "plugins/approval-bridge/session-resume.js", "plugins/approval-bridge/network.js"}
+var dshRequiredFiles = []string{dshEntry, dshWebIndex, "plugins/robot-panel/package.json", "plugins/robot-panel/index.js", "plugins/robot-panel/client.js", "plugins/workspace-entry/package.json", "plugins/workspace-entry/index.js", "plugins/workspace-entry/client.js", "plugins/approval-bridge/package.json", "plugins/approval-bridge/index.js", "plugins/approval-bridge/session-resume.js", "plugins/approval-bridge/network.js"}
 
 func completeDSHPackage(dir string) bool {
 	for _, name := range append([]string{".complete"}, dshRequiredFiles...) {

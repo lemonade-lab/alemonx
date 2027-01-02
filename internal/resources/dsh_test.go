@@ -19,6 +19,9 @@ func dshArchive(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	if _, ok := files["plugins/approval-bridge/package.json"]; ok {
 		files[dshWebIndex] = "<html></html>"
+		files["plugins/robot-panel/package.json"] = "{}"
+		files["plugins/robot-panel/index.js"] = "export {}"
+		files["plugins/robot-panel/client.js"] = ""
 		files["plugins/workspace-entry/package.json"] = "{}"
 		files["plugins/workspace-entry/index.js"] = "export {}"
 		files["plugins/workspace-entry/client.js"] = ""

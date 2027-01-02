@@ -74,6 +74,11 @@ func writeWebWorkspacePatch(home, entry string) (string, error) {
 	}
 	patch := filepath.Join(home, "alemonx.web.patch.yml")
 	data := "- insert:\n    - id: alemonx-workspace-entry\n      name: " + string(quoted) + "\n"
+	panel, err := json.Marshal(filepath.ToSlash(filepath.Join(packageRoot, "plugins", "robot-panel", "index.js")))
+	if err != nil {
+		return "", err
+	}
+	data += "    - id: alemonx-robot-panel\n      name: " + string(panel) + "\n"
 	temporary := patch + ".tmp"
 	if err := os.WriteFile(temporary, []byte(data), 0600); err != nil {
 		return "", err
@@ -140,7 +145,9 @@ func (r *Runtime) startWeb(ctx context.Context, root, apiKey, panelRoot string) 
 		unlockRuntime(lock)
 		return "", err
 	}
+	stopPanel := serveRobotPanel(cmd, panelRoot)
 	if err := cmd.Start(); err != nil {
+		stopPanel()
 		unlockRuntime(lock)
 		return "", errors.New("无法启动 DSH Web 版，请检查受管程序和 Node.js")
 	}
@@ -169,6 +176,7 @@ func (r *Runtime) startWeb(ctx context.Context, root, apiKey, panelRoot string) 
 	go read(stderr)
 	go func() {
 		_ = cmd.Wait()
+		stopPanel()
 		readers.Wait()
 		r.mu.Lock()
 		if r.webCmd == cmd {
