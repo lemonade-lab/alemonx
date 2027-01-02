@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+dir=/opt/alx-render/browser
+exe=$(cat "$dir/PLAYWRIGHT_EXECUTABLE_PATH")
+export LD_LIBRARY_PATH="$dir/lib:${LD_LIBRARY_PATH:-}"
+exec "$dir/$exe" --no-sandbox --disable-dev-shm-usage --disable-gpu "$@"

@@ -96,6 +96,7 @@ type Manager struct {
 	backendAddress     string
 	private            bool
 	privateProcess     *exec.Cmd
+	privateExit        <-chan error
 	external           bool
 	skipped            bool
 	message            string

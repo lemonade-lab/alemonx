@@ -5683,7 +5683,7 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 		// Starting a robot owns the dependency lifecycle. A new clone or a
 		// changed workspace must not make beginners detour to a separate
 		// "install dependencies" button before they can run it.
-		dependencyOutput, dependencyErr := s.robots.EnsureRuntimeDependencies(input.Root)
+		dependencyOutput, dependencyErr := s.prepareLaunchDependencies(input.Root)
 		dependencyErr = finish(dependencyErr)
 		if dependencyErr != nil {
 			reject(http.StatusBadRequest, dependencyErr.Error())
@@ -5725,6 +5725,9 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 			return
 		}
 		configureManagedProcess(command)
+		if script == "app" && readyKind == "" && offlineSeed(input.Root) {
+			command.Env = append(command.Environ(), "NODE_OPTIONS=--require=/runtime-var/bot-ready.cjs")
+		}
 		if script == "dev" {
 			if command.Env == nil {
 				command.Env = os.Environ()
@@ -7114,13 +7117,12 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 500, "无法读取工作台账户。")
 			return
 		}
-		if identity.Enabled {
-			session = s.authToken(r)
-			canAuthorize = identity.Authenticated && identity.SuperAdmin && session != ""
-			if !identity.Authenticated {
-				writeError(w, 401, "请先登录工作台。")
-				return
-			}
+		if identity.Enabled && !identity.Authenticated {
+			writeError(w, 401, "请先登录工作台。")
+			return
+		}
+		session, canAuthorize = consoleSession(r, identity)
+		if identity.Enabled || canAuthorize {
 			list, err := workspace.LoadRobots(s.robotListWorkspace(), identity.RobotScope)
 			if err != nil {
 				writeError(w, 500, "无法读取账户机器人列表。")
@@ -7154,14 +7156,24 @@ func (s *server) robotAppHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "应用地址无效。")
 		return
 	}
-	// Only an authenticated workbench session may select a privileged scope.
-	// In particular, disabled authentication must not revive old cookies.
+	// Separate anonymous, per-launch mobile and signed-in account cookies.
 	scope := robotAppScope(token, session)
 	if err := prepareConsoleLogin(r, token, scope, canAuthorize && info.Runtime != nil && info.Runtime.Instance != "", info.WorkbenchTicket); err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
 	serveRobotAppProxy(w, r, target, token, scope)
+}
+
+// Authentication setup takes precedence on every request, even within the
+// same Android launch. Never revive an old workbench cookie in local mode.
+func consoleSession(r *http.Request, identity access.Status) (string, bool) {
+	if identity.Enabled {
+		token := workbenchToken(r)
+		return token, identity.Authenticated && identity.SuperAdmin && token != ""
+	}
+	binding, _ := r.Context().Value(mobileConsoleKey{}).(string)
+	return binding, binding != ""
 }
 
 func robotAppScope(token, session string) [32]byte {

@@ -545,6 +545,10 @@ func serve(host, port, redisPort, mcpPort string, redisOff bool, workspaceRoot s
 			log.Fatal(err)
 		}
 		preferences := &desktopPreferences{path: filepath.Join(configDir, "AlemonX Desktop", "preferences.json")}
+		// Android shares loopback with other apps. Only the owning WebView
+		// receives this per-launch cookie, even before account setup.
+		mobileSession := os.Getenv("ALX_MOBILE_SESSION")
+		_ = os.Unsetenv("ALX_MOBILE_SESSION")
 		server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Host != listener.Addr().String() {
 				http.Error(w, "无效的工作台地址", http.StatusForbidden)
@@ -560,6 +564,9 @@ func serve(host, port, redisPort, mcpPort string, redisOff bool, workspaceRoot s
 			}
 			runtime.Handler.ServeHTTP(w, r)
 		})
+		if mobileSession != "" {
+			server.Handler = web.MobileSessionHandler(server.Handler, mobileSession)
+		}
 	}
 	go func() {
 		select {
@@ -582,6 +589,9 @@ func serve(host, port, redisPort, mcpPort string, redisOff bool, workspaceRoot s
 		fmt.Printf("\n  注意：已监听 %s，局域网或公网可直接访问。\n  强烈建议先执行 alx auth enable 开启身份认证，并配合防火墙限制访问来源。\n", host)
 	}
 	prepareDevelopmentDSH(stopCtx)
+	if desktop && os.Getenv("ALX_ANDROID_PROOT") == "1" {
+		go runtime.StartMobileBot(stopCtx)
+	}
 	if desktop {
 		fmt.Printf("ALX_DESKTOP_READY=%s\n", listener.Addr())
 	}

@@ -78,6 +78,15 @@ func (m *Manager) startPrivateLocked(address string) error {
 	}
 	config := filepath.Join(m.privateDataDir(), "redis.conf")
 	contents := fmt.Sprintf("bind 127.0.0.1\nport %s\ndir %s\ndbfilename dump.rdb\nappendonly yes\nappendfsync everysec\ndaemonize no\nprotected-mode yes\nlogfile %s\n", portText, redisConfigPath(m.privateDataDir()), redisConfigPath(filepath.Join(m.privateDataDir(), "redis.log")))
+	// PRoot on Android ARM64 fails the fork/COW probe. Keep writes synchronous
+	// and suppress the probe only with both automatic fork paths disabled.
+	if os.Getenv("ALX_ANDROID_PROOT") == "1" {
+		contents += `save ""
+auto-aof-rewrite-percentage 0
+appendfsync always
+ignore-warnings ARM64-COW-BUG
+`
+	}
 	if err := os.WriteFile(config, []byte(contents), 0o600); err != nil {
 		return fmt.Errorf("写入私有 Redis 配置失败：%w", err)
 	}
@@ -87,10 +96,14 @@ func (m *Manager) startPrivateLocked(address string) error {
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("启动私有 Redis 失败：%w", err)
 	}
+	// Wait once so an early failure is reaped instead of becoming a zombie.
+	exited := make(chan error, 1)
+	go func() { exited <- command.Wait() }()
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
 		if ok, _ := probeRedis(address, 300*time.Millisecond); ok {
 			m.privateProcess = command
+			m.privateExit = exited
 			m.private = true
 			m.backendAddress = address
 			m.external = false
@@ -99,13 +112,14 @@ func (m *Manager) startPrivateLocked(address string) error {
 			m.message = "应用私有 Redis 已启动，已启用 AOF 与 RDB 持久化。"
 			return nil
 		}
-		if command.ProcessState != nil && command.ProcessState.Exited() {
-			break
+		select {
+		case err := <-exited:
+			return fmt.Errorf("私有 Redis 就绪前退出：%v", err)
+		case <-time.After(100 * time.Millisecond):
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	_ = command.Process.Kill()
-	_, _ = command.Process.Wait()
+	<-exited
 	return errors.New("私有 Redis 未在限定时间内通过健康检查")
 }
 
@@ -136,8 +150,7 @@ func (m *Manager) stopPrivateLocked() error {
 	}
 	_ = redisRESP(address, 3*time.Second, []byte("SHUTDOWN"), []byte("SAVE"))
 	if m.privateProcess != nil && m.privateProcess.Process != nil {
-		done := make(chan error, 1)
-		go func() { done <- m.privateProcess.Wait() }()
+		done := m.privateExit
 		select {
 		case <-done:
 		case <-time.After(5 * time.Second):
@@ -145,6 +158,7 @@ func (m *Manager) stopPrivateLocked() error {
 			<-done
 		}
 	}
+	m.privateExit = nil
 	m.privateProcess = nil
 	m.private = false
 	_ = os.Remove(m.privateOwnerPath())
