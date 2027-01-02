@@ -150,6 +150,15 @@ test('DSH opens the official Web UI in the workbench and offers robot folders ad
     'data-robot-roots',
     JSON.stringify([root, secondRoot])
   )
+  // A cached embedded client may still report which workspace it is viewing.
+  const originalURL = page.url()
+  await frame.locator('body').evaluate((body, path) => {
+    body.dataset.draft = 'pending'
+    body.ownerDocument.defaultView!.parent.postMessage(
+      { type: 'alx:dsh-select-robot', root: path },
+      window.location.origin
+    )
+  }, secondRoot)
   await expect(page.getByRole('dialog', { name: '浏览器' })).toHaveCount(0)
   await page.getByRole('button', { name: '主页', exact: true }).click()
   await expect(frame.getByText('官方 DSH 工作区')).toBeHidden()
@@ -157,6 +166,8 @@ test('DSH opens the official Web UI in the workbench and offers robot folders ad
   await launchButton(page).click()
   await expect(frame.getByText('官方 DSH 工作区')).toBeVisible()
   expect(launches).toBe(1)
+  await expect(frame.locator('body')).toHaveAttribute('data-draft', 'pending')
+  expect(page.url()).toBe(originalURL)
 })
 
 test('the robot row opens its own directory in DSH', async ({ page }) => {

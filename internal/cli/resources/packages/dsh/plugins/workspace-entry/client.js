@@ -65,11 +65,119 @@ function workbenchPalette() {
   return tokens;
 }
 
+// DSH Web only accepts an HTTP loopback callback. Even on localhost the
+// browser may be outside the DSH container. Use the managed frame's address.
+function installWebLogin(ctx) {
+  const mount = /^\/api\/v1\/browser\/http\/([\w-]+)\/$/.exec(window.location.pathname);
+  if (!mount || window.parent === window) return;
+  let origin;
+  try {
+    origin = window.atob(mount[1]);
+    if (!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin) || new URL(origin).origin !== origin) return;
+  } catch {
+    return;
+  }
+
+  // DSH's gateway generates a caller-scoped getter for each RPC. Keep its
+  // permissions and receiver intact, and restore the getter on reconnect.
+  let owner = ctx.get("remote:account");
+  while (owner && !Object.hasOwn(owner, "startSignIn")) owner = Object.getPrototypeOf(owner);
+  const method = owner && Object.getOwnPropertyDescriptor(owner, "startSignIn");
+  if (!method?.get || !method.configurable) return;
+  function signIn() {
+    const start = method.get.call(this);
+    return (client, callback, source) =>
+      start(client, source === "web" && callback === window.location.origin ? origin : callback, source);
+  }
+  Object.defineProperty(owner, "startSignIn", { ...method, get: signIn });
+
+  const t = ctx.locale.bind("settings.account");
+  let active;
+  // React mounts the sign-in modal after the account event. Keep DSH's own
+  // copy-link and cancel actions accessible while waiting for the callback.
+  const mountForm = () => {
+    if (!active || active.isConnected) return;
+    const modal = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+      .find(el => el.getAttribute("aria-label") === t("browserTitle"));
+    if (modal) modal.append(active);
+  };
+  const observer = new MutationObserver(mountForm);
+  const clear = () => {
+    observer.disconnect();
+    active?.remove();
+    active = undefined;
+  };
+  const stop = ctx.on("account-ui/change", ({ view }) => {
+    const attempt = view?.attempt;
+    if (attempt?.phase !== "waiting-browser") return clear();
+    if (active?.dataset.attempt === attempt.id) return;
+    clear();
+    active = callbackForm(origin);
+    active.dataset.attempt = attempt.id;
+    observer.observe(document.body, { subtree: true, childList: true });
+    mountForm();
+  });
+  ctx.effect(() => () => {
+    stop();
+    clear();
+    if (Object.getOwnPropertyDescriptor(owner, "startSignIn")?.get === signIn)
+      Object.defineProperty(owner, "startSignIn", method);
+  });
+}
+
+function callbackForm(origin) {
+  const section = document.createElement("section");
+  section.style.cssText = "padding:16px 20px;border-top:1px solid var(--dsw-alx-border-default,#8884);font:14px/1.55 system-ui;color:var(--dsw-alx-text-secondary,inherit);text-align:left";
+  section.innerHTML = `<strong>云端登录</strong>
+    <p style="margin:6px 0 12px">授权后若显示无法连接，请复制新窗口地址栏的完整链接，粘贴到下方。仅使用你本次授权的链接，请勿分享。</p>
+    <form style="display:flex;gap:8px">
+      <input aria-label="本机回调链接" type="password" autocomplete="new-password" required style="min-width:0;flex:1;padding:8px;border:1px solid var(--dsw-alx-border-strong,#8886);border-radius:8px;background:transparent;color:inherit">
+      <button style="border:0;border-radius:8px;padding:8px 14px;background:var(--dsw-alx-accent,#4866d9);color:var(--dsw-alx-accent-contrast,white);cursor:pointer">完成登录</button>
+    </form><div role="status"></div>`;
+  const input = section.querySelector("input");
+  const button = section.querySelector("button");
+  const status = section.querySelector('[role="status"]');
+  const callback = origin + "/oauth/callback";
+  input.placeholder = callback + "?…";
+  section.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled || !section.isConnected) return;
+    const value = input.value.trim();
+    input.value = "";
+    if (!value.startsWith(callback + "?")) {
+      status.textContent = "请复制本次授权后以 " + callback + " 开头的地址。";
+      return;
+    }
+    const params = new URL(value).searchParams;
+    if (["code", "state"].some(key => !params.get(key) || params.getAll(key).length !== 1)) {
+      status.textContent = "链接不完整，请复制授权后的完整地址。";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "正在验证…";
+    try {
+      // DSH validates state, expiration and PKCE. Never navigate to the
+      // supplied URL, forward extra parameters or follow the external redirect.
+      const query = new URLSearchParams({ code: params.get("code"), state: params.get("state") });
+      const response = await fetch("/oauth/callback?" + query, {
+        redirect: "manual", cache: "no-store", referrerPolicy: "no-referrer",
+      });
+      if (response.type === "opaqueredirect") return;
+      status.textContent = "回调未通过，请检查链接或重新登录。";
+    } catch {
+      status.textContent = "连接中断，请检查登录状态后重试。";
+    }
+    button.disabled = false;
+  };
+  return section;
+}
+
 window.__ModuleLoader__.load({
   id: "@alemonx/dsh-workspace-entry",
   factory: () => ({
     inject: ["sessions", "workspaces", "uiWorkspace", "theme"],
     apply(ctx) {
+      ctx.inject(["remote:account", "locale"], installWebLogin);
       const target = window.__ALX_DSH_WORKSPACE__;
       if (!target || typeof target.workspaceId !== "string") {
         throw new Error("无法读取当前项目的 DSH 工作区，请重新打开 Web 版。");
@@ -112,27 +220,9 @@ window.__ModuleLoader__.load({
       let disposed = false;
       let opening = false;
       let selected = false;
-      let activePath = target.path;
-      const followSelection = () => {
-        if (!selected || disposed || window.parent === window) return;
-        const state = sessions.list.getSnapshot();
-        const folders = workspaces.list.getSnapshot();
-        if (state.phase !== "ready" || folders.phase !== "ready") return;
-        let current = Object.values(state.byId).find(item => item.retainedBy?.mainView > 0);
-        const seen = new Set();
-        while (current && ["subagent", "side"].includes(current.origin) && current.parentId) {
-          if (seen.has(current.id)) return;
-          seen.add(current.id);
-          current = state.byId[current.parentId];
-        }
-        if (!current) return;
-        const path = folders.items.find(folder => folder.sessionIds.includes(current.id))?.path;
-        if (!path || path === activePath || !imported.has(path)) return;
-        activePath = path;
-        window.parent.postMessage({ type: "alx:dsh-select-robot", root: path }, window.location.origin);
-      };
+      // The launch directory is a one-time hint. After this open, DSH owns
+      // navigation. Mirroring the active session into the workbench remounts the iframe.
       const reconcile = () => {
-        if (selected) return followSelection();
         if (disposed || opening || selected) return;
         const workspaceState = workspaces.list.getSnapshot();
         const sessionState = sessions.list.getSnapshot();
@@ -142,16 +232,7 @@ window.__ModuleLoader__.load({
           (item) => item.workspaceId === target.workspaceId,
         );
         if (!workspace) return;
-        const archived = new Set(workspaceState.archivedSessionIds);
-        const latest = workspace.sessionIds
-          .filter((id) => !archived.has(id) && sessionState.byId[id])
-          .map((id) => sessionState.byId[id])
-          .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-        if (latest) {
-          selected = true;
-          navigation.openSession(latest.id);
-          return;
-        }
+        // The official action reuses a blank draft or creates a new one.
         opening = true;
         navigation
           .openWorkspace(workspace.workspaceId)

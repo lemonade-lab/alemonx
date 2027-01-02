@@ -87,11 +87,10 @@ export function DSHWorkspace({ root, robotRoots, visible, onOpenRuntime }: DSHWo
         event.origin !== window.location.origin ||
         !event.data
       ) return
-      const selectRobot = event.data.type === 'alx:dsh-select-robot'
-      if (event.data.type === 'alx:dsh-open-runtime' || selectRobot) {
-        if (visible && robotRoots.includes(event.data.root) && (!selectRobot || event.data.root !== root))
-          onOpenRuntime(event.data.root, selectRobot,
-            !selectRobot && (event.data.section === 'config' || event.data.section === 'backpack')
+      if (event.data.type === 'alx:dsh-open-runtime') {
+        if (visible && robotRoots.includes(event.data.root))
+          onOpenRuntime(event.data.root, false,
+            event.data.section === 'config' || event.data.section === 'backpack'
               ? event.data.section : 'runtime')
         return
       }

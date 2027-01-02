@@ -94,7 +94,7 @@ docker compose -f docker-compose.yml -f docker-compose.snowluma.yml up -d
 
 `alemonx-yunzai` 在基础 ALemonX 镜像上预置 QQ、Finder（当前上游仅提供 Linux amd64 安装包）、LoadYunzai、TRSS-Yunzai、Miao、Genshin 与锅巴。QQ/Finder 必须通过 ALX 的正式 Release 安装流程下载和校验；Yunzai 相关仓库则保留 `.git`，可在工作区内自行更新。首次启动会把这些文件复制到持久化的 `workspace/`，而不会覆盖已有机器人、插件配置或 QQ 登录状态。
 
-单独运行 **Docker alemonx Yunzai push**，在 `base_image_ref` 填写带标签或摘要的完整应用镜像地址。工作流将预置版发布到 `alemonx-yunzai`，同时使用本次运行的 Git 提交 SHA 和 `latest` 作为标签。
+单独运行 **Docker · Yunzai**，在 `base_image_ref` 填写带标签或摘要的完整应用镜像地址。工作流将预置版发布到 `alemonx-yunzai`，同时使用本次运行的 Git 提交 SHA 和 `latest` 作为标签。
 
 ```sh
 make docker-yunzai-build
@@ -132,9 +132,9 @@ Buildx 和 GitHub Actions 在多架构构建中共用一份版本号和校验清
 
 ## 发布与构建边界
 
-运行 **Docker alemonbase push** 发布 `alemonbase`，工作流自动使用本次运行的 Git 提交 SHA 和 `latest` 作为标签。
+运行 **Docker · Base** 发布 `alemonbase`，工作流自动使用本次运行的 Git 提交 SHA 和 `latest` 作为标签。
 
-优先使用仓库 Secrets，手填的凭据可能保留在工作流运行记录中。勾选 `build_only` 可只验证镜像。基础镜像与应用镜像分别发布，推送前在 [Actions](../.github/workflows/) 核对仓库、命名空间、凭据和目标版本。
+优先使用仓库 Secrets，手填的凭据可能保留在工作流运行记录中。勾选 `build_only` 可只验证镜像。应用镜像由 **Docker · App** 单独发布，推送前在 [Actions](../.github/workflows/) 核对仓库、命名空间、凭据和目标版本。
 
 ```sh
 # 仅验证应用镜像

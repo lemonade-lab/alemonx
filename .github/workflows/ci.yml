@@ -1,4 +1,4 @@
-name: CI
+name: Release · Main
 
 on:
   push:
@@ -128,7 +128,7 @@ jobs:
 
   desktop:
     needs: verify
-    uses: ./.github/workflows/desktop.yml
+    uses: ./.github/workflows/desktop-release.yml
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

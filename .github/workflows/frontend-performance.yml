@@ -1,4 +1,4 @@
-name: Frontend performance
+name: Check · Frontend Performance
 
 on:
   pull_request:

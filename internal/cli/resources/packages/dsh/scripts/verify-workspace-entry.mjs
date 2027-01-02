@@ -7,6 +7,60 @@ const clientSource = await readFile(
   "utf8",
 );
 
+// Exercise the pinned gateway's caller-scoped RPC and the embedded callback.
+async function verifyLogin() {
+  const origin = "http://127.0.0.1:51234";
+  const window = {
+    location: { pathname: "/api/v1/browser/http/" + Buffer.from(origin).toString("base64url") + "/", origin: "https://cloud.example" },
+    parent: {}, atob, __ModuleLoader__: { load() {} },
+  };
+  const account = { get startSignIn() { return (...args) => [this, ...args]; } };
+  const input = {}, button = {}, status = {}, calls = [];
+  const section = {
+    dataset: {}, style: {},
+    querySelector: key => key === "input" ? input : key === "button" ? button : status,
+    remove() { this.isConnected = false; },
+  };
+  const document = {
+    createElement: () => section,
+    querySelectorAll: () => [{ getAttribute: () => "waiting", append(el) { el.isConnected = true; } }],
+  };
+  let change, dispose;
+  const install = vm.runInNewContext(clientSource + "\ninstallWebLogin", {
+    window, document, URL, URLSearchParams,
+    MutationObserver: class { observe() {} disconnect() {} },
+    fetch: async (path, options) => { calls.push([path, options.redirect]); return { status: 400 }; },
+  });
+  const original = Object.getOwnPropertyDescriptor(account, "startSignIn").get;
+  install({
+    get: () => account,
+    locale: { bind: () => () => "waiting" },
+    on: (_, listener) => { change = listener; return () => {}; },
+    effect: setup => { dispose = setup(); },
+  });
+  const client = Object.create(account);
+  assert.deepEqual(client.startSignIn({}, window.location.origin, "web"), [client, {}, origin, "web"]);
+  assert.equal(client.startSignIn({}, "native", "desktop")[2], "native");
+  change({ view: { attempt: { id: "test", phase: "waiting-browser" } } });
+  const submit = async value => {
+    input.value = value;
+    await section.onsubmit({ preventDefault() {} });
+    assert.equal(input.value, "");
+  };
+  await submit("https://example.com/oauth/callback?code=x&state=y");
+  await submit(origin + "/oauth/callback?code=x&state=y&state=z");
+  await submit(origin + "/oauth/callback?code=x");
+  assert.equal(calls.length, 0);
+  await submit(origin + "/oauth/callback?state=y&code=a%2Bb&extra=ignored");
+  assert.deepEqual(calls, [["/oauth/callback?code=a%2Bb&state=y", "manual"]]);
+  assert.equal(button.disabled, false);
+  change({ view: { attempt: null } });
+  assert.equal(section.isConnected, false);
+  dispose();
+  assert.equal(Object.getOwnPropertyDescriptor(account, "startSignIn").get, original);
+}
+await verifyLogin();
+
 function snapshot(value) {
   const listeners = new Set();
   return {
@@ -88,9 +142,16 @@ function client(
     },
     workspaces,
     sessions,
-    uiWorkspace: { openWorkspace, openSession: (id) => opened.push(id) },
+    uiWorkspace: {
+      openWorkspace(id) {
+        opened.push(id);
+        return openWorkspace(id);
+      },
+      openSession() { assert.fail("launch must not restore an old conversation"); },
+    },
   };
   factory().apply({
+    inject: () => {},
     get: (key) => services[key],
     effect: (setup) => effects.push(setup()),
     on: (name, listener) => {
@@ -141,12 +202,13 @@ const sessionState = {
   },
 };
 const restored = client(workspaceState, sessionState);
-assert.deepEqual(restored.opened, ["recent"]);
+await new Promise(setImmediate);
+assert.deepEqual(restored.opened, ["project"]);
 restored.sessions.list.notify();
 restored.events.get("connection/reset")();
 assert.deepEqual(
   restored.opened,
-  ["recent"],
+  ["project"],
   "reconnect must not override subsequent user navigation",
 );
 restored.dispose();
@@ -227,8 +289,27 @@ embedded.receive(["/wrong-origin"], { origin: "http://localhost:4242" });
 embedded.receive(["/wrong-source"], { source: {} });
 embedded.receive(["/robot-a", null, "", "/robot-a", "/robot-b"]);
 embedded.receive(["/robot-b", "/robot-c"]);
+await new Promise(setImmediate);
+// Changing the main session or starting a new one must not switch X's robot.
+const beforeSwitch = embedded.messages.length;
+embedded.workspaces.list.set({
+  ...workspaceState,
+  items: [
+    { workspaceId: "project", path: "/project", sessionIds: ["recent", "new"] },
+    { workspaceId: "other", path: "/robot-b", sessionIds: ["foreign"] },
+  ],
+});
+for (const id of ["foreign", "new", "foreign"]) {
+  embedded.sessions.list.set({
+    phase: "ready",
+    byId: { [id]: { id, retainedBy: { mainView: 1 } } },
+  });
+  embedded.events.get("connection/reset")();
+}
+assert.equal(embedded.messages.length, beforeSwitch);
+
 assert.deepEqual(embedded.imported, ["/robot-a", "/robot-b", "/robot-c"]);
-assert.deepEqual(embedded.opened, ["recent"], "importing folders must not switch the current session");
+assert.deepEqual(embedded.opened, ["project"], "importing folders must not switch the current session");
 embedded.receive(["/retry"]);
 await new Promise(setImmediate);
 embedded.receive(["/retry", "/robot-a"]);
@@ -306,5 +387,5 @@ await hostApply({
 });
 
 console.log(
-  "DSH workspace entry: project selection, recent session, archive exclusion, deduplication, reconnect, embedded directory import and disposal verified",
+  "DSH workspace entry: project selection, blank conversation, independent navigation, deduplication, reconnect, embedded directory import and disposal verified",
 );

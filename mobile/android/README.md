@@ -54,7 +54,7 @@ data/seed-backups 中留存。自建或改动过的项目需自行更新 ALemonJ
 [下载 Android ARM64 正式包](https://github.com/lemonade-lab/alemonx/releases/latest/download/ALemonX-release.apk) · [手动发版](https://github.com/lemonade-lab/alemonx/actions/workflows/android-release.yml)
 
 1. 先推送正式标签，等待主流程创建对应 Release。
-2. 在 Actions → Android Release → Run workflow 选择 `main`，在 `tag` 填入已有标签，例如 `v0.3.25`。
+2. 在 Actions → Release · Android → Run workflow 选择 `main`，在 `tag` 填入已有标签，例如 `v0.3.25`。
 3. 构建机检出该标签，按 `主版本 × 1000000 + 次版本 × 1000 + 补丁版本` 生成版本码，各段范围为 0–999。独立签名任务验证证书、包名、版本和对齐后上传 `ALemonX-release.apk` 与 `.sha256` 文件。已有同名 APK 时停止。
 
 构建依赖固定在 [v0.3.25 运行包](https://github.com/lemonade-lab/alemonx/releases/download/v0.3.25/alemonx-android-runtime-arm64.tar.zst)。更新运行包时同步更新 `runtime.lock`、工作流里的地址和 SHA-256。仓库 Secrets 使用 `ANDROID_KEYSTORE_BASE64`、`APP_RELEASE_KEY_ALIAS`、`APP_RELEASE_STORE_PASSWORD` 和 `APP_RELEASE_KEY_PASSWORD`。

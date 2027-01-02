@@ -1,4 +1,4 @@
-name: Docker alemonx push
+name: Docker · App
 
 on:
   workflow_dispatch:

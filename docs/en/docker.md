@@ -92,7 +92,7 @@ docker compose -f docker-compose.yml -f docker-compose.snowluma.yml up -d
 
 `alemonx-yunzai` layers QQ, Finder (its current upstream release only ships a Linux amd64 asset), LoadYunzai, TRSS-Yunzai, Miao, Genshin, and Guoba over the base ALemonX image. QQ and Finder use ALX's formal Release installation and verification flow; the Yunzai-related repositories retain their `.git` directories for in-workspace updates. On first start it copies the seed into the persistent `workspace/` directory without overwriting an existing bot, plugin configuration, or QQ login state.
 
-Run **Docker alemonx Yunzai push** separately. Set `base_image_ref` to the full application image reference, including its tag or digest. The workflow publishes `alemonx-yunzai` with the workflow commit SHA and `latest`.
+Run **Docker · Yunzai** separately. Set `base_image_ref` to the full application image reference, including its tag or digest. The workflow publishes `alemonx-yunzai` with the workflow commit SHA and `latest`.
 
 ```sh
 make docker-yunzai-build
@@ -130,9 +130,9 @@ To test unpublished code, `make docker-local-dev` builds the local base and appl
 
 ## Publishing and build boundary
 
-Run **Docker alemonbase push** to publish `alemonbase` with the workflow commit SHA and `latest`.
+Run **Docker · Base** to publish `alemonbase` with the workflow commit SHA and `latest`.
 
-Use `build_only` for validation without publishing. The base and app image workflows are separate. Before pushing, verify the registry, namespace, credentials and target version in [Actions](../../.github/workflows/).
+Use `build_only` for validation without publishing. Run **Docker · App** to publish the application image. Before pushing, verify the registry, namespace, credentials and target version in [Actions](../../.github/workflows/).
 
 ```sh
 # Validate the application image only

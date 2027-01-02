@@ -1,4 +1,4 @@
-name: Docker alemonx Yunzai push
+name: Docker · Yunzai
 
 on:
   workflow_dispatch:
