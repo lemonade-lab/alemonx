@@ -146,13 +146,21 @@ func (c *Checker) commonDependencies() Check {
 	}
 }
 
+// fc-list also exits successfully on an empty match.
+func fontconfigMatches(ctx context.Context, pattern string) bool {
+	path, err := exec.LookPath("fc-list")
+	if err != nil {
+		return false
+	}
+	list, err := exec.CommandContext(ctx, path, pattern, "file").Output()
+	return err == nil && len(bytes.TrimSpace(list)) != 0
+}
+
 func hasCJKFonts() bool {
-	if path, err := exec.LookPath("fc-list"); err == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		if exec.CommandContext(ctx, path, ":lang=zh").Run() == nil {
-			return true
-		}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if fontconfigMatches(ctx, ":lang=zh") {
+		return true
 	}
 	for _, pattern := range []string{
 		"/usr/share/fonts/noto-cjk/*",
@@ -449,6 +457,14 @@ func missingBrowserDependencies() []string {
 	defer cancel()
 	missing := make([]string, 0, len(groups))
 	for _, group := range groups {
+		// A relocated renderer can ship licensed fonts outside the distro
+		// package database. Verify all three metric-compatible families.
+		if len(group) == 1 && group[0] == "fonts-liberation" &&
+			fontconfigMatches(ctx, ":family=Liberation Sans") &&
+			fontconfigMatches(ctx, ":family=Liberation Serif") &&
+			fontconfigMatches(ctx, ":family=Liberation Mono") {
+			continue
+		}
 		installed := false
 		for _, pkg := range group {
 			if packageInstalled(ctx, manager, pkg) {

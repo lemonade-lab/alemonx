@@ -65,3 +65,24 @@ func TestGetReturnsErrorWithoutCache(t *testing.T) {
 		t.Fatal("uncached failure must return an error")
 	}
 }
+
+func TestHeaderVariantsStayIsolated(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(r.Header.Get("Authorization") + r.Header.Get("Accept")))
+	}))
+	defer server.Close()
+	for _, value := range []string{"A", "B", "A"} {
+		got, err := GetWithHeaders(server.Client(), server.URL, time.Hour, map[string]string{"Authorization": value, "Accept": "json"})
+		if err != nil || string(got.Body) != value+"json" {
+			t.Fatal("cache isolation", err)
+		}
+		got.Body[0] = 'X'
+	}
+	Evict(server.URL)
+	for _, value := range []string{"A", "B"} {
+		got, err := GetWithHeaders(server.Client(), server.URL, time.Hour, map[string]string{"Authorization": value, "Accept": "json"})
+		if err != nil || got.FromCache {
+			t.Fatal("eviction", err)
+		}
+	}
+}

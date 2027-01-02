@@ -1,12 +1,10 @@
-// Package httpcache keeps a small in-memory cache for remote metadata that the
-// workbench reads repeatedly (catalog markdown, README files, package.json,
-// release lists). It is the first line of defense against GitHub rate limits:
-// successful responses are cached with a TTL, and when a fresh fetch fails
-// (including 429/403 rate-limit responses), the most recent cached body is
-// returned so the UI keeps working instead of showing a network error.
+// Package httpcache caches complete metadata responses. Expired public
+// metadata can bridge transient upstream failures for up to an hour.
 package httpcache
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -24,14 +24,16 @@ const (
 )
 
 type entry struct {
+	url     string
 	body    []byte
 	status  int
 	expires time.Time
 }
 
 var (
-	mu    sync.Mutex
-	store = map[string]*entry{}
+	mu       sync.Mutex
+	store    = map[string]*entry{}
+	requests singleflight.Group
 )
 
 // Response is the result of a cached fetch. Stale is true when the fresh
@@ -51,13 +53,6 @@ func Get(client *http.Client, url string, ttl time.Duration) (Response, error) {
 
 // GetWithHeaders behaves like Get with extra request headers.
 func GetWithHeaders(client *http.Client, url string, ttl time.Duration, headers map[string]string) (Response, error) {
-	now := time.Now()
-	mu.Lock()
-	cached := store[url]
-	mu.Unlock()
-	if cached != nil && now.Before(cached.expires) {
-		return Response{Body: cached.body, Status: cached.status, FromCache: true}, nil
-	}
 	request, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return Response{}, err
@@ -71,15 +66,46 @@ func GetWithHeaders(client *http.Client, url string, ttl time.Duration, headers 
 			request.Header.Set(header, value)
 		}
 	}
+	// The effective headers include Accept and the resolved credential.
+	// Keep credentials out of both cache keys and diagnostics.
+	var encoded bytes.Buffer
+	if err := request.Header.Write(&encoded); err != nil {
+		return Response{}, err
+	}
+	key := fmt.Sprintf("%s:%x", url, sha256.Sum256(encoded.Bytes()))
+	mu.Lock()
+	cached := store[key]
+	mu.Unlock()
+	if cached != nil && time.Now().Before(cached.expires) {
+		return Response{Body: bytes.Clone(cached.body), Status: cached.status, FromCache: true}, nil
+	}
+	result, err, _ := requests.Do(fmt.Sprintf("%p:%d:%s", client, ttl, key), func() (any, error) {
+		return load(client, request, key, ttl, cached)
+	})
+	response := result.(Response)
+	response.Body = bytes.Clone(response.Body)
+	return response, err
+}
+
+func load(client *http.Client, request *http.Request, key string, ttl time.Duration, cached *entry) (Response, error) {
+	url := request.URL.String()
 	response, err := client.Do(request)
 	if err != nil {
-		if cached != nil {
+		if cached != nil && time.Since(cached.expires) < time.Hour && request.Header.Get("Authorization") == "" && request.Header.Get("Cookie") == "" {
 			return Response{Body: cached.body, Status: cached.status, FromCache: true, Stale: true}, nil
 		}
 		return Response{}, err
 	}
 	defer response.Body.Close()
-	body, readErr := io.ReadAll(io.LimitReader(response.Body, maxBodyBytes))
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, maxBodyBytes+1))
+	if len(body) > maxBodyBytes {
+		mu.Lock()
+		if store[key] == cached {
+			delete(store, key)
+		}
+		mu.Unlock()
+		return Response{Status: response.StatusCode}, fmt.Errorf("HTTP 响应超过 %d 字节上限", maxBodyBytes)
+	}
 	if response.StatusCode >= 200 && response.StatusCode < 300 && readErr == nil {
 		mu.Lock()
 		if len(store) >= maxEntries {
@@ -89,13 +115,21 @@ func GetWithHeaders(client *http.Client, url string, ttl time.Duration, headers 
 				}
 			}
 		}
-		if len(store) < maxEntries {
-			store[url] = &entry{body: body, status: response.StatusCode, expires: now.Add(ttl)}
+		if len(store) < maxEntries || store[key] != nil {
+			store[key] = &entry{body: body, status: response.StatusCode, url: url, expires: time.Now().Add(ttl)}
 		}
 		mu.Unlock()
 		return Response{Body: body, Status: response.StatusCode}, nil
 	}
-	if cached != nil {
+	// Only temporary upstream failures may use a bounded stale snapshot.
+	if response.StatusCode >= 400 && response.StatusCode < 500 && response.StatusCode != http.StatusTooManyRequests && response.StatusCode != http.StatusRequestTimeout {
+		mu.Lock()
+		if store[key] == cached {
+			delete(store, key)
+		}
+		mu.Unlock()
+	}
+	if cached != nil && time.Since(cached.expires) < time.Hour && request.Header.Get("Authorization") == "" && request.Header.Get("Cookie") == "" && (response.StatusCode >= 500 || response.StatusCode == 429 || response.StatusCode == 408 || (response.StatusCode >= 200 && response.StatusCode < 300 && readErr != nil)) {
 		return Response{Body: cached.body, Status: cached.status, FromCache: true, Stale: true}, nil
 	}
 	if readErr != nil {
@@ -182,5 +216,9 @@ func RemoveToken() error {
 func Evict(url string) {
 	mu.Lock()
 	defer mu.Unlock()
-	delete(store, url)
+	for k, item := range store {
+		if item.url == url {
+			delete(store, k)
+		}
+	}
 }

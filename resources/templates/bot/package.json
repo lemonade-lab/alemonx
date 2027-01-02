@@ -15,7 +15,7 @@
     "@alemonjs/onebot": "^2.1.26",
     "@alemonjs/qq-bot": "^2.1.66",
     "@types/node": "^22",
-    "alemonjs": "^2.2.1"
+    "alemonjs": "^2.2.9"
   },
   "dependencies": {
     "@alemonjs/db": "^0.0.28",

@@ -127,7 +127,9 @@ func TestDeviceFlowEndToEnd(t *testing.T) {
 		t.Fatalf("token file = %q, %v", data, err)
 	}
 	// Start without the in-memory login name or cached /user response.
-	cacheLogin("")
+	loginMu.Lock()
+	loginAt = time.Time{}
+	loginMu.Unlock()
 	httpcache.Evict(userURL)
 	status, err := Status()
 	if err != nil || !status.LoggedIn || status.Login != "octocat" {
@@ -252,5 +254,53 @@ func TestIdentityFlowUsesFreshGitHubIDWithoutStoringToken(t *testing.T) {
 	}
 	if result, _ := PollIdentityFlow(flow.FlowID, "binding:account-a"); result.Status != "expired" {
 		t.Fatal("completed flow was reusable")
+	}
+}
+
+func TestSwitchAccountDuringDelayedLookup(t *testing.T) {
+	isolateGitHubConfig(t)
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Header.Get("Authorization") {
+		case "Bearer A":
+			close(entered)
+			<-resume
+			fmt.Fprint(w, `{"login":"alice"}`)
+		case "Bearer B":
+			fmt.Fprint(w, `{"login":"bob"}`)
+		default:
+			w.WriteHeader(503)
+		}
+	}))
+	defer server.Close()
+	old := userURL
+	userURL = server.URL
+	defer func() { userURL = old }()
+	result := make(chan AuthStatus, 1)
+	go func() { a, _ := SaveManualToken("A"); result <- a }()
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		close(resume)
+		t.Fatal("missing identity request")
+	}
+	b, err := SaveManualToken("B")
+	close(resume)
+	late := <-result
+	if err != nil || b.Login != "bob" || late.Login == "alice" {
+		t.Fatal("stale account response", err)
+	}
+	if got, _ := Status(); got.Login != "bob" {
+		t.Fatal(got)
+	}
+	if err := Logout(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Status(); got.LoggedIn || got.Login != "" {
+		t.Fatal(got)
+	}
+	if got, err := SaveManualToken("offline"); err != nil || got.Login != "" {
+		t.Fatal(got, err)
 	}
 }

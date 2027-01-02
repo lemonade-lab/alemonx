@@ -8,6 +8,7 @@ package githubauth
 import (
 	"alemonx/internal/systemnetwork"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,8 @@ import (
 	"time"
 
 	"alemonx/internal/httpcache"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // Endpoints are package variables so tests can point them at local servers.
@@ -73,9 +76,12 @@ var (
 	flowsMu sync.Mutex
 	flows   = map[string]*deviceFlowState{}
 
-	loginMu    sync.Mutex
-	loginCache string
-	loginAt    time.Time
+	loginMu       sync.Mutex
+	loginCache    string
+	loginKey      [32]byte
+	loginEpoch    uint64
+	loginRequests singleflight.Group
+	loginAt       time.Time
 )
 
 // ClientID returns the registered OAuth App client id from
@@ -152,17 +158,7 @@ func clientIDPath() string {
 // Status reports whether a token is configured and, when possible, which
 // GitHub account it belongs to.
 func Status() (AuthStatus, error) {
-	_, token := httpcache.GitHubTokenHeader()
-	status := AuthStatus{LoggedIn: token != ""}
-	if status.LoggedIn {
-		status.Login = cachedLogin()
-		if status.Login == "" {
-			if login, err := fetchLogin(); err == nil {
-				status.Login = login
-				cacheLogin(login)
-			}
-		}
-	}
+	status := currentAccount()
 	status.ClientIDConfigured = ClientID() != ""
 	return status, nil
 }
@@ -301,15 +297,11 @@ func PollIdentityFlow(flowID, owner string) (PollResult, error) {
 		if owner != "" {
 			return fetchIdentity(response.AccessToken)
 		}
-		if err := httpcache.SaveToken(response.AccessToken); err != nil {
+		status, err := SaveManualToken(response.AccessToken)
+		if err != nil {
 			return PollResult{}, err
 		}
-		login := ""
-		if value, loginErr := fetchLogin(); loginErr == nil {
-			login = value
-			cacheLogin(value)
-		}
-		return PollResult{Status: "ok", Login: login}, nil
+		return PollResult{Status: "ok", Login: status.Login}, nil
 	case "authorization_pending":
 		return PollResult{Status: "pending", Interval: state.interval}, nil
 	case "slow_down":
@@ -335,57 +327,71 @@ func PollIdentityFlow(flowID, owner string) (PollResult, error) {
 // SaveManualToken persists a user-provided PAT, reusing the same storage as
 // Device Flow so every GitHub API request benefits from it.
 func SaveManualToken(token string) (AuthStatus, error) {
-	if err := httpcache.SaveToken(token); err != nil {
+	if err := changeCredential(func() error { return httpcache.SaveToken(token) }); err != nil {
 		return AuthStatus{}, err
 	}
-	login := ""
-	if value, err := fetchLogin(); err == nil {
-		login = value
-		cacheLogin(value)
-	}
-	return AuthStatus{LoggedIn: true, Login: login, ClientIDConfigured: ClientID() != ""}, nil
+	return Status()
 }
 
-// Logout removes the stored token and any cached account identity.
-func Logout() error {
-	loginMu.Lock()
-	loginCache = ""
-	loginAt = time.Time{}
-	loginMu.Unlock()
-	return httpcache.RemoveToken()
-}
+func Logout() error { return changeCredential(httpcache.RemoveToken) }
 
-func cachedLogin() string {
+func changeCredential(change func() error) error {
 	loginMu.Lock()
 	defer loginMu.Unlock()
-	if time.Since(loginAt) < time.Hour {
-		return loginCache
+	if err := change(); err != nil {
+		return err
 	}
-	return ""
+	loginEpoch++
+	loginCache = ""
+	loginAt = time.Time{}
+	return nil
 }
 
-func cacheLogin(login string) {
+// Never hold the credential lock across a network request. A late response
+// from an earlier account must not populate the current account's cache.
+func currentAccount() AuthStatus {
 	loginMu.Lock()
-	loginCache = login
-	loginAt = time.Now()
+	_, auth := httpcache.GitHubTokenHeader()
+	epoch := loginEpoch
+	key := sha256.Sum256([]byte(auth))
+	status := AuthStatus{LoggedIn: auth != ""}
+	if auth == "" || (loginKey == key && time.Since(loginAt) < time.Hour) {
+		if auth != "" {
+			status.Login = loginCache
+		}
+		loginMu.Unlock()
+		return status
+	}
 	loginMu.Unlock()
-}
-
-func fetchLogin() (string, error) {
-	client := systemnetwork.DefaultClient(10 * time.Second)
-	response, err := httpcache.GetWithHeaders(client, userURL, time.Hour, map[string]string{
-		"Accept": "application/vnd.github+json",
+	value, err, _ := loginRequests.Do(fmt.Sprintf("%d:%x", epoch, key), func() (any, error) {
+		req, err := http.NewRequest(http.MethodGet, userURL, nil)
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Authorization", auth)
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("User-Agent", "alemonx")
+		resp, err := systemnetwork.DefaultClient(10 * time.Second).Do(req)
+		if err != nil {
+			return "", err
+		}
+		defer resp.Body.Close()
+		var user struct{ Login string }
+		if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&user) != nil || user.Login == "" {
+			return "", errors.New("无法读取 GitHub 用户信息")
+		}
+		return user.Login, nil
 	})
-	if err != nil || response.Status != http.StatusOK {
-		return "", errors.New("无法读取 GitHub 用户信息")
+	loginMu.Lock()
+	defer loginMu.Unlock()
+	_, current := httpcache.GitHubTokenHeader()
+	status.LoggedIn = current != ""
+	if epoch != loginEpoch || current != auth || err != nil {
+		return status
 	}
-	var data struct {
-		Login string `json:"login"`
-	}
-	if err := json.Unmarshal(response.Body, &data); err != nil || data.Login == "" {
-		return "", errors.New("GitHub 用户信息无法识别")
-	}
-	return data.Login, nil
+	loginKey, loginCache, loginAt = key, value.(string), time.Now()
+	status.Login = loginCache
+	return status
 }
 
 func postForm(endpoint string, form url.Values) ([]byte, error) {
