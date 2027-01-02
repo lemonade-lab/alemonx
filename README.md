@@ -4,6 +4,8 @@
 
 [English](README.en.md) · 中文
 
+**Android ARM64 手机版** · [下载签名 APK](https://github.com/lemonade-lab/alemonx/releases/latest/download/ALemonX-release.apk) · [构建说明](mobile/android/README.md)
+
 [用户手册](docs/user-manual.md) · [构建规范](docs/build.md) · [一行安装](#一行安装) · [Docker 部署](docs/docker.md) · [命令行](docs/cli.md) · [MCP 文档](docs/mcp.md) · [系统插件开发](docs/plugin-development.md)
 
 ![ALemonX 工作台：多机器人项目管理、运行配置与 Agent 协作](docs/images/alemonx-workbench.png)

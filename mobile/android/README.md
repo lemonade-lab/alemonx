@@ -3,7 +3,7 @@
 在 X 仓库根目录执行 `./mobile/android/build.sh --run`。只构建时去掉
 `--run`。已有 APK 时用 `./mobile/android/run.sh` 重试安装并打开。
 手机需允许 USB 调试和 USB 安装，首次解压需约 3 GiB 可用空间。
-包名为 com.alemonjs.x.mobile，使用本机 Android 调试签名。
+包名为 `com.alemonjs.x.mobile`，默认构建使用本机调试签名。
 
 ## 全新检出
 
@@ -41,6 +41,16 @@ RUNTIME_ASSETS_URL 和 RUNTIME_ASSETS_SHA256，归档根目录应含 bin/ 和 bu
 预装 ALemonJS 2.2.9 支持工作台授权。仅升级指纹匹配、入口及依赖清单未改动且
 packages 为空的原始 2.2.1 离线模板。旧依赖、清单和锁文件在 Android 私有
 data/seed-backups 中留存。自建或改动过的项目需自行更新 ALemonJS 并重启机器人。
+
+## GitHub Release
+
+[下载 Android ARM64 正式包](https://github.com/lemonade-lab/alemonx/releases/latest/download/ALemonX-release.apk) · [手动发版](https://github.com/lemonade-lab/alemonx/actions/workflows/android-release.yml)
+
+1. 先推送正式标签，等待主流程创建对应 Release。
+2. 在 Actions → Android Release → Run workflow 选择 `main`，在 `tag` 填入已有标签，例如 `v0.3.25`。
+3. 构建机检出该标签，按 `主版本 × 1000000 + 次版本 × 1000 + 补丁版本` 生成版本码，各段范围为 0–999。独立签名任务验证证书、包名、版本和对齐后上传 `ALemonX-release.apk` 与 `.sha256` 文件。已有同名 APK 时停止。
+
+构建依赖固定在 [v0.3.25 运行包](https://github.com/lemonade-lab/alemonx/releases/download/v0.3.25/alemonx-android-runtime-arm64.tar.zst)。更新运行包时同步更新 `runtime.lock`、工作流里的地址和 SHA-256。仓库 Secrets 使用 `ANDROID_KEYSTORE_BASE64`、`APP_RELEASE_KEY_ALIAS`、`APP_RELEASE_STORE_PASSWORD` 和 `APP_RELEASE_KEY_PASSWORD`。
 
 ## 正式签名
 

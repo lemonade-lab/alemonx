@@ -1,0 +1,125 @@
+name: Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 已发布的正式标签，例如 v0.3.25
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  APK: ALemonX-release.apk
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Resolve existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]
+          gh release view "$TAG" --json isDraft,isPrerelease,assets > "$RUNNER_TEMP/release.json"
+          jq -e --arg apk "$APK" '(.isDraft or .isPrerelease | not) and all(.assets[]; .name != $apk)' "$RUNNER_TEMP/release.json"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools'
+      - name: Build ARM64 from the release tag
+        env:
+          RUNTIME_ASSETS_URL: https://github.com/${{ github.repository }}/releases/download/v0.3.25/alemonx-android-runtime-arm64.tar.zst
+          RUNTIME_ASSETS_SHA256: 48758b0e82cbbfb1bb74f5ad3858bcd345d472d81d0deed32bc8e72eaa41ae0d
+        run: |
+          set -euo pipefail
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          version = os.environ['TAG'][1:]
+          major, minor, patch = map(int, version.split('.'))
+          code = major * 1000000 + minor * 1000 + patch
+          manifest = Path('mobile/android/AndroidManifest.xml')
+          xml = manifest.read_text()
+          assert code > 0 and 'android:versionCode' not in xml
+          manifest.write_text(xml.replace('<manifest ', f'<manifest android:versionName="{version}" android:versionCode="{code}" ', 1))
+          PY
+          ./mobile/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-build
+          path: mobile/android/build/ALemonX.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+      - name: Sign and verify release certificate
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.APP_RELEASE_KEY_ALIAS }}
+          STORE_PASS: ${{ secrets.APP_RELEASE_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.APP_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          test -x "$tools/apksigner" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          key="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$APK" ALemonX.apk
+          "$tools/apksigner" verify --print-certs "$APK" > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: bfd56aaa1c1e7ecc1000a10d50684eb291269b06b20debf466073c2bfdb7a90a' cert.txt
+          "$tools/zipalign" -c -P 16 4 "$APK"
+          "$tools/aapt" dump badging "$APK" > package.txt
+          grep -F "package: name='com.alemonjs.x.mobile'" package.txt
+          grep -F "versionName='${TAG#v}'" package.txt
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Attach APK and checksum to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" "$APK" "$APK.sha256"
+          gh release view "$TAG" --json assets > release.json
+          for file in "$APK" "$APK.sha256"; do
+            digest=$(sha256sum "$file" | cut -d ' ' -f1)
+            jq -e --arg name "$file" --arg sha "sha256:$digest" \
+              'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $sha)' release.json
+          done
