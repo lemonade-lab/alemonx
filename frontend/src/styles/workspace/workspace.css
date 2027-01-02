@@ -15,7 +15,39 @@
   }
 }
 /* The phone drawer owns scrolling; desktop rail height limits must not clip it. */
+.workbench-mobile-navigation {
+  width: min(22rem, calc(100% - max(48px, env(safe-area-inset-right))));
+  padding-inline-start: env(safe-area-inset-left);
+}
+
+.workbench-drawer-backdrop {
+  overflow: hidden;
+  background: rgb(0 0 0 / 38%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workbench-drawer-backdrop {
+    animation: workbench-scrim-in 180ms ease-out;
+  }
+  .workbench-drawer-backdrop > .workbench-mobile-navigation {
+    animation: workbench-drawer-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes workbench-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes workbench-scrim-in {
+  from { background: transparent; }
+}
+
+.workbench-mobile-navigation > header {
+  min-height: calc(48px + env(safe-area-inset-top));
+}
 .workbench-mobile-navigation .project-rail {
+  flex: none;
   background: transparent;
   border: 0;
   max-height: none;

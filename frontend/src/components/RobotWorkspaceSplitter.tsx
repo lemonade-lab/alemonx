@@ -6,6 +6,11 @@ import { Modal } from './Modal'
 import { Button } from './Button'
 import { X } from './icons'
 
+const directoryTitles: Record<string, string> = {
+  机器人: '机器人目录',
+  引导流程: '步骤目录'
+}
+
 const listLimits = { min: 17, max: 35, initial: 20 }
 
 export function RobotWorkspaceSplitter({
@@ -28,6 +33,7 @@ export function RobotWorkspaceSplitter({
   onCloseMobilePanel?: () => void
 }) {
   const isCompact = useIsMobileViewport()
+  const directoryTitle = directoryTitles[listTitle] ?? listTitle
   const [listPreference, setListPreference] = useNavigationState(
     'workbench.splitter',
     ['list'],
@@ -67,17 +73,20 @@ export function RobotWorkspaceSplitter({
             (mobilePanel === 'robot' && Boolean(controls))
           }
           onClose={onCloseMobilePanel}
+          onBackdropClick={onCloseMobilePanel}
           ariaLabel={
             mobilePanel === 'projects' ? `${listTitle}导航` : '机器人功能导航'
           }
           className={
-            mobilePanel === 'projects' ? 'justify-start!' : 'justify-end!'
+            mobilePanel === 'projects'
+              ? 'workbench-drawer-backdrop justify-start!'
+              : 'justify-end!'
           }
         >
-          <section className="workbench-mobile-navigation flex h-dvh w-[min(24rem,100%)] min-w-0 flex-col bg-(--theme-surface-panel) text-(--theme-text-strong) shadow-xl">
+          <section className="workbench-mobile-navigation flex h-full min-w-0 flex-col bg-(--theme-surface-panel) text-(--theme-text-strong) shadow-xl">
             <header className="flex shrink-0 items-center justify-between gap-2 border-b border-(--theme-border-default) px-3 pt-[env(safe-area-inset-top)]">
               <h2 className="m-0 text-base font-semibold">
-                {mobilePanel === 'projects' ? listTitle : '机器人功能'}
+                {mobilePanel === 'projects' ? directoryTitle : '机器人功能'}
               </h2>
               <Button
                 variant="icon"
@@ -87,7 +96,7 @@ export function RobotWorkspaceSplitter({
                 <X className="size-5" />
               </Button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
               {mobilePanel === 'projects' ? list : controls}
             </div>
           </section>

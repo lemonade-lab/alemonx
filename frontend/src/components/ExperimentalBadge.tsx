@@ -16,7 +16,7 @@ export function ExperimentalBadge({
         className
       )}
     >
-      实验版
+      实验性
     </span>
   )
 }

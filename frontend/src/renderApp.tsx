@@ -8,6 +8,7 @@ import { AuthGate } from './components/AuthControl'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { restoreStore } from './store/guideStore'
 import { WorkbenchHeader } from './components/WorkbenchHeader'
+import { isMobileDevice } from './hooks/useIsMobileViewport'
 import { desktopPlatform } from './components/nativeWindow'
 import {
   auxiliaryName,
@@ -22,6 +23,7 @@ const LazyRouter = lazy(() =>
 const LazyWorkbench = lazy(loadWorkbench)
 const LazyAuxiliaryWindow = lazy(loadAuxiliaryWindow)
 
+if (isMobileDevice()) document.documentElement.dataset.mobileDevice = 'true'
 if (desktopPlatform) {
   document.documentElement.dataset.nativeDesktop = desktopPlatform
   window.addEventListener('storage', event => {

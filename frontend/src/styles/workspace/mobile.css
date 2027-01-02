@@ -31,26 +31,6 @@
     min-height: 40px;
   }
 
-  [data-sidebar-window-body] {
-    padding-bottom: max(24px, env(safe-area-inset-bottom));
-    padding-left: max(16px, env(safe-area-inset-left));
-    padding-right: max(16px, env(safe-area-inset-right));
-  }
-
-  [data-sidebar-window-shell] {
-    min-width: 0;
-  }
-
-  [data-sidebar-window-sidebar] {
-    padding-bottom: 10px;
-    padding-top: 10px;
-  }
-
-  [data-sidebar-window-nav] > button,
-  [data-sidebar-window-side-actions] button {
-    min-height: 44px;
-  }
-
   .topbar-popover,
   .environment-panel,
   .operation-tasks-popover,
@@ -248,7 +228,7 @@
     max-height: 40vh;
     min-width: 0;
     overflow-x: hidden;
-    overflow-y: overlay;
+    overflow-y: auto;
   }
 }
 .workbench-tools-menu {

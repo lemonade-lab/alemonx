@@ -1,0 +1,217 @@
+/* Match the main workbench rail. Long page names wrap, but the content pane
+ * never has to move sideways to reach navigation or a page action. */
+[data-rail-short] {
+  display: none;
+}
+
+[data-mobile-device] {
+  --mobile-window-rail: 1;
+}
+
+@container desktop-window (max-width: 759px) or style(--mobile-window-rail: 1) {
+  [data-rail-full] {
+    display: none;
+  }
+
+  [data-rail-short] {
+    display: inline;
+  }
+
+  [data-sidebar-window-shell] {
+    --window-rail-width: 3rem;
+    grid-template-columns: var(--window-rail-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  /* Hide the rail when a page has no destinations or actions. */
+  [data-sidebar-window-shell]:has([data-sidebar-window-section-nav]:empty):not(
+      :has(
+        [data-sidebar-window-nav],
+        [data-sidebar-window-footer],
+        [data-sidebar-window-actions]:not(:empty)
+      )
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+    [data-sidebar-window-sidebar] {
+      display: none;
+    }
+  }
+
+  [data-sidebar-window-shell] > section {
+    min-width: 0;
+  }
+
+  [data-sidebar-window-shell] [data-sidebar-window-sidebar] {
+    background-color: var(--theme-surface-rail);
+    border: 0;
+    gap: 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  [data-window-rail-links] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 8px 2px;
+    scrollbar-width: none;
+    touch-action: pan-y;
+    scroll-padding-block: 8px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  [data-window-rail-links]::-webkit-scrollbar {
+    display: none;
+  }
+
+  [data-window-rail-links] > div {
+    flex: none;
+    min-width: 0;
+  }
+
+  [data-sidebar-window-subnav] {
+    padding-top: 8px;
+  }
+  [data-sidebar-window-subnav] > [role='presentation'] {
+    display: none;
+  }
+
+  [data-sidebar-window-sidebar]
+    :is(
+      [data-sidebar-window-section-nav],
+      [data-sidebar-window-nav],
+      [data-sidebar-window-subnav],
+      [data-sidebar-window-side-actions]
+    )
+    button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: var(--radius-control, 8px);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    touch-action: manipulation;
+  }
+
+  [data-sidebar-window-sidebar] button > svg {
+    flex: none;
+    margin: 0;
+    width: 16px;
+    height: 16px;
+  }
+
+  [data-window-rail-links]
+    button:is([aria-selected='true'], [aria-current='page']) {
+    background: var(--theme-accent-soft);
+    color: var(--theme-accent-text);
+    font-weight: 650;
+  }
+
+  [data-sidebar-window-sidebar] button:focus-visible {
+    outline: 2px solid var(--theme-accent);
+    outline-offset: -2px;
+  }
+  [data-sidebar-window-sidebar] button:active:not(:disabled) {
+    background-color: var(--theme-surface-active);
+  }
+
+  [data-sidebar-window-side-actions] {
+    flex: none;
+    padding: 8px 2px max(8px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--theme-border-default);
+  }
+
+  [data-sidebar-window-actions]:empty {
+    display: none;
+  }
+
+  [data-sidebar-window-actions] .sidebar-window-action {
+    text-wrap: balance;
+    line-height: 1.35;
+  }
+
+  [data-sidebar-window-actions]
+    > button[aria-label]:has(> svg:only-child)::after {
+    content: attr(aria-label);
+  }
+}
+
+@media (max-width: 700px) {
+  .floating-window:has([data-sidebar-window-shell]) {
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+.floating-window:has(> .floating-window-header .window-back) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Paint the panel only below the phone title bar. */
+.floating-window > .floating-window-header:has(.window-back) + :where(*) {
+  background-color: var(--theme-surface-panel);
+}
+
+.floating-window .floating-window-header:has(.window-back) {
+  position: relative;
+  isolation: isolate;
+  color: var(--theme-text-primary);
+  min-height: 44px;
+  margin: calc(env(safe-area-inset-top) + 6px)
+    calc(env(safe-area-inset-right) + 10px) 6px
+    calc(env(safe-area-inset-left) + 10px);
+  padding: 0 12px 0 0;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+}
+
+.floating-window-header:has(.window-back)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 999px;
+  background: var(--theme-surface-raised);
+}
+
+.floating-window-header:has(.window-back) > div:first-child {
+  gap: 2px;
+}
+
+.floating-window-header .window-back {
+  color: inherit;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+.floating-window-header .window-back:focus-visible {
+  outline-offset: -3px;
+}
+.floating-window-header:has(.window-back) strong {
+  font-size: 14px;
+}

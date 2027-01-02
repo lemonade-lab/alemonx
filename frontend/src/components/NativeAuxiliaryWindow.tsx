@@ -1,5 +1,5 @@
 import '../styles/workbench.css'
-import { invalidate } from '../store/queryClient'
+import { createTaskRefresh, invalidate } from '../store/queryClient'
 import { useWorkbench } from '../store/guideStore'
 import { DeferredPanel } from './DeferredPanel'
 import { lazy, useEffect } from 'react'
@@ -8,7 +8,7 @@ import { setDataTab } from '../store/dataStore'
 import { AppSettingsPanel } from './AppSettingsPanel'
 import { SidebarWindow } from './SidebarWindow'
 import { dataNavigation } from './data/dataNavigation'
-import type { AuxiliaryWindowName } from './nativeWindow'
+import { markNativeRuntimeReady, type AuxiliaryWindowName } from './nativeWindow'
 
 const NativeRobotWindow = lazy(() =>
   import('./Dashboard').then(module => ({ default: module.NativeRobotWindow }))
@@ -42,11 +42,18 @@ export function NativeAuxiliaryWindow({ name }: { name: AuxiliaryWindowName }) {
   }, [name, title])
 
   useEffect(() => {
+    const taskRefresh = createTaskRefresh()
     const channel = new BroadcastChannel('alx-events')
     channel.onmessage = ({ data }) => {
       if (data?.type !== 'event') return
       const { topic, type } = data.envelope ?? {}
-      if (topic === 'robot' && type === 'task') invalidate(['OperationTasks'])
+      if (topic === 'robot' && type === 'task') taskRefresh.schedule()
+      if (
+        type === 'system.cursor-expired' ||
+        type === 'system.store-recovered'
+      ) {
+        invalidate(['OperationTasks', 'SetupPlugins', 'SetupUpdate'])
+      }
       if (topic === 'plugins') invalidate(['SetupPlugins'])
       if (topic === 'ops' || type === 'system.store-recovered')
         window.dispatchEvent(new Event('alx:ops-changed'))
@@ -55,7 +62,11 @@ export function NativeAuxiliaryWindow({ name }: { name: AuxiliaryWindowName }) {
         new CustomEvent('alx:unified-event', { detail: data.envelope })
       )
     }
-    return () => channel.close()
+    markNativeRuntimeReady()
+    return () => {
+      taskRefresh.dispose()
+      channel.close()
+    }
   }, [])
 
   if (name !== 'settings' && name !== 'data')

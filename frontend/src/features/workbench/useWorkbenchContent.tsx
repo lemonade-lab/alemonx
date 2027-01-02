@@ -930,9 +930,9 @@ export function useWorkbenchContent(
                 : setWorkbarCollapsed(value => !value)
             }
             aria-label={workbarToggleLabel}
-            aria-pressed={
-              isCompact ? mobilePanel === 'projects' : !workbarCollapsed
-            }
+            aria-expanded={isCompact ? mobilePanel === 'projects' : undefined}
+            aria-haspopup={isCompact ? 'dialog' : undefined}
+            aria-pressed={isCompact ? undefined : !workbarCollapsed}
             title={workbarToggleLabel}
           >
             {isCompact || workbarCollapsed ? (

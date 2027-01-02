@@ -2,7 +2,16 @@ import { Button } from './Button'
 import { TextInput } from './ui/fields'
 import { useWorkbench } from '../store/guideStore'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Globe2, Plus, RefreshCw, Search, X } from './icons'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Globe2,
+  Plus,
+  RefreshCw,
+  Search,
+  X
+} from './icons'
+import { useIsPhoneViewport } from '../hooks/useIsPadViewport'
 import { DesktopWindow } from './DesktopWindow'
 import meLogo from '../assets/images/me.png'
 import { recordBrowserSite } from '../store/browserRecentStore'
@@ -155,8 +164,9 @@ export function MiniBrowserWindow({
   onActivate: () => void
   onCommandConsumed: (id: string) => void
 }) {
-
-  const recentSites = useWorkbench((state: RootState) => state.browserRecent.sites)
+  const recentSites = useWorkbench(
+    (state: RootState) => state.browserRecent.sites
+  )
   const [homeQuery, setHomeQuery] = useState('')
   // Directly opening the browser gets one blank tab. A concrete navigation is
   // itself the first tab, so service and plugin launches never leave a spare
@@ -528,18 +538,10 @@ export function MiniBrowserWindow({
     }
     if (command.kind === 'open' && command.url) {
       if (command.source === 'workbench') {
-        openWorkbenchPage(
-          command.url,
-          command.newTab === true,
-          command.tabID
-        )
+        openWorkbenchPage(command.url, command.newTab === true, command.tabID)
         return
       }
-      void navigate(
-        command.url,
-        command.newTab === true,
-        command.tabID
-      )
+      void navigate(command.url, command.newTab === true, command.tabID)
     }
   })
   useEffect(() => {
@@ -560,7 +562,8 @@ export function MiniBrowserWindow({
         data?.source !== 'alx-browser' ||
         typeof data.url !== 'string' ||
         !data.url
-      ) return
+      )
+        return
       const sourceTab = tabs.find(
         tab => frameRefs.current.get(tab.id)?.contentWindow === event.source
       )
@@ -614,6 +617,11 @@ export function MiniBrowserWindow({
     }, 800)
     return () => window.clearInterval(timer)
   }, [tabs])
+  const phone = useIsPhoneViewport()
+  const activeLink = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeLink.current?.scrollIntoView({ block: 'nearest' })
+  }, [activeTabID, phone, minimized])
   const openHomeTab = () => {
     const homeTab = createBrowserHomeTab()
     setTabs(current => [...current, homeTab])
@@ -633,7 +641,7 @@ export function MiniBrowserWindow({
         <Globe2 className="size-4 shrink-0 text-brand-600 dark:text-brand-200" />
       }
       headerLeft={
-        tabs.length > 0 ? (
+        !phone && tabs.length > 0 ? (
           <div className="flex w-full items-center gap-1 overflow-x-auto py-1">
             {tabs.map(tab => (
               <div
@@ -658,7 +666,9 @@ export function MiniBrowserWindow({
                 </button>
               </div>
             ))}
-            <Button variant="icon" size="inherit"
+            <Button
+              variant="icon"
+              size="inherit"
               className="size-8 shrink-0 p-0"
               type="button"
               onClick={openHomeTab}
@@ -687,165 +697,278 @@ export function MiniBrowserWindow({
       width={1020}
       height={700}
     >
-      <section className="mini-browser grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] bg-slate-50 dark:bg-slate-900">
-        <div className="min-w-0" hidden={!pageURL}>
-          <form
-            className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
-            onSubmit={event => {
-              event.preventDefault()
-              void navigate()
-            }}
+      <div
+        className={
+          phone
+            ? 'grid h-full min-h-0 w-full grid-cols-[3rem_minmax(0,1fr)]'
+            : 'contents'
+        }
+        data-sidebar-window-shell={phone || undefined}
+      >
+        {phone && (
+          <aside
+            data-sidebar-window-sidebar
+            aria-label="网页标签"
+            className="flex min-h-0 flex-col"
           >
-            <Button variant="icon" size="inherit"
-              className="size-8 shrink-0 p-0"
-              type="button"
-              onClick={() => navigateHistory(-1)}
-              disabled={historyIndex <= 0}
-              aria-label="后退"
-              title="后退"
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
-            <Button variant="icon" size="inherit"
-              className="size-8 shrink-0 p-0"
-              type="button"
-              onClick={() => navigateHistory(1)}
-              disabled={historyIndex >= history.length - 1}
-              aria-label="前进"
-              title="前进"
-            >
-              <ArrowRight className="size-4" />
-            </Button>
-            <Button variant="icon" size="inherit"
-              className="size-8 shrink-0 p-0"
-              type="button"
-              onClick={() =>
-                updateActiveTab(tab => ({
-                  ...tab,
-                  frameKey: tab.frameKey + 1
-                }))
-              }
-              aria-label="刷新"
-              title="刷新"
-            >
-              <RefreshCw className="size-4" />
-            </Button>
-            <TextInput
-              className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              placeholder="输入网址或搜索内容"
-              aria-label="网址或搜索内容"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <button
-              className="icon-button size-8 shrink-0 p-0"
-              type="submit"
-              aria-label="前往"
-              title="前往"
-            >
-              <Search className="size-4" />
-            </button>
-          </form>
-          {pageURL && error && (
-            <p className="m-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-700 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-300">
-              {error}
-            </p>
-          )}
-        </div>
-        <div className="relative row-start-2 min-h-0 overflow-hidden">
-          {tabs
-            .filter(tab => tab.pageURL)
-            .map(tab => (
-              <iframe
-                key={`${tab.id}:${tab.frameKey}`}
-                ref={node => {
-                  if (node) frameRefs.current.set(tab.id, node)
-                  else frameRefs.current.delete(tab.id)
-                }}
-                className={`absolute inset-0 h-full w-full border-0 bg-white ${tab.id === activeTabID ? '' : 'invisible pointer-events-none'}`}
-                name={`alx-browser-tab:${tab.id}`}
-                src={tab.pageURL}
-                title={tab.query || '迷你浏览器页面'}
-                referrerPolicy={
-                  tab.pageURL.startsWith(browserProxyMount)
-                    ? 'strict-origin-when-cross-origin'
-                    : 'no-referrer'
-                }
-                onLoad={() => syncFrameNavigation(tab.id)}
-              />
-            ))}
-          {!pageURL && (
-            <div className="grid h-full place-items-center overflow-y-auto bg-white p-4 sm:p-8 dark:bg-slate-900">
-              <form
-                className="grid w-full max-w-2xl gap-7"
-                onSubmit={event => {
-                  event.preventDefault()
-                  navigate()
-                }}
+            <div data-window-rail-links>
+              <div
+                data-sidebar-window-section-nav
+                className="grid grid-cols-1 gap-1"
               >
-                <img
-                  className="mx-auto h-auto w-52 max-w-[62%] dark:brightness-125"
-                  src={meLogo}
-                  alt="Alemon"
-                />
-                <div className="flex items-center rounded-full border border-slate-300 bg-white px-4 shadow-sm transition-shadow focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100 dark:border-slate-600 dark:bg-slate-800 dark:focus-within:ring-brand-900/40">
-                  <Plus className="mr-3 size-5 shrink-0 text-slate-700 dark:text-slate-300" />
-                  <TextInput
-                    className="h-12 min-w-0 flex-1 bg-transparent text-base text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
-                    value={query}
-                    onChange={event => setQuery(event.target.value)}
-                    placeholder="搜索、输入网址或端口号"
-                    aria-label="搜索或输入网址"
-                    autoComplete="off"
-                    autoFocus
-                    spellCheck={false}
-                  />
-                  <button
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
-                    type="submit"
-                    aria-label="搜索或前往网址"
-                    title="搜索或前往网址"
-                  >
-                    <Search className="size-4" />
-                  </button>
-                </div>
-                {error && (
-                  <p className="m-0 text-center text-xs text-amber-700 dark:text-amber-300">
-                    {error}
-                  </p>
-                )}
-                {recentSites.length > 0 && (
-                  <section aria-label="近期打开" className="grid min-w-0 gap-2">
-                    <h2 className="m-0 px-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                      近期打开
-                    </h2>
-                    <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3">
-                      {recentSites.map(site => {
-                        const hostname = new URL(site).host
-                        return (
-                          <li key={site} className="min-w-0">
-                            <button
-                              type="button"
-                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-200 dark:hover:bg-slate-800"
-                              title={site}
-                              onClick={() => void navigate(site)}
-                            >
-                              <Globe2 aria-hidden="true" className="size-4 shrink-0 text-slate-500 dark:text-slate-400" />
-                              <span className="truncate">{hostname}</span>
-                            </button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </section>
-                )}
-              </form>
+                {tabs.map((tab, index) => {
+                  const name = tab.title || tab.query || '新标签页'
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      title={name}
+                      aria-label={`${index + 1} · ${name}`}
+                      ref={tab.id === activeTabID ? activeLink : undefined}
+                      aria-current={tab.id === activeTabID ? 'page' : undefined}
+                      onClick={() => setActiveTabID(tab.id)}
+                    >
+                      <span className="flex items-center gap-0.5 tabular-nums">
+                        <Globe2 className="size-4" aria-hidden="true" />
+                        {index + 1}
+                      </span>
+                      <span className="max-w-full truncate text-[10px]">
+                        {tab.title ||
+                          (tab.query
+                            ? tab.query.replace(/^https?:\/\//, '')
+                            : '新页')}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          )}
-        </div>
-      </section>
+            <div data-sidebar-window-side-actions className="grid gap-1">
+              {pageURL && (
+                <>
+                  <Button
+                    variant="icon"
+                    size="inherit"
+                    className="size-8 shrink-0 p-0"
+                    type="button"
+                    onClick={() => navigateHistory(-1)}
+                    disabled={historyIndex <= 0}
+                    aria-label="后退"
+                    title="后退"
+                  >
+                    <ArrowLeft />
+                    后退
+                  </Button>
+                  <Button
+                    variant="icon"
+                    size="inherit"
+                    className="size-8 shrink-0 p-0"
+                    type="button"
+                    onClick={() => navigateHistory(1)}
+                    disabled={historyIndex >= history.length - 1}
+                    aria-label="前进"
+                    title="前进"
+                  >
+                    <ArrowRight />
+                    前进
+                  </Button>
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="新建标签页"
+                onClick={openHomeTab}
+              >
+                <Plus />
+                新建
+              </button>
+              <button
+                type="button"
+                aria-label="关闭标签页"
+                onClick={() => closeTab(activeTabID)}
+              >
+                <X />
+                关闭
+              </button>
+            </div>
+          </aside>
+        )}
+        <section className="mini-browser grid min-w-0 min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] bg-slate-50 dark:bg-slate-900">
+          <div className="min-w-0" hidden={!pageURL}>
+            <form
+              className="max-md:gap-0 max-md:px-1 max-md:py-1 max-md:[&>button]:size-11 flex shrink-0 items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              onSubmit={event => {
+                event.preventDefault()
+                void navigate()
+              }}
+            >
+              {!phone && (
+                <>
+                  <Button
+                    variant="icon"
+                    size="inherit"
+                    className="size-8 shrink-0 p-0"
+                    type="button"
+                    onClick={() => navigateHistory(-1)}
+                    disabled={historyIndex <= 0}
+                    aria-label="后退"
+                    title="后退"
+                  >
+                    <ArrowLeft className="size-4" />
+                  </Button>
+                  <Button
+                    variant="icon"
+                    size="inherit"
+                    className="size-8 shrink-0 p-0"
+                    type="button"
+                    onClick={() => navigateHistory(1)}
+                    disabled={historyIndex >= history.length - 1}
+                    aria-label="前进"
+                    title="前进"
+                  >
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="icon"
+                size="inherit"
+                className="size-8 shrink-0 p-0"
+                type="button"
+                onClick={() =>
+                  updateActiveTab(tab => ({
+                    ...tab,
+                    frameKey: tab.frameKey + 1
+                  }))
+                }
+                aria-label="刷新"
+                title="刷新"
+              >
+                <RefreshCw className="size-4" />
+              </Button>
+              <TextInput
+                className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                placeholder="输入网址或搜索内容"
+                aria-label="网址或搜索内容"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button
+                className="icon-button size-8 shrink-0 p-0"
+                type="submit"
+                aria-label="前往"
+                title="前往"
+              >
+                <Search className="size-4" />
+              </button>
+            </form>
+            {pageURL && error && (
+              <p className="m-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-700 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-300">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="relative row-start-2 min-h-0 overflow-hidden">
+            {tabs
+              .filter(tab => tab.pageURL)
+              .map(tab => (
+                <iframe
+                  key={`${tab.id}:${tab.frameKey}`}
+                  ref={node => {
+                    if (node) frameRefs.current.set(tab.id, node)
+                    else frameRefs.current.delete(tab.id)
+                  }}
+                  className={`absolute inset-0 h-full w-full border-0 bg-white ${tab.id === activeTabID ? '' : 'invisible pointer-events-none'}`}
+                  name={`alx-browser-tab:${tab.id}`}
+                  src={tab.pageURL}
+                  title={tab.query || '迷你浏览器页面'}
+                  referrerPolicy={
+                    tab.pageURL.startsWith(browserProxyMount)
+                      ? 'strict-origin-when-cross-origin'
+                      : 'no-referrer'
+                  }
+                  onLoad={() => syncFrameNavigation(tab.id)}
+                />
+              ))}
+            {!pageURL && (
+              <div className="grid h-full place-items-center overflow-y-auto bg-white p-4 sm:p-8 dark:bg-slate-900">
+                <form
+                  className="grid w-full min-w-0 max-w-2xl gap-7"
+                  onSubmit={event => {
+                    event.preventDefault()
+                    navigate()
+                  }}
+                >
+                  <img
+                    className="mx-auto h-auto w-52 max-w-[62%] dark:brightness-125"
+                    src={meLogo}
+                    alt="Alemon"
+                  />
+                  <div className="flex items-center rounded-full border border-slate-300 bg-white px-4 shadow-sm transition-shadow focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100 dark:border-slate-600 dark:bg-slate-800 dark:focus-within:ring-brand-900/40">
+                    <Plus className="mr-3 size-5 max-md:hidden shrink-0 text-slate-700 dark:text-slate-300" />
+                    <TextInput
+                      className="h-12 min-w-0 flex-1 bg-transparent! text-base text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
+                      value={query}
+                      onChange={event => setQuery(event.target.value)}
+                      placeholder="搜索、输入网址或端口号"
+                      aria-label="搜索或输入网址"
+                      autoComplete="off"
+                      autoFocus
+                      spellCheck={false}
+                    />
+                    <button
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+                      type="submit"
+                      aria-label="搜索或前往网址"
+                      title="搜索或前往网址"
+                    >
+                      <Search className="size-4" />
+                    </button>
+                  </div>
+                  {error && (
+                    <p className="m-0 text-center text-xs text-amber-700 dark:text-amber-300">
+                      {error}
+                    </p>
+                  )}
+                  {recentSites.length > 0 && (
+                    <section
+                      aria-label="近期打开"
+                      className="grid min-w-0 gap-2"
+                    >
+                      <h2 className="m-0 px-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                        近期打开
+                      </h2>
+                      <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3">
+                        {recentSites.map(site => {
+                          const hostname = new URL(site).host
+                          return (
+                            <li key={site} className="min-w-0">
+                              <button
+                                type="button"
+                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-200 dark:hover:bg-slate-800"
+                                title={site}
+                                onClick={() => void navigate(site)}
+                              >
+                                <Globe2
+                                  aria-hidden="true"
+                                  className="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+                                />
+                                <span className="truncate">{hostname}</span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </section>
+                  )}
+                </form>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
     </DesktopWindow>
   )
 }

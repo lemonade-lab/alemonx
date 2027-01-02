@@ -173,6 +173,13 @@ for (const viewport of [
     const projects = page.getByRole('button', { name: '打开机器人导航' })
     await projects.click()
     const list = page.getByRole('dialog', { name: '机器人导航' })
+    const panel = list.locator('.workbench-mobile-navigation')
+    await expect(panel.getByRole('heading', { name: '机器人目录' })).toBeVisible()
+    await expect.poll(() => panel.evaluate(node => node.getBoundingClientRect().left)).toBe(0)
+    expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(viewport.width - 48)
+    await page.mouse.click(viewport.width - 16, 90)
+    await expect(list).toBeHidden()
+    await projects.click()
     const robotPanel = list.getByRole('complementary')
     const robot = robotPanel.getByText('phone-bot', { exact: true })
     await expect(list.getByRole('tablist')).toHaveCount(0)
@@ -254,3 +261,34 @@ for (const viewport of [
     })
   })
 }
+
+test('mobile host keeps the left drawer on wide screens and rotation', async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 ALemonXMobile/1.0',
+    viewport: { width: 1180, height: 720 },
+    reducedMotion: 'reduce'
+  })
+  try {
+    const page = await context.newPage()
+    await page.goto('/guide/install/step/1')
+    const trigger = page.getByRole('button', { name: '打开引导流程' })
+    await trigger.click()
+    const dialog = page.getByRole('dialog', { name: '引导流程导航' })
+    const panel = dialog.locator('.workbench-mobile-navigation')
+    await expect(panel).toHaveCSS('animation-name', 'none')
+    await expect(panel.getByRole('heading', { name: '步骤目录' })).toBeVisible()
+    expect((await panel.boundingBox())!.x).toBe(0)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await dialog.getByRole('button', { name: '环境检查' }).click()
+    await expect(dialog).toBeHidden()
+    await page.setViewportSize({ width: 1180, height: 720 })
+    await expect(trigger).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})

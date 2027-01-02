@@ -219,7 +219,7 @@ button > svg,
   align-content: start;
   gap: 12px;
   min-height: 0;
-  overflow: overlay;
+  overflow: auto;
   padding: 14px 16px 18px;
 }
 .git-tab-panel {

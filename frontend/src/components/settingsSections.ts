@@ -29,7 +29,7 @@ export const settingsSections: readonly SidebarWindowItem<SettingsSection>[] = [
   { id: 'auth', label: '认证', icon: KeyRound },
   { id: 'accounts', label: '账户', icon: UsersRound },
   { id: 'github', label: 'GitHub', icon: GithubMark },
-  { id: 'ssh', label: 'SSH 管理', icon: Terminal },
+  { id: 'ssh', label: 'SSH 管理', compactLabel: 'SSH', icon: Terminal },
   { id: 'mcp', label: 'MCP', icon: Cable },
   { id: 'network', label: '网络', icon: Network },
   { id: 'update', label: '更新', icon: RefreshCw },

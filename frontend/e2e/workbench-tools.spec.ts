@@ -125,7 +125,7 @@ test('desktop tool rail opens independent native windows', async ({ page }) => {
   await page.goto('/dashboard/robot')
   const tools = page.getByRole('navigation', { name: '工作台工具' })
   await expect(tools.getByRole('button', { name: '数据', exact: true }))
-    .toHaveAccessibleDescription('实验版')
+    .toHaveAccessibleDescription('实验性')
   await expect(tools.getByRole('button', { name: '浏览', exact: true }))
     .toHaveAccessibleDescription('')
   for (const [label, destination] of [
@@ -708,12 +708,12 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(menu.getByRole('button', { name: '打开运维' })).toHaveCount(0)
   for (const name of ['运行', '打开插件测试台']) {
     const entry = menu.getByRole('button', { name, exact: true })
-    await expect(entry).toHaveAccessibleDescription('实验版')
-    await expect(entry.getByText('实验版', { exact: true })).toBeVisible()
+    await expect(entry).toHaveAccessibleDescription('实验性')
+    await expect(entry.getByText('实验性', { exact: true })).toBeVisible()
   }
   await expect(
     menu.getByRole('button', { name: '打开应用控制台', exact: true })
-      .getByText('实验版', { exact: true })
+      .getByText('实验性', { exact: true })
   ).toHaveCount(0)
   await expect(menu.getByRole('button', { name: '查看运行终端' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '辅助标签页', exact: true })).toBeVisible()
@@ -744,12 +744,12 @@ test('saved robots reopen from the account and stale URLs cannot register robots
   await expect(dropdown).toBeVisible()
   await expect(dropdown.getByRole('heading')).toHaveCount(0)
   await expect(dropdown.locator('.workbench-action-item')).toHaveText([
-    '运行实验版', '配置', '背包', '插件', '连接', 'Git 管理', '应用控制台',
-    '插件测试台实验版'
+    '运行实验性', '配置', '背包', '插件', '连接', 'Git 管理', '应用控制台',
+    '插件测试台实验性'
   ])
   for (const name of ['运行', '打开插件测试台']) {
     await expect(dropdown.getByRole('button', { name, exact: true }))
-      .toHaveAccessibleDescription('实验版')
+      .toHaveAccessibleDescription('实验性')
   }
   await expectMenuRowsAligned(dropdown, 8)
   const plugins = dropdown.getByRole('button', { name: '插件', exact: true })

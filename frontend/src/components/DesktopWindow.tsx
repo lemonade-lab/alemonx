@@ -10,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode
 } from 'react'
-import { Maximize2, Minimize2, Minus, X } from './icons'
+import { ArrowLeft, Maximize2, Minimize2, Minus, X } from './icons'
 import { Modal } from './Modal'
 import { isWindowHeaderInteractiveTarget } from './desktopWindowInteraction'
 import { useIsPadViewport, useIsPhoneViewport } from '../hooks/useIsPadViewport'
@@ -338,11 +338,13 @@ export function DesktopWindow({
     </>
   )
   const showMacControls = isMacBrowser && !isPhoneView
+  const showBack = isPhoneView && !headerLeft
   return (
     <Modal
       open
       zIndex={zIndex}
       className="floating-window-backdrop"
+      onClose={isPhoneView && !minimized ? onClose : undefined}
       trapFocus={isPhoneView && !minimized}
       lockScroll={isPhoneView && !minimized}
     >
@@ -415,7 +417,11 @@ export function DesktopWindow({
             )}
             {headerLeft ?? (
               <>
-                {icon}
+                {showBack ? (
+                  <Button variant="icon" size="inherit" className="window-back size-11 shrink-0 p-0" onClick={onClose} aria-label={`关闭${title}`} title="返回">
+                    <ArrowLeft className="size-4" />
+                  </Button>
+                ) : icon}
                 <span className="grid min-w-0 gap-0.5">
                   <strong title={title} className="truncate text-sm font-semibold">{title}</strong>
                   {subtitle && <small title={subtitle} className="truncate text-xs text-(--theme-text-muted)">{subtitle}</small>}
@@ -425,7 +431,7 @@ export function DesktopWindow({
           </div>
           <div className="flex items-center gap-1">
             {actions}
-            {!showMacControls && (
+            {!showMacControls && !showBack && (
               <>
                 {!isPhoneView && (
                   <Button variant="icon" size="inherit" className="size-8 p-0" onClick={onMinimize} aria-label={`最小化${title}`} title="最小化">
