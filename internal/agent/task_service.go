@@ -35,7 +35,12 @@ func (s *TaskService) Wait(ctx context.Context, id string) (TaskResult, error) {
 			return TaskResult{TaskID: id}, err
 		}
 		result := TaskResult{TaskID: id, SessionID: task.SessionID, Status: task.Status, Error: task.LastError}
-		if events, eventErr := s.Manager.Events(id, 0); eventErr == nil {
+		if task.Status == TaskCompleted || task.Status == TaskFailed || task.Status == TaskCancelled || task.Status == TaskRolledBack {
+			// Only terminal results need the answer. Avoid replaying history on every wake.
+			events, err := s.Manager.Events(id, 0)
+			if err != nil {
+				return result, err
+			}
 			for _, event := range events {
 				if event.Type == "done" {
 					result.Answer = event.Text
@@ -44,8 +49,6 @@ func (s *TaskService) Wait(ctx context.Context, id string) (TaskResult, error) {
 					result.Error = event.Text
 				}
 			}
-		}
-		if task.Status == TaskCompleted || task.Status == TaskFailed || task.Status == TaskCancelled || task.Status == TaskRolledBack {
 			return result, nil
 		}
 		select {

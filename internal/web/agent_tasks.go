@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os/exec"
@@ -656,6 +657,18 @@ func (s *server) agentTaskHandler(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, err.Error())
 			return
 		}
+		switch task.Status {
+		case agent.TaskCompleted, agent.TaskFailed, agent.TaskCancelled, agent.TaskPaused, agent.TaskRolledBack:
+		default:
+			writeError(w, http.StatusConflict, "请先停止正在运行的任务再回滚。")
+			return
+		}
+		unlock, err := agent.AcquireProjectWriteLock(task.Root, fmt.Sprintf("rollback-%s-%d", taskID, time.Now().UnixNano()))
+		if err != nil {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		defer unlock()
 		store := agent.NewSnapshotStoreAt(filepath.Join(s.agentTaskStore.TasksDir(), taskID, "snapshots"))
 		conflicts, rollbackErr := store.Rollback(taskID, task.Root, false)
 		if rollbackErr != nil {

@@ -67,10 +67,10 @@ func TestAlertQueuePersistsAndClaimsDueDelivery(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].Status != "sending" {
 		t.Fatalf("items=%+v err=%v", items, err)
 	}
-	if err := queue.Fail("delivery-1", time.Now().Add(time.Minute), "temporary"); err != nil {
+	if err := queue.Fail("delivery-1", items[0].Lease, time.Now().Add(time.Minute), "temporary"); err != nil {
 		t.Fatal(err)
 	}
-	if err := queue.Ack("delivery-1"); err != nil {
+	if err := queue.Ack("delivery-1", items[0].Lease); err != ErrStaleDelivery {
 		t.Fatal(err)
 	}
 }
@@ -88,7 +88,7 @@ func TestSQLiteAlertQueuePersistsDelivery(t *testing.T) {
 	if err != nil || len(items) != 1 {
 		t.Fatalf("items=%+v err=%v", items, err)
 	}
-	if err := repo.Ack(items[0].ID); err != nil {
+	if err := repo.Ack(items[0].ID, items[0].Lease); err != nil {
 		t.Fatal(err)
 	}
 }

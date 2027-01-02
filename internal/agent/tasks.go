@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sync"
 	"time"
+
+	"github.com/gammazero/deque"
 )
 
 type TaskEvent struct {
@@ -19,16 +22,19 @@ type TaskRunner func(context.Context, AgentTask, func(Event)) (string, error)
 type TaskObserver func(previous AgentTask, current AgentTask)
 
 type ManagedTask struct {
-	Task   AgentTask
-	Cancel context.CancelFunc
-	Runner TaskRunner
+	Task      AgentTask
+	Cancel    context.CancelFunc
+	Runner    TaskRunner
+	pending   context.Context
+	executing bool
 }
 
 type TaskManager struct {
 	store       *TaskStore
 	mu          sync.Mutex
 	tasks       map[string]*ManagedTask
-	nextEvent   map[string]int64
+	ready       deque.Deque[string]
+	active      int
 	subscribers map[string]map[chan struct{}]struct{}
 	observer    TaskObserver
 }
@@ -40,7 +46,7 @@ func (m *TaskManager) SetObserver(observer TaskObserver) {
 }
 
 func NewTaskManager(store *TaskStore) *TaskManager {
-	return &TaskManager{store: store, tasks: map[string]*ManagedTask{}, nextEvent: map[string]int64{}, subscribers: map[string]map[chan struct{}]struct{}{}}
+	return &TaskManager{store: store, tasks: map[string]*ManagedTask{}, subscribers: map[string]map[chan struct{}]struct{}{}}
 }
 
 // Subscribe wakes a consumer after a task event or state change is persisted.
@@ -130,7 +136,7 @@ func (m *TaskManager) Start(id string) error {
 		m.mu.Unlock()
 		return errors.New("任务不存在")
 	}
-	if managed.Task.Status == TaskRunning {
+	if managed.executing || managed.Task.Status == TaskRunning || managed.pending != nil {
 		m.mu.Unlock()
 		return errors.New("任务正在运行")
 	}
@@ -148,21 +154,70 @@ func (m *TaskManager) Start(id string) error {
 		m.mu.Unlock()
 		return errors.New("任务执行器未恢复，请重新提交或恢复任务")
 	}
+	defer m.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	managed.Cancel = cancel
+	if m.active >= maxActiveTasks {
+		previous := managed.Task
+		managed.Task.Status = TaskQueued
+		managed.Task.Updated = time.Now()
+		if err := m.store.SaveTask(managed.Task); err != nil {
+			managed.Task = previous
+			cancel()
+			managed.Cancel = nil
+			return err
+		}
+		managed.pending = ctx
+		m.ready.PushBack(id)
+		m.notifyLocked(id)
+		return nil
+	}
+	return m.launchLocked(ctx, id, managed)
+}
+
+const maxActiveTasks = 4
+
+func (m *TaskManager) launchLocked(ctx context.Context, id string, managed *ManagedTask) error {
+	managed.pending = nil
+	previous := managed.Task
 	managed.Task.Status = TaskRunning
 	managed.Task.Updated = time.Now()
-	task := managed.Task
-	saved := m.store.SaveTask(task)
-	if saved == nil {
-		m.notifyLocked(id)
+	if err := m.store.SaveTask(managed.Task); err != nil {
+		managed.Cancel()
+		managed.Cancel = nil
+		managed.Task = previous
+		return err
 	}
-	m.mu.Unlock()
-	if saved != nil {
-		return saved
-	}
-	go m.run(ctx, id, task, managed.Runner)
+	m.notifyLocked(id)
+	managed.executing = true
+	m.active++
+	go m.run(ctx, id, managed.Task, managed.Runner)
 	return nil
+}
+
+func (m *TaskManager) releaseSlot() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.active--
+	for m.ready.Len() > 0 {
+		id := m.ready.PopFront()
+		item := m.tasks[id]
+		if item == nil || item.pending == nil {
+			continue
+		}
+		if err := m.launchLocked(item.pending, id, item); err == nil {
+			return
+		} else {
+			item.Task.Status = TaskFailed
+			item.Task.LastError = err.Error()
+			item.Task.Updated = time.Now()
+			if saveErr := m.store.SaveTask(item.Task); saveErr != nil {
+				log.Printf("persist failed queued task %s: %v", id, saveErr)
+			}
+			log.Printf("start queued task %s: %v", id, err)
+			m.notifyLocked(id)
+		}
+	}
 }
 
 func (m *TaskManager) ApprovePlan(id string) (AgentTask, error) {
@@ -179,6 +234,10 @@ func (m *TaskManager) ApprovePlan(id string) (AgentTask, error) {
 	}
 	if err := ValidateTaskPlan(managed.Task.Plan); err != nil {
 		return AgentTask{}, err
+	}
+	if managed.pending != nil || managed.executing {
+
+		return AgentTask{}, errors.New("任务正在运行")
 	}
 	if managed.Task.Status == TaskCompleted || managed.Task.Status == TaskRolledBack {
 		return AgentTask{}, errors.New("任务已结束")
@@ -210,6 +269,10 @@ func (m *TaskManager) RetryStep(id, stepID string) (AgentTask, error) {
 		}
 		managed = &ManagedTask{Task: loaded}
 		m.tasks[id] = managed
+	}
+	if managed.pending != nil || managed.executing {
+		m.mu.Unlock()
+		return AgentTask{}, errors.New("任务正在运行")
 	}
 	if managed.Task.Status == TaskCompleted || managed.Task.Status == TaskRolledBack {
 		m.mu.Unlock()
@@ -261,7 +324,7 @@ func (m *TaskManager) Resume(id string, runner TaskRunner) error {
 		managed = &ManagedTask{Task: loaded}
 		m.tasks[id] = managed
 	}
-	if managed.Task.Status == TaskRunning {
+	if managed.executing || managed.Task.Status == TaskRunning || managed.pending != nil {
 		m.mu.Unlock()
 		return errors.New("任务正在运行")
 	}
@@ -301,12 +364,20 @@ func (m *TaskManager) SetStatus(id string, status TaskStatus, lastError string) 
 	managed.Task.LastError = lastError
 	managed.Task.Updated = time.Now()
 	err := m.store.SaveTask(managed.Task)
-	if err == nil {
-		m.notifyLocked(id)
+	if err != nil {
+		managed.Task = previous
+		m.mu.Unlock()
+		return err
 	}
+	if managed.pending != nil && status != TaskQueued {
+		m.removePendingLocked(id)
+		managed.Cancel()
+		managed.Cancel = nil
+	}
+	m.notifyLocked(id)
 	current, observer := managed.Task, m.observer
 	m.mu.Unlock()
-	if err == nil && observer != nil {
+	if observer != nil {
 		observer(previous, current)
 	}
 	return err
@@ -315,6 +386,9 @@ func (m *TaskManager) SetStatus(id string, status TaskStatus, lastError string) 
 func validTaskTransition(from, to TaskStatus) bool {
 	if from == to {
 		return true
+	}
+	if to == TaskRolledBack {
+		return from == TaskFailed || from == TaskCompleted || from == TaskCancelled || from == TaskPaused
 	}
 	if to == TaskCancelled || to == TaskPaused {
 		return from == TaskRunning || from == TaskQueued || from == TaskPlanPending
@@ -348,7 +422,7 @@ func (m *TaskManager) UpdatePlan(id string, plan TaskPlan) (AgentTask, error) {
 		managed = &ManagedTask{Task: loaded}
 		m.tasks[id] = managed
 	}
-	if managed.Task.Status == TaskRunning || managed.Task.Status == TaskCompleted || managed.Task.Status == TaskRolledBack {
+	if managed.executing || managed.pending != nil || managed.Task.Status == TaskRunning || managed.Task.Status == TaskCompleted || managed.Task.Status == TaskRolledBack {
 		return AgentTask{}, errors.New("当前任务状态不允许编辑计划")
 	}
 	for i := range plan.Steps {
@@ -421,14 +495,52 @@ func (m *TaskManager) MarkStep(id, stepID, status, result string) (AgentTask, er
 }
 
 func (m *TaskManager) run(ctx context.Context, id string, task AgentTask, runner TaskRunner) {
-	answer, err := runner(ctx, task, func(event Event) { m.emit(id, event) })
+	defer m.releaseSlot()
+	stream := make(chan Event, 128)
+	drained := make(chan error, 1)
+	go func() {
+		var failure error
+		for event := range stream {
+			batch := []Event{event}
+			for n := min(len(stream), 63); n > 0; n-- {
+				batch = append(batch, <-stream)
+			}
+			if failure == nil {
+				failure = m.writeEvents(id, batch)
+				if failure != nil {
+					m.mu.Lock()
+					if item := m.tasks[id]; item != nil && item.Cancel != nil {
+						item.Cancel()
+					}
+					m.mu.Unlock()
+				}
+			}
+		}
+		drained <- failure
+	}()
+	answer, err := runner(ctx, task, func(event Event) { stream <- m.tagEvent(id, event) })
+	close(stream)
+	failure := <-drained
+	if failure != nil {
+		err = failure
+	}
 	m.mu.Lock()
 	managed, ok := m.tasks[id]
 	var previous, current AgentTask
 	var observer TaskObserver
 	if ok {
+		managed.executing = false
+		if managed.Cancel != nil {
+			defer managed.Cancel()
+			managed.Cancel = nil
+		}
 		previous = managed.Task
-		if errors.Is(ctx.Err(), context.Canceled) && managed.Task.Status != TaskPaused {
+		if managed.Task.Status == TaskPaused && ctx.Err() != nil {
+			// An explicit pause wins even when the runner exits without an error.
+		} else if failure != nil {
+			managed.Task.Status = TaskFailed
+			managed.Task.LastError = failure.Error()
+		} else if errors.Is(ctx.Err(), context.Canceled) && managed.Task.Status != TaskPaused {
 			managed.Task.Status = TaskCancelled
 		} else if err != nil {
 			if IsRecoverable(err) {
@@ -453,9 +565,12 @@ func (m *TaskManager) run(ctx context.Context, id string, task AgentTask, runner
 			}
 		}
 		managed.Task.Updated = time.Now()
-		if m.store.SaveTask(managed.Task) == nil {
-			m.notifyLocked(id)
+		if saveErr := m.store.SaveTask(managed.Task); saveErr != nil {
+			managed.Task.Status = TaskFailed
+			managed.Task.LastError = saveErr.Error()
+			log.Printf("save task %s: %v", id, saveErr)
 		}
+		m.notifyLocked(id)
 		current = managed.Task
 		observer = m.observer
 	}
@@ -466,33 +581,58 @@ func (m *TaskManager) run(ctx context.Context, id string, task AgentTask, runner
 	_ = answer // the runner emits the final Agent event; status is persisted here.
 }
 
-func (m *TaskManager) emit(id string, event Event) {
+// Capture the current step before an asynchronous flush can cross a step boundary.
+func (m *TaskManager) tagEvent(id string, event Event) Event {
 	m.mu.Lock()
-	if m.nextEvent[id] == 0 {
-		m.nextEvent[id] = m.store.LastEventID(id)
-	}
-	if managed, ok := m.tasks[id]; ok {
-		event.TaskID = id
-		if managed.Task.Plan.CurrentStep >= 0 && managed.Task.Plan.CurrentStep < len(managed.Task.Plan.Steps) {
-			event.StepID = managed.Task.Plan.Steps[managed.Task.Plan.CurrentStep].ID
+	defer m.mu.Unlock()
+	event.TaskID = id
+	if managed := m.tasks[id]; managed != nil {
+		plan := managed.Task.Plan
+		if plan.CurrentStep >= 0 && plan.CurrentStep < len(plan.Steps) {
+			event.StepID = plan.Steps[plan.CurrentStep].ID
 		}
 	}
-	m.nextEvent[id]++
-	envelope := TaskEvent{ID: m.nextEvent[id], TaskID: id, Event: event}
-	if managed, ok := m.tasks[id]; ok && event.Turn > 0 {
-		managed.Task.Turn = event.Turn
-		managed.Task.Updated = time.Now()
-		_ = m.store.SaveTask(managed.Task)
+	return event
+}
+
+func (m *TaskManager) writeEvents(id string, events []Event) error {
+	batch := make([]any, 0, len(events))
+	turn := 0
+	for _, event := range events {
+		if event.Turn > 0 {
+			turn = event.Turn
+		}
+		batch = append(batch, TaskEvent{TaskID: id, Event: event})
 	}
-	m.mu.Unlock()
-	if m.store.AppendEvent(id, envelope) == nil {
-		m.mu.Lock()
-		m.notifyLocked(id)
-		m.mu.Unlock()
+	if err := m.store.appendBatch(id, batch, true); err != nil {
+		return fmt.Errorf("写入任务事件失败: %w", err)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.notifyLocked(id)
+	if managed := m.tasks[id]; managed != nil && turn > managed.Task.Turn {
+		managed.Task.Turn = turn
+		managed.Task.Updated = time.Now()
+		return m.store.SaveTask(managed.Task)
+	}
+	return nil
+}
+
+func (m *TaskManager) EmitExternal(id string, event Event) {
+	if err := m.writeEvents(id, []Event{m.tagEvent(id, event)}); err != nil {
+		log.Printf("task %s: %v", id, err)
 	}
 }
 
-func (m *TaskManager) EmitExternal(id string, event Event) { m.emit(id, event) }
+func (m *TaskManager) removePendingLocked(id string) {
+	for i := 0; i < m.ready.Len(); i++ {
+		if m.ready.At(i) == id {
+			m.ready.Remove(i)
+			break
+		}
+	}
+	m.tasks[id].pending = nil
+}
 
 func (m *TaskManager) Cancel(id string) error {
 	m.mu.Lock()
@@ -503,6 +643,20 @@ func (m *TaskManager) Cancel(id string) error {
 	}
 	if managed.Cancel == nil {
 		return errors.New("任务尚未运行")
+	}
+	if managed.pending != nil {
+		cancelled := managed.Task
+		cancelled.Status = TaskCancelled
+		cancelled.Updated = time.Now()
+		if err := m.store.SaveTask(cancelled); err != nil {
+			return err
+		}
+		m.removePendingLocked(id)
+		managed.Task = cancelled
+		managed.Cancel()
+		managed.Cancel = nil
+		m.notifyLocked(id)
+		return nil
 	}
 	managed.Cancel()
 	return nil
@@ -545,7 +699,7 @@ func (m *TaskManager) PauseRunning() error {
 	m.mu.Lock()
 	ids := make([]string, 0)
 	for id, managed := range m.tasks {
-		if managed.Task.Status == TaskRunning {
+		if managed.Task.Status == TaskRunning || managed.pending != nil {
 			ids = append(ids, id)
 		}
 	}
@@ -553,7 +707,8 @@ func (m *TaskManager) PauseRunning() error {
 	for _, id := range ids {
 		m.mu.Lock()
 		managed := m.tasks[id]
-		if managed != nil && managed.Task.Status == TaskRunning {
+		if managed != nil && (managed.Task.Status == TaskRunning || managed.pending != nil) {
+			m.removePendingLocked(id)
 			if managed.Cancel != nil {
 				managed.Cancel()
 			}
@@ -577,7 +732,7 @@ func (m *TaskManager) ReconcileStartup() error {
 		return err
 	}
 	for _, task := range tasks {
-		if task.Status != TaskRunning {
+		if task.Status != TaskRunning && task.Status != TaskQueued {
 			continue
 		}
 		task.Status, task.LastError, task.Updated = TaskPaused, "服务重启后等待显式恢复", time.Now()

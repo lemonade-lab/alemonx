@@ -295,17 +295,17 @@ func (f *robotFileService) beforeWrite(root, path string) error {
 	return f.snapshot.Save(f.taskID, f.snapshots)
 }
 
-func (f *robotFileService) afterWrite(root, path string) error {
+func (f *robotFileService) recordSnapshotResult(path, content string, deleted bool) error {
 	if f.snapshot == nil {
 		return nil
 	}
-	result, err := f.manager.ReadProjectFile(root, path)
-	if err != nil {
-		return nil
-	} // deleted files intentionally have no after hash
 	for i := range f.snapshots {
 		if f.snapshots[i].Path == path {
-			f.snapshots[i].AfterHash = agent.HashBytes([]byte(result.Output))
+			f.snapshots[i].AfterDeleted = deleted
+			f.snapshots[i].AfterHash = ""
+			if !deleted {
+				f.snapshots[i].AfterHash = agent.HashBytes([]byte(content))
+			}
 			break
 		}
 	}
@@ -318,7 +318,7 @@ func (f *robotFileService) WriteFile(root, path, content string) error {
 	}
 	_, err := f.manager.WriteProjectFile(root, path, content)
 	if err == nil {
-		err = f.afterWrite(root, path)
+		err = f.recordSnapshotResult(path, content, false)
 	}
 	return err
 }
@@ -329,7 +329,7 @@ func (f *robotFileService) CreateFile(root, path, content string) error {
 	}
 	_, err := f.manager.CreateProjectFile(root, path, content)
 	if err == nil {
-		err = f.afterWrite(root, path)
+		err = f.recordSnapshotResult(path, content, false)
 	}
 	return err
 }
@@ -340,7 +340,7 @@ func (f *robotFileService) DeleteFile(root, path string) error {
 	}
 	_, err := f.manager.DeleteProjectFile(root, path)
 	if err == nil {
-		_ = f.snapshot.Save(f.taskID, f.snapshots)
+		return f.recordSnapshotResult(path, "", true)
 	}
 	return err
 }

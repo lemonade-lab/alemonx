@@ -55,10 +55,11 @@ type OpsRepository interface {
 	SaveAlert(AlertRecord) error
 	GetAlert(string) (AlertRecord, error)
 	ListAlerts() ([]AlertRecord, error)
+	RecordSink(id, lease, key string) error
 	Enqueue(AlertDelivery) error
 	ClaimDue(context.Context, int) ([]AlertDelivery, error)
-	Ack(string) error
-	Fail(string, time.Time, string) error
+	Ack(id, lease string) error
+	Fail(id, lease string, next time.Time, reason string) error
 	AcquireOpsLease(string, string, time.Duration) (func(), error)
 	RenewOpsLease(string, string, time.Duration) error
 	GetLease(string) (OpsLease, error)

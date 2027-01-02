@@ -1,11 +1,15 @@
 package agent
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -134,8 +138,10 @@ type TaskReport struct {
 // TaskStore is a small atomic on-disk store. It deliberately stores no API
 // credentials; callers provide those again when resolving a provider.
 type TaskStore struct {
-	dir string
-	mu  sync.Mutex
+	logs     sync.Map
+	appendMu sync.Mutex
+	dir      string
+	mu       sync.Mutex
 }
 
 func NewTaskStore() (*TaskStore, error) {
@@ -237,61 +243,237 @@ func (s *TaskStore) LoadReport(taskID string) (TaskReport, error) {
 	return report, err
 }
 
-func (s *TaskStore) AppendEvent(id string, event any) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := os.MkdirAll(s.taskDir(id), 0700); err != nil {
-		return err
+// Keep one seek point per block. A tail read skips at most 127 extra records.
+const eventStride = 128
+
+type eventLog struct {
+	sync.Mutex
+	offsets     []int64
+	checkpoints []int64
+	size        int64
+	count       int64
+	last        int64
+}
+
+func (s *TaskStore) eventLog(id string) *eventLog {
+	if l, ok := s.logs.Load(id); ok {
+		return l.(*eventLog)
 	}
-	raw, err := json.Marshal(event)
+	l, _ := s.logs.LoadOrStore(id, &eventLog{offsets: []int64{0}})
+	return l.(*eventLog)
+}
+
+func (l *eventLog) end() int64 { return l.size }
+
+func (l *eventLog) index(data []byte) {
+	for len(data) > 0 {
+		n := bytes.IndexByte(data, '\n')
+		if n < 0 {
+			n = len(data) - 1
+		}
+		var header struct{ ID int64 }
+		if json.Unmarshal(data[:n+1], &header) == nil && header.ID > l.last {
+			l.last = header.ID
+		}
+		l.size += int64(n + 1)
+		l.count++
+		if l.count%eventStride == 0 {
+			l.offsets = append(l.offsets, l.size)
+			l.checkpoints = append(l.checkpoints, l.last)
+		}
+		data = data[n+1:]
+	}
+}
+
+func (l *eventLog) refresh(path string) error {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && info.Size() < l.end()) {
+		l.offsets = []int64{0}
+		l.checkpoints = nil
+		l.last, l.size, l.count = 0, 0, 0
+		if err != nil {
+			return nil
+		}
+	}
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(s.eventsPath(id), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if info.Size() == l.end() {
+		return nil
+	}
+	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	_, err = f.Write(append(raw, '\n'))
-	return err
+	if _, err = f.Seek(l.end(), io.SeekStart); err != nil {
+		return err
+	}
+	reader := bufio.NewReader(f)
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		if readErr != nil && !errors.Is(readErr, io.EOF) {
+			return readErr
+		}
+		if len(line) == 0 {
+			return nil
+		}
+		var record struct{ ID int64 }
+		if !json.Valid(line) {
+			if readErr != io.EOF {
+				return fmt.Errorf("损坏的事件记录，偏移 %d", l.end())
+			}
+			// Preserve the incomplete bytes before shortening the original file.
+			backup, err := os.CreateTemp(filepath.Dir(path), "events.partial-*")
+			if err != nil {
+				return err
+			}
+			if _, err = backup.Write(line); err == nil {
+				err = backup.Sync()
+			}
+			if closeErr := backup.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil {
+				return err
+			}
+			if err = os.Truncate(path, l.end()); err != nil {
+				return err
+			}
+			return nil
+		}
+		if err := json.Unmarshal(line, &record); err != nil || record.ID <= l.last {
+			return fmt.Errorf("事件编号无效，偏移 %d", l.end())
+		}
+		if readErr == io.EOF {
+			out, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0600)
+			if err != nil {
+				return err
+			}
+			_, err = out.Write([]byte{'\n'})
+			if closeErr := out.Close(); err == nil {
+				err = closeErr
+			}
+			if err != nil {
+				return err
+			}
+			line = append(line, '\n')
+		}
+		l.index(line)
+		if readErr == io.EOF {
+			return nil
+		}
+	}
+}
+
+func (s *TaskStore) AppendEvent(id string, event any) error {
+	return s.appendBatch(id, []any{event}, false)
+}
+
+func (s *TaskStore) appendBatch(id string, events []any, assign bool) error {
+	l := s.eventLog(id)
+	l.Lock()
+	defer l.Unlock()
+	path := s.eventsPath(id)
+	if err := l.refresh(path); err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	for i, event := range events {
+		if assign {
+			e := event.(TaskEvent)
+			e.ID = l.last + int64(i) + 1
+			event = e
+		}
+		if err := enc.Encode(event); err != nil {
+			return err
+		}
+	}
+	if !assign {
+		var header struct{ ID int64 }
+		if err := json.Unmarshal(buf.Bytes(), &header); err != nil || header.ID <= l.last {
+			return fmt.Errorf("事件编号必须递增，当前编号 %d", l.last)
+		}
+	}
+	if err := os.MkdirAll(s.taskDir(id), 0700); err != nil {
+		return err
+	}
+	// Serialize only the filesystem append. Readers and JSON processing stay per task.
+	if err := s.writeLog(path, buf.Bytes(), l.end()); err != nil {
+		return err
+	}
+	l.index(buf.Bytes())
+	return nil
+}
+
+func (s *TaskStore) writeLog(path string, data []byte, start int64) error {
+	s.appendMu.Lock()
+	defer s.appendMu.Unlock()
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err = f.Write(data); err != nil {
+		if rollback := f.Truncate(start); rollback != nil {
+			return errors.Join(err, rollback)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *TaskStore) ReadEvents(id string, after int64) ([]json.RawMessage, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	raw, err := os.ReadFile(s.eventsPath(id))
-	if errors.Is(err, os.ErrNotExist) {
+	l := s.eventLog(id)
+	l.Lock()
+	defer l.Unlock()
+	path := s.eventsPath(id)
+	if err := l.refresh(path); err != nil {
+		return nil, err
+	}
+	after = max(after, 0)
+	if after >= l.last {
 		return nil, nil
 	}
+	block := sort.Search(len(l.checkpoints), func(i int) bool { return l.checkpoints[i] > after })
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	defer f.Close()
+	if _, err = f.Seek(l.offsets[block], io.SeekStart); err != nil {
+		return nil, err
+	}
+	reader := bufio.NewReader(f)
 	var out []json.RawMessage
-	for i, line := range lines {
-		if int64(i+1) > after {
-			if strings.TrimSpace(line) != "" {
-				out = append(out, json.RawMessage(line))
-			}
+	for {
+		line, err := reader.ReadBytes('\n')
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		var header struct{ ID int64 }
+		if err = json.Unmarshal(line, &header); err != nil {
+			return nil, err
+		}
+		if header.ID > after {
+			out = append(out, bytes.TrimSpace(line))
 		}
 	}
 	return out, nil
 }
 
 func (s *TaskStore) LastEventID(id string) int64 {
-	raw, err := os.ReadFile(s.eventsPath(id))
-	if err != nil {
+	l := s.eventLog(id)
+	l.Lock()
+	defer l.Unlock()
+	if l.refresh(s.eventsPath(id)) != nil {
 		return 0
 	}
-	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	var last int64
-	for _, line := range lines {
-		var event TaskEvent
-		if json.Unmarshal([]byte(line), &event) == nil && event.ID > last {
-			last = event.ID
-		}
-	}
-	return last
+	return l.last
 }
 
 func (s *TaskStore) atomicJSON(path string, value any) error {

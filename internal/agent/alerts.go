@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -27,6 +28,9 @@ type Alert struct {
 	Timestamp   time.Time `json:"timestamp"`
 }
 
+// Stable across attempts even though ownership changes on every claim.
+type deliveryKey struct{}
+
 type AlertSink interface {
 	Send(context.Context, Alert) error
 }
@@ -37,20 +41,23 @@ type AlertRecordStore interface {
 }
 
 type AlertDelivery struct {
-	ID          string    `json:"id"`
-	Alert       Alert     `json:"alert"`
-	Attempts    int       `json:"attempts"`
-	NextAttempt time.Time `json:"nextAttempt"`
-	LastError   string    `json:"lastError,omitempty"`
-	Status      string    `json:"status"` // pending/sending/acked/failed
-	Updated     time.Time `json:"updated"`
+	Delivered   map[string]bool `json:"delivered,omitempty"`
+	Lease       string          `json:"lease,omitempty"`
+	ID          string          `json:"id"`
+	Alert       Alert           `json:"alert"`
+	Attempts    int             `json:"attempts"`
+	NextAttempt time.Time       `json:"nextAttempt"`
+	LastError   string          `json:"lastError,omitempty"`
+	Status      string          `json:"status"` // pending/sending/acked/failed
+	Updated     time.Time       `json:"updated"`
 }
 
 type AlertQueue interface {
+	RecordSink(id, lease, key string) error
 	Enqueue(AlertDelivery) error
 	ClaimDue(context.Context, int) ([]AlertDelivery, error)
-	Ack(string) error
-	Fail(string, time.Time, string) error
+	Ack(id, lease string) error
+	Fail(id, lease string, next time.Time, reason string) error
 }
 
 type WebhookAlertSink struct {
@@ -72,6 +79,10 @@ func (s WebhookAlertSink) Send(ctx context.Context, alert Alert) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if delivery, ok := ctx.Value(deliveryKey{}).(string); ok && delivery != "" {
+		hash := sha256.Sum256([]byte(delivery + "\x00" + s.URL))
+		req.Header.Set("Idempotency-Key", hex.EncodeToString(hash[:]))
+	}
 	if s.Secret != "" {
 		mac := hmac.New(sha256.New, []byte(s.Secret))
 		_, _ = mac.Write(body)
@@ -147,31 +158,67 @@ func (m *AlertManager) RetryPending(ctx context.Context) {
 	}
 }
 
+// Never persist webhook endpoints or their credentials in progress keys.
+func alertSinkKey(sink AlertSink, index int) string {
+	target := fmt.Sprintf("%T/%d", sink, index)
+	switch v := sink.(type) {
+	case WebhookAlertSink:
+		target = v.URL
+	case *WebhookAlertSink:
+		target = v.URL
+	}
+	digest := sha256.Sum256([]byte(target))
+	return hex.EncodeToString(digest[:])
+}
+
 // RetryQueue drains durable deliveries independently from the incident path.
 // It is safe to call from a periodic worker and can be interrupted by ctx.
 func (m *AlertManager) RetryQueue(ctx context.Context) {
 	if m == nil || m.Queue == nil {
 		return
 	}
-	items, err := m.Queue.ClaimDue(ctx, 50)
-	if err != nil {
-		return
-	}
-	for _, item := range items {
+	// Lease only work that can start immediately. Bound each send below the
+	// one-minute lease and never keep a batch waiting behind a slow sink.
+	for i := 0; i < 50 && ctx.Err() == nil; i++ {
+		items, err := m.Queue.ClaimDue(ctx, 1)
+		if err != nil || len(items) == 0 {
+			return
+		}
+		item := items[0]
+		sendCtx, cancel := context.WithTimeout(context.WithValue(ctx, deliveryKey{}, item.ID), 45*time.Second)
 		delivered := true
 		var deliveryErr error
-		for _, sink := range m.Sinks {
+		for i, sink := range m.Sinks {
 			if sink == nil {
 				continue
 			}
-			if err := sink.Send(ctx, item.Alert); err != nil {
+			key := alertSinkKey(sink, i)
+			if item.Delivered[key] {
+				continue
+			}
+			if err := sendCtx.Err(); err != nil {
 				delivered = false
 				deliveryErr = err
 				break
 			}
+			if err := sink.Send(sendCtx, item.Alert); err != nil {
+				delivered = false
+				deliveryErr = err
+				break
+			}
+			if len(m.Sinks) > 1 {
+				if err := m.Queue.RecordSink(item.ID, item.Lease, key); err != nil {
+					delivered = false
+					deliveryErr = err
+					break
+				}
+			}
 		}
+		cancel()
 		if delivered {
-			_ = m.Queue.Ack(item.ID)
+			if err := m.Queue.Ack(item.ID, item.Lease); err != nil {
+				continue
+			}
 			if metrics, ok := m.Queue.(MetricsRepository); ok {
 				_ = metrics.Increment("alert_delivery_total", item.Alert.ProjectRoot, item.Alert.Fingerprint, 1)
 			}
@@ -195,7 +242,9 @@ func (m *AlertManager) RetryQueue(ctx context.Context) {
 		if deliveryErr == nil {
 			deliveryErr = errors.New("没有可用告警接收端")
 		}
-		_ = m.Queue.Fail(item.ID, next, deliveryErr.Error())
+		if err := m.Queue.Fail(item.ID, item.Lease, next, deliveryErr.Error()); err != nil {
+			continue
+		}
 		if metrics, ok := m.Queue.(MetricsRepository); ok {
 			_ = metrics.Increment("alert_delivery_failure_total", item.Alert.ProjectRoot, item.Alert.Fingerprint, 1)
 		}

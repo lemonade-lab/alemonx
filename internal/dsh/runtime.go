@@ -30,6 +30,8 @@ import (
 
 	"alemonx/internal/resources"
 	"alemonx/internal/system"
+
+	"golang.org/x/sync/semaphore"
 )
 
 const Version = "0.4.0-rc.1"
@@ -114,6 +116,7 @@ type CommandFactory func(context.Context, string) *exec.Cmd
 // Runtime starts one SDK-profile process.  The process has an application
 // owned DSH_HOME and a fresh bridge token; user DSH profiles are never read.
 type Runtime struct {
+	writeSlot  *semaphore.Weighted
 	startMu    sync.Mutex
 	mu         sync.Mutex
 	dir        string
@@ -367,23 +370,64 @@ func (r *Runtime) Start(ctx context.Context, cfg Config) (startErr error) {
 
 func (r *Runtime) Call(ctx context.Context, method string, params any, out any) error {
 	id := r.nextID.Add(1)
-	ch := make(chan response, 1)
-	r.mu.Lock()
-	if r.stdin == nil {
-		r.mu.Unlock()
-		return errors.New("DSH runtime 未运行")
-	}
-	r.pending[id] = ch
 	raw, err := json.Marshal(request{JSONRPC: "2.0", ID: id, Method: method, Params: params})
-	if err == nil {
-		_, err = r.stdin.Write(append(raw, '\n'))
-	}
 	if err != nil {
-		delete(r.pending, id)
-		r.mu.Unlock()
 		return err
 	}
+	r.mu.Lock()
+	pipe := r.stdin
+	process := r.cmd
+	if r.writeSlot == nil {
+		r.writeSlot = semaphore.NewWeighted(1)
+	}
+	slot := r.writeSlot
 	r.mu.Unlock()
+	if pipe == nil {
+		return errors.New("DSH runtime 未运行")
+	}
+	if err := slot.Acquire(ctx, 1); err != nil {
+		return err
+	}
+	ch := make(chan response, 1)
+	r.mu.Lock()
+	if r.stdin != pipe || ctx.Err() != nil {
+		r.mu.Unlock()
+		slot.Release(1)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("DSH runtime 已切换")
+	}
+	r.pending[id] = ch
+	r.mu.Unlock()
+	// A timed-out partial JSON frame cannot safely be followed by another RPC.
+	// Close only the captured transport, never a replacement process's pipe.
+	writeCtx, cancelWrite := context.WithTimeout(ctx, 15*time.Second)
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(writeCtx, func() {
+		defer close(interrupted)
+		r.mu.Lock()
+		if r.stdin == pipe {
+			r.stdin = nil
+			r.ready = false
+			if process != nil && process.Process != nil {
+				_ = process.Process.Kill()
+			}
+		}
+		r.mu.Unlock()
+		_ = pipe.Close()
+	})
+	_, err = pipe.Write(append(raw, '\n'))
+	if !stop() {
+		<-interrupted
+		err = writeCtx.Err()
+	}
+	cancelWrite()
+	slot.Release(1)
+	defer func() { r.mu.Lock(); delete(r.pending, id); r.mu.Unlock() }()
+	if err != nil {
+		return err
+	}
 	select {
 	case reply := <-ch:
 		if reply.Error != nil {
@@ -394,9 +438,6 @@ func (r *Runtime) Call(ctx context.Context, method string, params any, out any) 
 		}
 		return nil
 	case <-ctx.Done():
-		r.mu.Lock()
-		delete(r.pending, id)
-		r.mu.Unlock()
 		return ctx.Err()
 	}
 }
