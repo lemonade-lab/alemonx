@@ -4,6 +4,8 @@
 
 English · [中文](README.md)
 
+**Android ARM64** · [Download signed APK](https://github.com/lemonade-lab/alemonx/releases/latest/download/ALemonX-release.apk) · [Build guide](mobile/android/README.md)
+
 [User manual](docs/en/user-manual.md) · [One-line install](#one-line-install) · [Docker deployment](docs/en/docker.md) · [Command line](docs/en/cli.md) · [MCP](docs/en/mcp.md) · [System plugin development](docs/en/plugin-development.md)
 
 ![ALemonX workbench: multi-robot project management, run configuration, and Agent collaboration](docs/images/alemonx-workbench.png)
