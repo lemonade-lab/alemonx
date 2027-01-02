@@ -131,7 +131,7 @@ func (s *server) checkTransferIdle(root string) error {
 
 func (s *server) launchForeground(root, action string, old *exec.Cmd, note string) error {
 	now := time.Now()
-	id := "robot-" + now.Format("20060102150405.000000000")
+	id := newOperationID("robot")
 	cmd := exec.Command(old.Path, old.Args[1:]...)
 	cmd.Dir, cmd.Env = old.Dir, old.Env
 	configureManagedProcess(cmd)

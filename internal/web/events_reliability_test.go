@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -97,6 +98,41 @@ func TestOperationEventStoreRuntimeRecoveryAndNoUnpersistedEvent(t *testing.T) {
 	}
 	if strings.Contains(store.diagnostics()["degradedReason"].(string), "malformed") {
 		t.Fatal("structural error leaked through recovered diagnostics")
+	}
+}
+
+func TestConcurrentRobotTasksRemainReplayable(t *testing.T) {
+	s := newReliabilityServer(t)
+	const count = 24
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range count {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, finish, release, err := s.beginRobotWork(context.Background(), "", "prepare-script:pressure")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer release()
+			if err := finish(nil); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if failures := s.eventGateway.persistedFailures.Load(); failures != 0 {
+		t.Fatalf("journal write failures: %d", failures)
+	}
+	if got := len(s.operationEvents.snapshot()); got != count {
+		t.Fatalf("unique snapshots: got %d, want %d", got, count)
+	}
+	events := s.operationEvents.after(0, map[string]bool{"robot": true})
+	if len(events) != 2*count {
+		t.Fatalf("start and finish events: got %d, want %d", len(events), 2*count)
 	}
 }
 

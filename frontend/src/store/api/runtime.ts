@@ -32,7 +32,7 @@ export const robotTasksEndpoint = /* @__PURE__ */ queryEndpoint<
   RobotTask[],
   void
 >('robotTasks', {
-  query: () => 'robot/tasks',
+  query: () => 'robot/tasks?summary=1',
   providesTags: ['OperationTasks']
 })
 export const useRobotTasksQuery = robotTasksEndpoint.useRead
@@ -41,6 +41,9 @@ export const robotTaskEndpoint = /* @__PURE__ */ queryEndpoint<
   RobotTask,
   string
 >('robotTask', {
+  // Changing the selected ID reuses the observer. Revalidate cached output
+  // on key changes even when no stream events arrive during a reconnect.
+  staleTime: 0,
   query: id => `robot/tasks?${new URLSearchParams({ id })}`,
   providesTags: ['OperationTasks']
 })

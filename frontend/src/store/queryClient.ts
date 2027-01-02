@@ -86,9 +86,41 @@ function resolveTags<T, A>(
 ) {
   return typeof tags === 'function' ? tags(data, error, arg) : (tags ?? [])
 }
-export function invalidate(tags: Tag[]) {
+// A burst can arrive faster than a task snapshot. Finish the current request
+// before consuming the next dirty flag so slow connections still make progress.
+export function createTaskRefresh(
+  refresh = () => invalidate(['OperationTasks'], false)
+) {
+  let timer: number | undefined
+  let dirty = false
+  let fetching = false
+  const schedule = () => {
+    dirty = true
+    if (fetching || timer !== undefined) return
+    timer = window.setTimeout(async () => {
+      timer = undefined
+      dirty = false
+      fetching = true
+      try {
+        await refresh()
+      } finally {
+        fetching = false
+        if (dirty) schedule()
+      }
+    }, 200)
+  }
+  return {
+    schedule,
+    dispose() {
+      dirty = false
+      window.clearTimeout(timer)
+    }
+  }
+}
+
+export function invalidate(tags: Tag[], cancelRefetch = true) {
   if (!tags.length) return
-  void queryClient.invalidateQueries({
+  return queryClient.invalidateQueries({
     predicate: query => {
       const provided = query.meta?.tags as Tag[] | undefined
       return (
@@ -101,7 +133,7 @@ export function invalidate(tags: Tag[]) {
         ) ?? false
       )
     }
-  })
+  }, { cancelRefetch })
 }
 
 // Callers can inspect the outcome or opt into rejection when awaiting a request.

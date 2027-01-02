@@ -17,6 +17,7 @@ var sensitiveEventKey = regexp.MustCompile(`(?i)(token|password|secret|authoriza
 var sensitiveEventText = regexp.MustCompile(`(?is)(-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----|Bearer\s+[A-Za-z0-9._~+/=-]+|(?:api[_-]?key|token|password|secret)\s*[=:]\s*[^\s,;]+|[a-z]+://[^\s:@]+:[^\s@]+@)`)
 
 type eventGateway struct {
+	publishMu                                                          sync.Mutex
 	mu                                                                 sync.Mutex
 	subscribers                                                        map[chan eventEnvelope]struct{}
 	published, persistedFailures, replayed, slowDropped, cursorExpired atomic.Int64
@@ -44,6 +45,7 @@ func (g *eventGateway) publish(event eventEnvelope) {
 		case ch <- event:
 		default:
 			delete(g.subscribers, ch)
+			close(ch)
 			g.slowDropped.Add(1)
 		}
 	}
@@ -73,6 +75,9 @@ func (s *server) publishEvent(topic, kind string, data any, operations []operati
 		return eventEnvelope{}, false
 	}
 	data = sanitizeEventData(data)
+	// A shared cursor requires publication in SQLite commit order across all topics.
+	s.eventGateway.publishMu.Lock()
+	defer s.eventGateway.publishMu.Unlock()
 	event, err := s.operationEvents.append(topic, kind, data, operations)
 	if err != nil {
 		s.eventGateway.persistedFailures.Add(1)
@@ -166,7 +171,7 @@ func (s *server) eventsHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, result)
 		return
 	}
-	flusher, ok := w.(http.Flusher)
+	_, ok := w.(http.Flusher)
 	if !ok {
 		writeError(w, http.StatusInternalServerError, "SSE 不受支持。")
 		return
@@ -194,6 +199,16 @@ func (s *server) eventsHandler(w http.ResponseWriter, r *http.Request) {
 			finishReplay()
 		}
 	}()
+	controller := http.NewResponseController(w)
+	// Bound each socket write without expiring a healthy idle stream.
+	defer controller.SetWriteDeadline(time.Time{})
+	send := func(frame []byte) error {
+		_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := w.Write(frame); err != nil {
+			return err
+		}
+		return controller.Flush()
+	}
 	write := func(item eventEnvelope) bool {
 		if len(topics) > 0 && !topics[item.Topic] {
 			return true
@@ -202,28 +217,25 @@ func (s *server) eventsHandler(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return true
 		}
-		if _, err = w.Write([]byte("id: " + strconv.FormatInt(item.ID, 10) + "\ndata: " + string(data) + "\n\n")); err != nil {
+		if err = send([]byte("id: " + strconv.FormatInt(item.ID, 10) + "\ndata: " + string(data) + "\n\n")); err != nil {
 			return false
 		}
-		flusher.Flush()
 		return true
 	}
 	if len(requested) > len(topics) {
 		filtered, _ := json.Marshal(eventEnvelope{Topic: "system", Type: "system.topics-filtered", CreatedAt: time.Now().UTC(), Data: json.RawMessage(`{"type":"system.topics-filtered"}`)})
-		if _, err := w.Write([]byte("data: " + string(filtered) + "\n\n")); err != nil {
+		if err := send([]byte("data: " + string(filtered) + "\n\n")); err != nil {
 			return
 		}
-		flusher.Flush()
 	}
 	earliest, latest := s.operationEvents.bounds()
-	if last > 0 && earliest > 0 && last < earliest {
+	if last > 0 && (last > latest || (earliest > 0 && last < earliest)) {
 		s.eventGateway.cursorExpired.Add(1)
 		cursor, _ := json.Marshal(eventEnvelope{ID: latest, Topic: "system", Type: "system.cursor-expired", CreatedAt: time.Now().UTC(), Data: json.RawMessage(`{"type":"system.cursor-expired"}`)})
-		if _, err := w.Write([]byte("data: " + string(cursor) + "\n\n")); err != nil {
+		if err := send([]byte("data: " + string(cursor) + "\n\n")); err != nil {
 			return
 		}
-		flusher.Flush()
-		last = earliest - 1
+		last = max(0, earliest-1)
 	}
 	for _, item := range s.operationEvents.after(last, topics) {
 		// Login QR challenges are transient UI state. Replaying one after a
@@ -233,6 +245,7 @@ func (s *server) eventsHandler(w http.ResponseWriter, r *http.Request) {
 		if item.Topic == "robot" && item.Type == "login.qrcode" {
 			continue
 		}
+		last = max(last, item.ID)
 		s.eventGateway.replayed.Add(1)
 		if !write(item) {
 			return
@@ -244,15 +257,21 @@ func (s *server) eventsHandler(w http.ResponseWriter, r *http.Request) {
 	defer heartbeat.Stop()
 	for {
 		select {
-		case item := <-sub:
+		case item, open := <-sub:
+			if !open {
+				return
+			}
+			if item.ID > 0 && item.ID <= last {
+				continue
+			}
 			if !write(item) {
 				return
 			}
+			last = max(last, item.ID)
 		case <-heartbeat.C:
-			if _, err := w.Write([]byte(": ping\n\n")); err != nil {
+			if err := send([]byte(": ping\n\n")); err != nil {
 				return
 			}
-			flusher.Flush()
 		case <-r.Context().Done():
 			return
 		}

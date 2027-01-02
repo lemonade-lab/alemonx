@@ -1,8 +1,17 @@
+import { createTaskRefresh, queryClient } from '../store/queryClient'
+import { robotTaskEndpoint } from '../store/api/runtime'
 import { Button } from './Button'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { operationErrorMessage } from '../lib/operationErrorMessage'
 import cn from 'classnames'
-import { ClipboardList } from './icons'
+import {
+  ClipboardList,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Play
+} from './icons'
+import { useIsPhoneViewport } from '../hooks/useIsPadViewport'
 import { SidebarWindowSectionNav } from './SidebarWindow'
 import {
   useRobotTasksQuery,
@@ -42,24 +51,54 @@ export function OperationTasksPage({
   const tasks = [...(Array.isArray(data) ? data : [])].sort(
     (a, b) => Number(b.status === 'running') - Number(a.status === 'running')
   )
+  const phone = useIsPhoneViewport()
   const [selected, setSelected] = useState(initialTaskId)
   const firstTask = tasks[0]?.id
   useEffect(() => {
     if (!selected && firstTask) setSelected(firstTask)
   }, [firstTask, selected, setSelected])
   const currentId = selected || firstTask || ''
+  const activeTaskButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeTaskButton.current?.scrollIntoView({ block: 'nearest' })
+  }, [currentId, phone, sidebarLayout, tasks.length])
   const listedTask = tasks.find(item => item.id === currentId)
   const { currentData: detail, isError: detailError } = useRobotTaskQuery(
     currentId,
     {
       skip: !currentId,
-      // SSE drives the list. Only the active task needs incremental output.
+      // Keep the selected log moving while SSE reconnects or replays.
       pollingInterval: task =>
-        (task ?? listedTask)?.status === 'running' ? 1500 : 0,
+        (task ?? listedTask)?.status === 'running' ? 400 : 0,
       refetchOnMountOrArgChange: true
     }
   )
   const current = detail ?? listedTask
+  const running = current?.status === 'running'
+  useEffect(() => {
+    if (!running || !currentId) return
+    // Read an authoritative snapshot once per burst, even after SSE replay.
+    const refresh = createTaskRefresh(() =>
+      queryClient.refetchQueries(
+        {
+          queryKey: robotTaskEndpoint.key(currentId),
+          exact: true,
+          type: 'active'
+        },
+        { cancelRefetch: false }
+      )
+    )
+    const onOutput = (event: Event) => {
+      const { topic, type, data } = (event as CustomEvent).detail
+      if (topic === 'robot' && type === 'output' && data?.taskId === currentId)
+        refresh.schedule()
+    }
+    window.addEventListener('alx:unified-event', onOutput)
+    return () => {
+      window.removeEventListener('alx:unified-event', onOutput)
+      refresh.dispose()
+    }
+  }, [currentId, running])
   const taskStateLabel = {
     running: '进行中',
     completed: '已完成',
@@ -120,7 +159,55 @@ export function OperationTasksPage({
           </div>
         </header>
       )}
-      {sidebarLayout && tasks.length > 0 && (
+      {sidebarLayout && phone && (
+        <SidebarWindowSectionNav>
+          <div className="grid grid-cols-1 gap-1" aria-label="任务列表">
+            {tasks.map(item => {
+              const Icon =
+                {
+                  running: Play,
+                  completed: CheckCircle2,
+                  failed: AlertTriangle,
+                  interrupted: AlertTriangle,
+                  cancelled: XCircle
+                }[item.status] ?? ClipboardList
+              const name = label(item.action)
+              const time = formatTaskTime(item.createdAt)
+              const shortName = item.action.startsWith('prepare-')
+                ? '安装依赖'
+                : name.split(' · ')[0]
+              const description = [
+                name,
+                item.root?.split(/[\\/]/).pop(),
+                taskStateLabel[item.status],
+                time
+              ]
+                .filter(Boolean)
+                .join(' · ')
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  ref={currentId === item.id ? activeTaskButton : undefined}
+                  title={description}
+                  aria-label={description}
+                  aria-current={currentId === item.id ? 'page' : undefined}
+                  onClick={() => setSelected(item.id)}
+                >
+                  <span className="flex items-center gap-0.5 tabular-nums">
+                    <Icon aria-hidden="true" className="size-3.5" />
+                    {time.slice(-5)}
+                  </span>
+                  <span className="max-w-full truncate text-[10px]">
+                    {shortName}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </SidebarWindowSectionNav>
+      )}
+      {sidebarLayout && !phone && tasks.length > 0 && (
         <SidebarWindowSectionNav>
           <div className="sidebar-window-log-list" aria-label="任务列表">
             {tasks.map(item => (
@@ -294,7 +381,7 @@ export function OperationTasksPage({
                 tabIndex={0}
                 aria-label="任务输出"
                 role="region"
-                className="overflow-auto rounded-lg bg-slate-950 p-2 text-[11px] leading-5 text-slate-200"
+                className="max-md:whitespace-pre-wrap max-md:break-all max-md:min-h-64 max-md:text-xs overflow-auto rounded-lg bg-slate-950 p-2 text-[11px] leading-5 text-slate-200"
               >
                 {[
                   current.error,

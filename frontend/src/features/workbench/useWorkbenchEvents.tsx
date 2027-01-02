@@ -1,4 +1,4 @@
-import { invalidate } from '../../store/queryClient'
+import { createTaskRefresh, invalidate } from '../../store/queryClient'
 import { useEffect } from 'react'
 import { createRandomID } from '../../lib/randomId'
 import { setRobotConfig } from '../../store/workspaceStore'
@@ -66,10 +66,12 @@ export function useWorkbenchEvents(
   // plugin notifications. Its cursor is carried in the reconnect URL so a
   // temporary network loss replays persisted events before live delivery.
   useEffect(() => {
+    const taskRefresh = createTaskRefresh()
     let source: EventSource | null = null
     let retry: number | null = null
     let heartbeat: number | null = null
     let lastEventID = 0
+    let failures = 0
     const tabID = createRandomID()
     const channel =
       typeof BroadcastChannel === 'undefined'
@@ -110,8 +112,11 @@ export function useWorkbenchEvents(
         QRCode?: { url?: string; refreshed?: boolean }
       }
     }) => {
-      if (typeof envelope.id === 'number')
-        lastEventID = Math.max(lastEventID, envelope.id)
+      if (typeof envelope.id === 'number') {
+        if (envelope.type === 'system.cursor-expired') lastEventID = 0
+        else if (envelope.id > 0 && envelope.id <= lastEventID) return
+        else lastEventID = Math.max(lastEventID, envelope.id)
+      }
       const payload = envelope.data ?? {}
       if (envelope.topic === 'robot' && envelope.type === 'login.qrcode') {
         const qr = payload.QRCode
@@ -145,7 +150,7 @@ export function useWorkbenchEvents(
         new CustomEvent('alx:unified-event', { detail: envelope })
       )
       if (envelope.topic === 'robot') {
-        if (envelope.type === 'task') invalidate(['OperationTasks'])
+        if (envelope.type === 'task') taskRefresh.schedule()
         else if (envelope.type === 'output' && payload.taskId)
           window.dispatchEvent(
             new CustomEvent('alx:robot-output', {
@@ -201,13 +206,20 @@ export function useWorkbenchEvents(
         return true
       }
     }
+    const reconnectDelay = () => {
+      const delay = 750 * 2 ** Math.min(failures++, 5)
+      return Math.min(15000, delay * (0.75 + Math.random() * 0.5))
+    }
     const connect = () => {
-      if (!leader) return
+      if (!leader || disposed || source || retry !== null) return
       source = new EventSource(
         `/api/v1/events?${new URLSearchParams({ topics: 'robot,ops,system,plugins', lastEventId: String(lastEventID) })}`
       )
       eventsRef.current = source
+      const connection = source
       source.onmessage = event => {
+        if (source !== connection || !leader || disposed) return
+        failures = 0
         try {
           const envelope = JSON.parse(event.data) as {
             id?: number
@@ -227,12 +239,14 @@ export function useWorkbenchEvents(
         }
       }
       source.onerror = () => {
-        source?.close()
+        if (connection !== source || disposed || !leader) return
+        connection.close()
+        source = null
         if (!disposed && retry === null)
           retry = window.setTimeout(() => {
             retry = null
             connect()
-          }, 1000)
+          }, reconnectDelay())
       }
     }
     channel?.addEventListener('message', event => {
@@ -288,6 +302,7 @@ export function useWorkbenchEvents(
     document.addEventListener('visibilitychange', releaseForPageLifecycle)
     window.addEventListener('pagehide', releaseForPageLifecycle)
     return () => {
+      taskRefresh.dispose()
       disposed = true
       source?.close()
       eventsRef.current = null

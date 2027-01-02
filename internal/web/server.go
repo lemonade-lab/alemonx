@@ -236,8 +236,15 @@ func (s *server) publishRobotEvent(event robotEvent) {
 		s.finishMCPTask(*event.Task)
 	}
 
+	s.robotPublishMu.Lock()
+	defer s.robotPublishMu.Unlock()
+	s.publishRobotEventLocked(event)
+}
+
+// Caller holds robotPublishMu across snapshot creation and publication.
+func (s *server) publishRobotEventLocked(event robotEvent) {
 	s.mu.RLock()
-	operations := append([]operationTask(nil), s.operations...)
+	operations := snapshotOperations(s.operations)
 	s.mu.RUnlock()
 	persisted, ok := s.publishEvent("robot", event.Type, event, operations)
 	if ok {
@@ -328,6 +335,7 @@ type runtimePortState struct {
 }
 
 type server struct {
+	robotPublishMu     sync.Mutex
 	sandboxes          sandboxPool
 	disableSelfUpdate  bool
 	version            string
@@ -1961,7 +1969,7 @@ func (s *server) setupPluginActionHandler(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusConflict, "该插件正在执行“"+strings.TrimPrefix(active.Action, "setup:"+parts[0]+":")+"”，请等待当前操作完成。")
 		return
 	}
-	created := operationTask{ID: "setup-" + time.Now().Format("20060102150405.000000000"), Root: "", Action: "setup:" + parts[0] + ":" + input.Action, Status: "running", CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("setup"), Root: "", Action: "setup:" + parts[0] + ":" + input.Action, Status: "running", CreatedAt: time.Now()}
 	ctx, cancel := context.WithCancel(context.Background())
 	payload, _ := json.Marshal(input)
 	created.CanCancel, created.CanRetry = true, true
@@ -2055,7 +2063,7 @@ func (s *server) setupPluginUploadHandler(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusConflict, "该插件正在执行“"+strings.TrimPrefix(active.Action, "setup:"+pluginID+":")+"”，请等待当前操作完成。")
 		return
 	}
-	created := operationTask{ID: "setup-" + time.Now().Format("20060102150405.000000000"), Action: "setup:" + pluginID + ":" + action, Status: "running", CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("setup"), Action: "setup:" + pluginID + ":" + action, Status: "running", CreatedAt: time.Now()}
 	s.prependOperationLocked(created)
 	s.mu.Unlock()
 
@@ -2287,7 +2295,7 @@ func (s *server) handleManifestNativeAction(w http.ResponseWriter, r *http.Reque
 			params["__alxFingerprint"] = plan.Fingerprint
 		}
 	}
-	created := operationTask{ID: "setup-" + time.Now().Format("20060102150405.000000000"), Action: "setup:" + pluginID + ":" + input.Action, Status: "running", Output: "正在请求系统管理员授权…", CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("setup"), Action: "setup:" + pluginID + ":" + input.Action, Status: "running", Output: "正在请求系统管理员授权…", CreatedAt: time.Now()}
 	s.mu.Lock()
 	s.prependOperationLocked(created)
 	s.mu.Unlock()
@@ -2753,7 +2761,7 @@ func (s *server) handleManifestSudoAction(w http.ResponseWriter, r *http.Request
 		*input.SudoPassword = ""
 		input.SudoPassword = nil
 	}
-	created := operationTask{ID: "setup-" + time.Now().Format("20060102150405.000000000"), Root: "", Action: "setup:" + pluginID + ":" + input.Action, Status: "running", Output: "等待管理员授权…", CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("setup"), Root: "", Action: "setup:" + pluginID + ":" + input.Action, Status: "running", Output: "等待管理员授权…", CreatedAt: time.Now()}
 	s.mu.Lock()
 	s.prependOperationLocked(created)
 	s.mu.Unlock()
@@ -3579,7 +3587,7 @@ func (s *server) dependencySourcesHandler(w http.ResponseWriter, r *http.Request
 			writeError(w, http.StatusConflict, "已有依赖源操作正在执行，请等待其完成。")
 			return
 		}
-		created := operationTask{ID: "dependency-source-" + time.Now().UTC().Format("20060102150405.000000000"), Action: "dependency-source-" + input.Action, Status: "running", Output: "正在准备依赖源操作…", Progress: 0, CreatedAt: time.Now().UTC()}
+		created := operationTask{ID: newOperationID("dependency-source"), Action: "dependency-source-" + input.Action, Status: "running", Output: "正在准备依赖源操作…", Progress: 0, CreatedAt: time.Now().UTC()}
 		s.addOperation(created)
 		preset, backupID := strings.TrimSpace(input.Preset), strings.TrimSpace(input.ID)
 		go s.runDependencySourceOperation(created, strings.TrimSpace(input.Action), preset, backupID)
@@ -5500,12 +5508,21 @@ func (s *server) robotTasksHandler(w http.ResponseWriter, r *http.Request) {
 		id := r.URL.Query().Get("id")
 		s.mu.RLock()
 		if id == "" {
-			operations := s.operations
+			operations := snapshotOperations(s.operations)
+			s.mu.RUnlock()
+			// Desktop already fetches the selected task by ID. Preserve the full
+			// default response for older clients and API consumers.
+			if r.URL.Query().Get("summary") == "1" {
+				for i := range operations {
+					operations[i].Output = ""
+					operations[i].Data = nil
+					operations[i].Steps = nil
+				}
+			}
 			if operations == nil {
 				operations = []operationTask{}
 			}
 			writeJSON(w, http.StatusOK, operations)
-			s.mu.RUnlock()
 			return
 		}
 		for _, item := range s.operations {
@@ -5605,7 +5622,7 @@ func (s *server) submitRobotTask(w http.ResponseWriter, requestContext context.C
 			return
 		}
 	}
-	created := operationTask{ID: "robot-" + time.Now().Format("20060102150405.000000000"), Root: input.Root, Action: input.Action, Status: "running", CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("robot"), Root: input.Root, Action: input.Action, Status: "running", CreatedAt: time.Now()}
 	accepted := false
 	accept := func() bool {
 		if account == "" {
@@ -6454,6 +6471,11 @@ func (s *server) appendOperationOutput(id, output string) {
 }
 
 func (s *server) flushOperationOutput(id string) {
+	// A slow commit can overlap the next timer. Take the publication lock
+	// before detaching the batch so SSE follows the snapshot's byte order.
+	s.robotPublishMu.Lock()
+	defer s.robotPublishMu.Unlock()
+
 	s.mu.Lock()
 	buffer := s.outputBuffers[id]
 	if buffer == nil || buffer.text.Len() == 0 {
@@ -6481,7 +6503,7 @@ func (s *server) flushOperationOutput(id string) {
 	}
 	s.mu.Unlock()
 	if updated {
-		s.publishRobotEvent(robotEvent{Type: "output", TaskID: id, Text: text, Truncated: truncated})
+		s.publishRobotEventLocked(robotEvent{Type: "output", TaskID: id, Text: text, Truncated: truncated})
 	}
 }
 
@@ -9154,7 +9176,7 @@ func (s *server) robotGitCloneHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "目标目录已存在。")
 		return
 	}
-	created := operationTask{ID: "clone-" + time.Now().Format("20060102150405.000000000"), Root: destination, Path: target.Path, Action: "git-clone", Status: "running", Output: "正在启动 Git…", Progress: 0, CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("clone"), Root: destination, Path: target.Path, Action: "git-clone", Status: "running", Output: "正在启动 Git…", Progress: 0, CreatedAt: time.Now()}
 	ctx, cancel := context.WithCancel(context.Background())
 	release, scopeErr := robot.BeginOperation(ctx, destination)
 	if scopeErr != nil {
@@ -9344,7 +9366,7 @@ func (s *server) robotPackageGitCloneHandler(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusConflict, "背包中已存在同名目录。")
 		return
 	}
-	created := operationTask{ID: "clone-package-" + time.Now().Format("20060102150405.000000000"), Root: input.Root, Path: target.Path, Action: "git-clone-package", Status: "running", Output: "正在启动 Git…", Progress: 0, CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("clone-package"), Root: input.Root, Path: target.Path, Action: "git-clone-package", Status: "running", Output: "正在启动 Git…", Progress: 0, CreatedAt: time.Now()}
 	ctx, cancel := context.WithCancel(context.Background())
 	progress := new(robot.PackageProgress)
 	ctx = robot.WithPackageProgress(ctx, progress)

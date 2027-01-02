@@ -8,11 +8,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 )
 
@@ -32,10 +35,35 @@ type eventEnvelope struct {
 	Data      json.RawMessage `json:"data"`
 }
 
+type storedOperation struct {
+	task     operationTask
+	position int
+}
+
+// Only these two fields share mutable backing arrays with the live task.
+func snapshotOperations(tasks []operationTask) []operationTask {
+	out := slices.Clone(tasks)
+	for i := range out {
+		out[i] = snapshotOperation(out[i])
+	}
+	return out
+}
+
+func snapshotOperation(item operationTask) operationTask {
+	item.Steps = slices.Clone(item.Steps)
+	item.Data = slices.Clone(item.Data)
+	if item.FinishedAt != nil {
+		finished := *item.FinishedAt
+		item.FinishedAt = &finished
+	}
+	return item
+}
+
 // OperationEventStore owns durable operation snapshots and the global event
 // journal. A failed store never publishes an event: callers can safely fall
 // back to REST snapshots while this type repairs its local database.
 type OperationEventStore struct {
+	committed      map[string]storedOperation
 	mu             sync.Mutex
 	db             *sql.DB
 	path           string
@@ -118,6 +146,7 @@ INSERT INTO schema_meta(version) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema
 	}
 	if version > operationSchemaVersion {
 		s.mu.Lock()
+		s.committed = nil
 		s.db, s.health, s.degradedReason = db, "read-only", "事件库由较新版本创建"
 		s.mu.Unlock()
 		return errOperationStoreReadOnly
@@ -134,6 +163,7 @@ INSERT INTO schema_meta(version) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema
 	if s.db != nil {
 		_ = s.db.Close()
 	}
+	s.committed = nil
 	s.db, s.health, s.degradedReason = db, "healthy", ""
 	s.lastCheck = time.Now().UTC()
 	s.mu.Unlock()
@@ -434,6 +464,73 @@ func (s *OperationEventStore) snapshot() []operationTask {
 	return out
 }
 
+// Concurrent launches can share a clock tick. An ID collision would abort
+// every journal transaction containing both task snapshots.
+func newOperationID(prefix string) string {
+	return prefix + "-" + uuid.NewString()
+}
+
+// The in-memory index advances only after the journal transaction commits.
+// On first use after opening or recovery, reconcile against the actual IDs.
+func (s *OperationEventStore) syncSnapshots(tx *sql.Tx, tasks []operationTask, now time.Time) (map[string]storedOperation, error) {
+	previous := s.committed
+	if previous == nil {
+		previous = map[string]storedOperation{}
+		rows, err := tx.Query("SELECT id FROM operation_snapshots")
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return nil, err
+			}
+			previous[id] = storedOperation{}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	next := make(map[string]storedOperation, len(tasks))
+	for position, item := range tasks {
+		if position >= operationHistoryLimit && item.Status != "running" {
+			continue
+		}
+		if _, exists := next[item.ID]; exists {
+			return nil, fmt.Errorf("duplicate operation %q", item.ID)
+		}
+		old, exists := previous[item.ID]
+		if s.committed != nil && exists && reflect.DeepEqual(old.task, item) {
+			if old.position != position {
+				if _, err := tx.Exec("UPDATE operation_snapshots SET position=? WHERE id=?", position, item.ID); err != nil {
+					return nil, err
+				}
+			}
+			old.position = position
+			next[item.ID] = old
+			continue
+		}
+		raw, err := json.Marshal(item)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = tx.Exec(`INSERT INTO operation_snapshots(id,payload,created_at,position) VALUES(?,?,?,?)
+ ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,created_at=excluded.created_at,position=excluded.position`, item.ID, raw, now.Format(time.RFC3339Nano), position); err != nil {
+			return nil, err
+		}
+		next[item.ID] = storedOperation{snapshotOperation(item), position}
+	}
+	for id := range previous {
+		if _, keep := next[id]; !keep {
+			if _, err := tx.Exec("DELETE FROM operation_snapshots WHERE id=?", id); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return next, nil
+}
+
 func (s *OperationEventStore) append(topic, kind string, data any, operations []operationTask) (eventEnvelope, error) {
 	if s == nil {
 		return eventEnvelope{}, os.ErrInvalid
@@ -449,22 +546,9 @@ func (s *OperationEventStore) append(topic, kind string, data any, operations []
 		return eventEnvelope{}, os.ErrInvalid
 	}
 	tx, err := s.db.Begin()
+	var next map[string]storedOperation
 	if err == nil && operations != nil {
-		_, err = tx.Exec(`DELETE FROM operation_snapshots`)
-		for position, item := range operations {
-			if position >= operationHistoryLimit && item.Status != "running" {
-				continue
-			}
-			if err != nil {
-				break
-			}
-			raw, marshalErr := json.Marshal(item)
-			if marshalErr != nil {
-				err = marshalErr
-				break
-			}
-			_, err = tx.Exec(`INSERT INTO operation_snapshots(id,payload,created_at,position) VALUES(?,?,?,?)`, item.ID, raw, now.Format(time.RFC3339Nano), position)
-		}
+		next, err = s.syncSnapshots(tx, operations, now)
 	}
 	var insert sql.Result
 	if err == nil {
@@ -490,6 +574,9 @@ func (s *OperationEventStore) append(topic, kind string, data any, operations []
 			s.fail(err)
 		}
 		return eventEnvelope{}, err
+	}
+	if next != nil {
+		s.committed = next
 	}
 	s.writes++
 	s.maintenanceLocked(now, false)

@@ -135,7 +135,7 @@
     SFMono-Regular,
     Menlo,
     monospace;
-  overflow: overlay;
+  overflow: auto;
   padding: 13px;
   white-space: pre;
 }
@@ -260,9 +260,8 @@
 }
 .asset-list {
   max-height: min(38vh, 290px);
-  overflow-y: overlay;
+  overflow-y: auto;
   padding: 2px 8px 2px 2px;
-  scrollbar-width: thin;
 }
 .asset-list em {
   background: var(--theme-accent-soft);

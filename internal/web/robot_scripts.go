@@ -157,7 +157,7 @@ func (s *server) startRobotScript(root, script string) (operationTask, error) {
 	}
 	configureManagedProcess(command)
 	configureRobotCBPFileTransport(&command.Env, root)
-	created := operationTask{ID: "script-" + time.Now().Format("20060102150405.000000000"), Root: root, Action: "script:" + script, Status: "running", Output: "正在执行脚本 " + script + "…\n", CreatedAt: time.Now()}
+	created := operationTask{ID: newOperationID("script"), Root: root, Action: "script:" + script, Status: "running", Output: "正在执行脚本 " + script + "…\n", CreatedAt: time.Now()}
 	command.Stdout = newOperationWriter(created.ID, s)
 	command.Stderr = newOperationWriter(created.ID, s)
 	if err := command.Start(); err != nil {
@@ -190,7 +190,7 @@ func (s *server) stopRobotScript(root, script string) (operationTask, error) {
 	s.mu.RUnlock()
 	if !running {
 		finished := time.Now()
-		task := operationTask{ID: "script-stop-" + finished.Format("20060102150405.000000000"), Root: root, Action: "script-stop:" + script, Status: "completed", Output: "脚本当前未运行。", CreatedAt: finished, FinishedAt: &finished}
+		task := operationTask{ID: newOperationID("script-stop"), Root: root, Action: "script-stop:" + script, Status: "completed", Output: "脚本当前未运行。", CreatedAt: finished, FinishedAt: &finished}
 		s.addOperation(task)
 		return task, nil
 	}
@@ -204,7 +204,7 @@ func (s *server) stopRobotScript(root, script string) (operationTask, error) {
 		}
 	})
 	finished := time.Now()
-	task := operationTask{ID: "script-stop-" + finished.Format("20060102150405.000000000"), Root: root, Action: "script-stop:" + script, Status: "completed", Output: "已请求停止脚本 " + script + "。", CreatedAt: finished, FinishedAt: &finished}
+	task := operationTask{ID: newOperationID("script-stop"), Root: root, Action: "script-stop:" + script, Status: "completed", Output: "已请求停止脚本 " + script + "。", CreatedAt: finished, FinishedAt: &finished}
 	s.addOperation(task)
 	return task, nil
 }

@@ -22,7 +22,7 @@ func (s *server) beginRobotWork(parent context.Context, root, action string) (co
 		}
 	}
 	now := time.Now()
-	task := operationTask{ID: "robot-" + now.Format("20060102150405.000000000"), Root: root, Action: action, Status: "running", CreatedAt: now, CanCancel: true, Output: "正在准备操作，等待进程输出…"}
+	task := operationTask{ID: newOperationID("robot"), Root: root, Action: action, Status: "running", CreatedAt: now, CanCancel: true, Output: "正在准备操作，等待进程输出…"}
 	control := &operationControl{cancel: cancel, progress: progress}
 	s.mu.Lock()
 	if s.taskControls == nil {
