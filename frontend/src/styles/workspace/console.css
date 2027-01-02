@@ -169,7 +169,7 @@
     Menlo,
     monospace;
   margin: 0;
-  overflow: overlay;
+  overflow: auto;
   padding: 16px;
   white-space: pre-wrap;
 }
@@ -186,7 +186,7 @@
   display: flex;
   gap: 3px;
   min-height: 38px;
-  overflow-x: overlay;
+  overflow-x: auto;
   padding: 4px 8px 0;
   position: relative;
   z-index: 9;
@@ -246,7 +246,7 @@
   background: var(--theme-surface-input) !important;
   color: var(--theme-text-primary) !important;
   min-height: 0;
-  overflow: overlay;
+  overflow: auto;
   padding: 14px 16px !important;
 }
 .smart-foreground-log {

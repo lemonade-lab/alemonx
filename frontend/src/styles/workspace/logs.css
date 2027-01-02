@@ -148,7 +148,7 @@
   background: transparent;
   color: inherit;
   min-height: 0;
-  overflow: overlay;
+  overflow: auto;
   padding: 14px 16px !important;
 }
 .readonly-console-shell form {

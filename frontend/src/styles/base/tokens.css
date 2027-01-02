@@ -1,30 +1,6 @@
 @utility panel-surface {
   @apply rounded-panel border border-(--theme-border-default) bg-(--theme-surface-panel) shadow-(--theme-shadow-panel);
 }
-/* Scroll containers in the desktop workspace never reserve a layout gutter.
- * Blink/WebKit render `overlay` scrollbars over the content; other engines
- * retain their normal auto-scroll fallback. */
-:where(
-  .overflow-auto,
-  .overflow-scroll,
-  .overflow-x-auto,
-  .overflow-x-scroll,
-  .overflow-y-auto,
-  .overflow-y-scroll
-) {
-  scrollbar-gutter: auto;
-}
-@supports (overflow: overlay) {
-  :where(.overflow-auto, .overflow-scroll) {
-    overflow: overlay !important;
-  }
-  :where(.overflow-x-auto, .overflow-x-scroll) {
-    overflow-x: overlay !important;
-  }
-  :where(.overflow-y-auto, .overflow-y-scroll) {
-    overflow-y: overlay !important;
-  }
-}
 :root {
   /* Surfaces ordered by their role in the workbench. */
   --theme-surface-page: #f3f1ec;

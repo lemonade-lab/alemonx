@@ -3,8 +3,7 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
-  type SyntheticEvent
+  useState
 } from 'react'
 import cn from 'classnames'
 import { Loader2, Upload } from './icons'
@@ -426,23 +425,6 @@ export function SetupPluginCenter({
     postHostResult,
     theme
   ])
-  const applyScrollbarTheme = (event: SyntheticEvent<HTMLIFrameElement>) => {
-    const document = event.currentTarget.contentDocument
-    if (!document || document.head.querySelector('[data-alx-scrollbar-theme]'))
-      return
-    const style = document.createElement('style')
-    style.dataset.alxScrollbarTheme = 'true'
-    style.textContent = `
-      html { scrollbar-color: rgb(148 163 184 / 0.55) transparent; scrollbar-width: thin; }
-      ::-webkit-scrollbar { width: 10px; height: 10px; }
-      ::-webkit-scrollbar-track { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: rgb(148 163 184 / 0.42); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
-      ::-webkit-scrollbar-thumb:hover { background-color: rgb(100 116 139 / 0.7); }
-      ::-webkit-scrollbar-corner { background: transparent; }
-    `
-    document.head.append(style)
-  }
-
   const activeUiDialogKind = activeUiDialog?.kind
   const dismissUiDialog = (result: Record<string, unknown>) => {
     const active = uiDialogQueue[0]
@@ -460,7 +442,6 @@ export function SetupPluginCenter({
             className="setup-plugin-panel-frame"
             src={panelSrc}
             title={`${plugin.name} 界面`}
-            onLoad={applyScrollbarTheme}
           />
         ) : (
           <div className="setup-plugin-panel-missing grid gap-2">

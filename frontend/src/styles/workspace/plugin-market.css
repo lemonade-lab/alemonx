@@ -621,7 +621,7 @@
     border-bottom: 1px solid var(--theme-border-default);
     border-right: 0;
     display: flex;
-    overflow-x: overlay;
+    overflow-x: auto;
     padding: 0 0 10px;
   }
   .setup-plugin-layout nav button {

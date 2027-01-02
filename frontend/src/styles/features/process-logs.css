@@ -127,7 +127,6 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 .pm2-audit-body {
   flex: 1;
@@ -142,7 +141,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 10px 12px 14px;
-  scrollbar-gutter: stable;
 }
 .pm2-audit-line {
   content-visibility: auto;

@@ -186,7 +186,7 @@ select.git-clone-input {
 .environment-check-list {
   display: grid;
   max-height: min(390px, calc(100dvh - 190px));
-  overflow-y: overlay;
+  overflow-y: auto;
 }
 .environment-check-list article {
   align-items: flex-start;

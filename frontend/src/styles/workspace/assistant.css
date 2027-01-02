@@ -80,7 +80,7 @@
   display: grid;
   align-content: start;
   gap: 14px;
-  overflow: overlay;
+  overflow: auto;
   padding: 28px max(30px, 10%);
 }
 .ai-messages article {

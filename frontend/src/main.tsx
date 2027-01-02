@@ -1,9 +1,11 @@
 import './styles/base.css'
+import { installOverlayScrollbars } from './lib/overlayScrollbars'
 import { restoreDesktopPreferences } from './lib/desktopPreferences'
 import { readAuthStatus } from './lib/workbenchAuth'
 import { prepareWorkbenchRoute } from './lib/workbenchRoutes'
 
 async function startWorkbench() {
+  installOverlayScrollbars(document)
   // Keep the full compatibility layer for WebViews older than the standard
   // library baseline targeted by the production build.
   if (!('at' in Array.prototype) || !('hasOwn' in Object))

@@ -98,6 +98,15 @@ test('DSH opens the official Web UI in the workbench and offers robot folders ad
   await expect(header.getByRole('button', { name: '打开终端' })).toBeVisible()
   const frame = page.frameLocator('iframe[title="DSH Web 工作区"]')
   await expect(frame.getByText('官方 DSH 工作区')).toBeVisible()
+  expect(await frame.locator('body').evaluate(body => {
+    const el = body.ownerDocument.createElement('div')
+    el.style.cssText = 'overflow:auto;width:220px;height:100px;scrollbar-gutter:stable'
+    el.innerHTML = '<div style="height:300px;width:400px"></div>'
+    body.append(el)
+    const size = [el.clientWidth, el.clientHeight]
+    el.remove()
+    return size
+  })).toEqual([220, 100])
 
   for (const theme of ['dark', 'light']) {
     await frame.locator('body').evaluate((body, theme) => {
@@ -112,6 +121,8 @@ test('DSH opens the official Web UI in the workbench and offers robot folders ad
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     const workspaceBounds = (await workspace.boundingBox())!
+    const island = (await header.boundingBox())!
+    expect(Math.abs(island.x + island.width / 2 - workspaceBounds.x - workspaceBounds.width / 2)).toBeLessThan(1)
     expect(await iframe.boundingBox()).toEqual(workspaceBounds)
     expect((await header.boundingBox())!.width).toBeLessThan(
       workspaceBounds.width / 2

@@ -72,11 +72,6 @@
     transform: translateY(-1px);
 }
 
-/* 滚动条微调 */
-[data-theme='web3'] ::-webkit-scrollbar-thumb {
-    background: linear-gradient(var(--accent-color), var(--glow-color));
-}
-
 /* 消息气泡适配 */
 [data-theme='web3'] .message-bubble {
     background: linear-gradient(145deg, rgba(127, 90, 240, 0.18), rgba(0, 234, 255, 0.12));

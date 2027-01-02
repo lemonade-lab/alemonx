@@ -266,28 +266,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 286px;
   min-height: 0;
-  overflow: overlay;
-  /* Avoid a layout jump when native scrollbars appear or disappear. */
-  scrollbar-gutter: auto;
-  scrollbar-color: rgb(138 133 124 / 0.38) transparent;
-  scrollbar-width: thin;
-}
-.console-page::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
-}
-.console-page::-webkit-scrollbar-track {
-  background: transparent;
-  margin: 10px 2px;
-}
-.console-page::-webkit-scrollbar-thumb {
-  background: rgb(138 133 124 / 0.32);
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background-clip: padding-box;
-}
-.console-page::-webkit-scrollbar-thumb:hover {
-  background-color: rgb(104 100 92 / 0.56);
+  overflow: auto;
 }
 .overview-actions .primary-button,
 .overview-actions .secondary-button {

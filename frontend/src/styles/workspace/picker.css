@@ -76,7 +76,7 @@
 .finder-picker .directory-picker-list {
   height: 100%;
   min-height: 0;
-  overflow: overlay;
+  overflow: auto;
   overscroll-behavior: contain;
 }
 .directory-picker-error .secondary-button {

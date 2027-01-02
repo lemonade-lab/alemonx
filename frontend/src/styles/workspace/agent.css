@@ -73,7 +73,7 @@
   font-size: 0.78rem;
   line-height: 1.65;
   margin: 12px 0;
-  overflow: overlay;
+  overflow: auto;
   padding: 13px 15px;
 }
 .agent-markdown pre code {
@@ -190,7 +190,7 @@
   display: grid;
   gap: 2px;
   max-height: 180px;
-  overflow: overlay;
+  overflow: auto;
 }
 .agent-model-list button {
   background: transparent;
@@ -311,7 +311,7 @@
   }
   .agent-confirm-dialog {
     max-height: calc(100dvh - 24px);
-    overflow: overlay;
+    overflow: auto;
     padding: 16px;
   }
 }

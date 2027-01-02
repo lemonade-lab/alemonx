@@ -2,7 +2,6 @@
 @use 'sass:meta';
 @use './assets/styles/root.css';
 @use './assets/styles/theme-web3.css';
-@use './assets/styles/scrollbar.scss';
 
 // testone 跟随 ALemonX 当前项目主题：把 testone 的语义变量映射到工作台的
 // --theme-* 变量。工作台在文档根 [data-theme='light'|'dark'] 上切换这些

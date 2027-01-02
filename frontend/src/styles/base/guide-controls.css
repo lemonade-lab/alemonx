@@ -115,7 +115,7 @@
       monospace;
     margin-top: 16px;
     max-height: 130px;
-    overflow: overlay;
+    overflow: auto;
     padding: 10px 12px;
     text-align: left;
   }

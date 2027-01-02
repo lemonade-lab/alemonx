@@ -384,7 +384,7 @@
     monospace;
   margin: 0;
   max-height: 220px;
-  overflow: overlay;
+  overflow: auto;
   padding: 11px;
   white-space: pre-wrap;
 }
@@ -409,7 +409,7 @@
     monospace;
   margin: 8px 0 0;
   max-height: 180px;
-  overflow: overlay;
+  overflow: auto;
   padding: 10px;
   white-space: pre-wrap;
 }

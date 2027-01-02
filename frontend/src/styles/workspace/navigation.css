@@ -95,7 +95,7 @@
   display: grid;
   gap: 3px;
   max-height: 184px;
-  overflow: overlay;
+  overflow: auto;
 }
 .task-list button {
   align-items: center;
@@ -138,7 +138,7 @@
   line-height: 1.5;
   margin: 0;
   max-height: 130px;
-  overflow: overlay;
+  overflow: auto;
   padding: 9px;
   white-space: pre-wrap;
 }

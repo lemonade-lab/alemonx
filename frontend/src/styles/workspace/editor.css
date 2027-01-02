@@ -57,11 +57,13 @@
   min-height: var(--workbench-content-header-height);
 }
 .workbench-content-header[data-floating] {
-  border-radius: var(--radius-control);
+  border-radius: 9999px;
   box-shadow: var(--theme-shadow-pop);
   gap: 0;
   inset-block-start: var(--workbench-floating-header-inset);
-  inset-inline-end: max(0.5rem, env(safe-area-inset-right));
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
   min-height: 2.25rem;
   padding: 0 0.25rem;
   position: absolute;

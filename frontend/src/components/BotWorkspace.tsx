@@ -57,7 +57,7 @@ export function BotWorkspace({
               role="group"
               aria-label={label ? `${label}内容` : "工作区内容"}
               tabIndex={0}
-              className="grid min-h-0 min-w-0 content-start gap-3 overflow-auto overscroll-contain scroll-py-3 [scrollbar-gutter:stable]"
+              className="grid min-h-0 min-w-0 content-start gap-3 overflow-auto overscroll-contain scroll-py-3"
             >
               {children}
             </div>
