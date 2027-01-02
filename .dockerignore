@@ -1,4 +1,5 @@
 .git
+.resources
 .env
 dist
 # The workbench build writes to internal/cli/dist/. Docker images embed
