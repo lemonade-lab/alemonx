@@ -1,6 +1,6 @@
 //go:build ignore
 
-// Run after npm ci in resources/packages/dsh/. An archive keeps the sidecar in the same
+// Run after npm ci in internal/cli/resources/packages/dsh/. An archive keeps the sidecar in the same
 // release/rollback unit as alx, without embedding npm symlinks into embed.FS.
 package main
 
@@ -24,7 +24,7 @@ func main() {
 }
 
 func pack() error {
-	const source = "resources/packages/dsh"
+	const source = "internal/cli/resources/packages/dsh"
 	for _, path := range []string{source + "/node_modules/@deepseek-ai/dsh/lib/bin.js", source + "/node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html", source + "/plugins/robot-panel/package.json", source + "/plugins/robot-panel/index.js", source + "/plugins/robot-panel/client.js", source + "/plugins/workspace-entry/package.json", source + "/plugins/workspace-entry/index.js", source + "/plugins/workspace-entry/client.js", source + "/plugins/approval-bridge/package.json"} {
 		if _, err := os.Stat(path); err != nil {
 			return err
@@ -32,7 +32,7 @@ func pack() error {
 	}
 	output := os.Getenv("ALX_DSH_ARCHIVE")
 	if output == "" {
-		output = "resources/dsh/runtime.zip"
+		output = "internal/cli/resources/dsh/runtime.zip"
 	}
 	directory := filepath.Dir(output)
 	if err := os.MkdirAll(directory, 0755); err != nil {

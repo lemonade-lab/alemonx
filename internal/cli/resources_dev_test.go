@@ -44,13 +44,17 @@ func TestDevelopmentPreparationOrdersAndStopsOnFailure(t *testing.T) {
 	for _, failAt := range []int{0, 1, 2, 3} {
 		var calls []string
 		err := runDevelopmentDSH(context.Background(), func(_ context.Context, dir, name string, args ...string) error {
-			calls = append(calls, name+" "+args[0])
+			calls = append(calls, dir+": "+name+" "+args[0])
 			if failAt == len(calls) {
 				return errors.New("test failure")
 			}
 			return nil
 		})
-		want := []string{"npm ci", "npm run", "go run"}
+		want := []string{
+			"internal/cli/resources/packages/dsh: npm ci",
+			"internal/cli/resources/packages/dsh: npm run",
+			".: go run",
+		}
 		if failAt > 0 {
 			want = want[:failAt]
 		}

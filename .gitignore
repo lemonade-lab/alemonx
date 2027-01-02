@@ -35,7 +35,7 @@ app
 
 #lockfile
 package-lock.json
-!resources/packages/*/package-lock.json
+!internal/cli/resources/packages/*/package-lock.json
 pnpm-lock.yaml
 /test-results/
 /playwright-report/
@@ -51,7 +51,7 @@ pnpm-lock.yaml
 /alemonb
 /plugins
 /workspace
-/resources/packages/*/node_modules
+/internal/cli/resources/packages/*/node_modules
 
 # ai gent
 /.claude
@@ -62,7 +62,7 @@ pnpm-lock.yaml
 /alemonx
 /data
 /dsh/node_modules
-/resources/dsh/runtime.zip
-/resources/dsh/prepare.log
+/internal/cli/resources/dsh/runtime.zip
+/internal/cli/resources/dsh/prepare.log
 /secrets/
 !/dsh/package-lock.json

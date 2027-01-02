@@ -1,7 +1,6 @@
 package main
 
 import (
-	"alemonx/internal/systemnetwork"
 	"bufio"
 	"context"
 	"embed"
@@ -30,16 +29,13 @@ import (
 	"alemonx/internal/robot"
 	"alemonx/internal/setupplugin"
 	"alemonx/internal/system"
+	"alemonx/internal/systemnetwork"
 	"alemonx/internal/web"
 	"alemonx/internal/workspace"
 )
 
 //go:embed all:dist
 var staticFiles embed.FS
-
-// 前端页面
-
-// 开发模板文件 + 机器人启动目录
 
 var Version = "dev"
 var FrontendBuild = "dev"

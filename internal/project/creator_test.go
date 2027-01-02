@@ -42,7 +42,7 @@ func TestCopyTemplateExcludesInstallationArtifacts(t *testing.T) {
 
 func TestDevelopmentTemplatePackagesFollowSelections(t *testing.T) {
 	root := t.TempDir()
-	if err := copyTemplate(os.DirFS("../../resources/templates"), "dev", root); err != nil {
+	if err := copyTemplate(os.DirFS("../cli/resources/templates"), "dev", root); err != nil {
 		t.Fatal(err)
 	}
 	config := Config{
@@ -187,7 +187,7 @@ func TestPM2TemplateGetsAnIsolatedProjectIdentity(t *testing.T) {
 	configs := make([]string, 0, 2)
 	for _, template := range []string{"dev", "bot"} {
 		root := filepath.Join(t.TempDir(), "same-name")
-		if err := copyTemplate(os.DirFS("../../resources/templates"), template, root); err != nil {
+		if err := copyTemplate(os.DirFS("../cli/resources/templates"), template, root); err != nil {
 			t.Fatal(err)
 		}
 		if err := patchPackage(root, Config{Template: template, Language: "js", UsePM2: true, ImageMode: "none", StyleMode: "css"}); err != nil {
@@ -217,7 +217,7 @@ func TestDevelopmentTemplateReactDependenciesFollowLanguage(t *testing.T) {
 	for _, language := range []string{"js", "ts"} {
 		t.Run(language, func(t *testing.T) {
 			root := t.TempDir()
-			if err := copyTemplate(os.DirFS("../../resources/templates"), "dev", root); err != nil {
+			if err := copyTemplate(os.DirFS("../cli/resources/templates"), "dev", root); err != nil {
 				t.Fatal(err)
 			}
 			config := Config{Template: "dev", Language: language, ImageMode: "react", StyleMode: "css"}
@@ -276,7 +276,7 @@ func TestDevelopmentTemplateKeepsOnlyChosenLanguageVariant(t *testing.T) {
 	run := func(t *testing.T, language string, wantExt string, dropExts []string) {
 		t.Helper()
 		root := t.TempDir()
-		if err := copyTemplate(os.DirFS("../../resources/templates"), "dev", root); err != nil {
+		if err := copyTemplate(os.DirFS("../cli/resources/templates"), "dev", root); err != nil {
 			t.Fatal(err)
 		}
 		config := Config{Template: "dev", Language: language, ImageMode: "react", StyleMode: "css"}
@@ -309,7 +309,7 @@ func TestDevelopmentTemplateKeepsOnlyChosenLanguageVariant(t *testing.T) {
 // former Rollup TypeScript plugin options are no longer part of its API.
 func TestJSLvyConfigUsesCurrentBuildAPI(t *testing.T) {
 	root := t.TempDir()
-	if err := copyTemplate(os.DirFS("../../resources/templates"), "dev", root); err != nil {
+	if err := copyTemplate(os.DirFS("../cli/resources/templates"), "dev", root); err != nil {
 		t.Fatal(err)
 	}
 	config := Config{Template: "dev", Language: "js", ImageMode: "none", StyleMode: "css"}
@@ -340,7 +340,7 @@ func TestJSLvyConfigUsesCurrentBuildAPI(t *testing.T) {
 // JS variants really are plain JavaScript, so a JS project never parses TS.
 func TestDevelopmentTemplateJSFilesCarryNoTypeScriptSyntax(t *testing.T) {
 	for _, file := range []string{"src/store.js", "src/expose.js"} {
-		data, err := os.ReadFile(filepath.Join("../../resources/templates/dev", file))
+		data, err := os.ReadFile(filepath.Join("../cli/resources/templates/dev", file))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -387,7 +387,7 @@ func TestWriteAgentsFileJSWithoutESLint(t *testing.T) {
 
 func TestPatchPackageDeclaresSelectedPackageManager(t *testing.T) {
 	root := t.TempDir()
-	if err := copyTemplate(os.DirFS("../../resources/templates"), "bot", root); err != nil {
+	if err := copyTemplate(os.DirFS("../cli/resources/templates"), "bot", root); err != nil {
 		t.Fatal(err)
 	}
 	if err := patchPackage(root, Config{Name: "example", PackageManager: "pnpm", Language: "ts", ImageMode: "none", StyleMode: "css"}); err != nil {
@@ -419,7 +419,7 @@ func TestCreateCommandReportsMissingEnvironmentClearly(t *testing.T) {
 
 func TestPatchPackageConfiguresSelectedBunRuntime(t *testing.T) {
 	root := t.TempDir()
-	if err := copyTemplate(os.DirFS("../../resources/templates"), "dev", root); err != nil {
+	if err := copyTemplate(os.DirFS("../cli/resources/templates"), "dev", root); err != nil {
 		t.Fatal(err)
 	}
 	config := Config{

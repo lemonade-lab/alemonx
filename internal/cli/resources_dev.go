@@ -35,7 +35,7 @@ func (f developmentResourceFS) Open(name string) (fs.File, error) {
 	return f.FS.Open(name)
 }
 
-var resourceFiles fs.FS = developmentResourceFS{FS: developmentBase, disk: os.DirFS(".")}
+var resourceFiles fs.FS = developmentResourceFS{FS: developmentBase, disk: os.DirFS("internal/cli")}
 var developmentDSHOnce sync.Once
 
 func prepareDevelopmentDSH(ctx context.Context) {
@@ -44,7 +44,7 @@ func prepareDevelopmentDSH(ctx context.Context) {
 			resources.SetDSHPreparation(fmt.Errorf("DSH 正在后台准备，请稍后重试连接"))
 			ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 			defer cancel()
-			logPath := filepath.Join("resources", "dsh", "prepare.log")
+			logPath := filepath.Join("internal", "cli", "resources", "dsh", "prepare.log")
 			err := os.MkdirAll(filepath.Dir(logPath), 0700)
 			if err == nil {
 				var output *os.File
@@ -81,8 +81,8 @@ func runDevelopmentDSH(ctx context.Context, run func(context.Context, string, st
 		dir, name string
 		args      []string
 	}{
-		{"resources/packages/dsh", "npm", []string{"ci", "--ignore-scripts", "--no-audit", "--no-fund"}},
-		{"resources/packages/dsh", "npm", []string{"run", "check"}},
+		{"internal/cli/resources/packages/dsh", "npm", []string{"ci", "--ignore-scripts", "--no-audit", "--no-fund"}},
+		{"internal/cli/resources/packages/dsh", "npm", []string{"run", "check"}},
 		{".", "go", []string{"run", "./scripts/pack-dsh.go"}},
 	} {
 		if err := ctx.Err(); err != nil {

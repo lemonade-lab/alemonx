@@ -29,30 +29,30 @@ jobs:
           VITE_ALX_BUILD_ID: ${{ github.ref_name }}
         working-directory: frontend
       - name: Verify bundled DSH runtime
-        run: cd resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund && npm run check
+        run: cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund && npm run check
       - run: go run ./scripts/pack-dsh.go
       - name: Bundle embedded Yarn
         run: |
-          for dir in resources/packages/*; do
-            [ "$dir" = "resources/packages/dsh" ] && continue
+          for dir in internal/cli/resources/packages/*; do
+            [ "$dir" = "internal/cli/resources/packages/dsh" ] && continue
             [ -f "$dir/package.json" ] || continue
             [ -f "$dir/package-lock.json" ] || { echo "缺少 $dir/package-lock.json：请提交内置包的锁文件" >&2; exit 1; }
             (cd "$dir" && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund)
           done
-      - run: go test ./internal/... && go vet ./internal/... && go build -o /tmp/alemonx .
+      - run: go test ./internal/... && go vet ./internal/... && go build -o /tmp/alemonx ./internal/cli
       - name: Verify real package-manager command compatibility
         run: node scripts/test-package-managers.mjs
-      - run: go test -tags alxdev .
+      - run: go test -tags alxdev ./internal/cli
       # A release must retain one verified package for each primary desktop
       # system. Extra architectures are best-effort in the packaging matrix.
-      - run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o /tmp/alx-windows-amd64.exe .
-      - run: CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o /tmp/alx-darwin-arm64 .
+      - run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o /tmp/alx-windows-amd64.exe ./internal/cli
+      - run: CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o /tmp/alx-darwin-arm64 ./internal/cli
 
       - name: Share the verified frontend across release targets
         uses: actions/upload-artifact@v4
         with:
           name: release-frontend
-          path: dist/
+          path: internal/cli/dist/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
@@ -89,8 +89,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-frontend
-          path: dist
-      - run: test -s dist/index.html
+          path: internal/cli/dist
+      - run: test -s internal/cli/dist/index.html
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -104,21 +104,21 @@ jobs:
           target_arch='${{ matrix.goarch }}'
           case "$target_os" in windows) target_os=win32 ;; esac
           case "$target_arch" in amd64) target_arch=x64 ;; 386) target_arch=ia32 ;; esac
-          (cd resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os="$target_os" --cpu="$target_arch")
+          (cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os="$target_os" --cpu="$target_arch")
           ALX_DSH_TARGET_OS='${{ matrix.goos }}' ALX_DSH_TARGET_ARCH='${{ matrix.goarch }}' go run ./scripts/pack-dsh.go
       - name: Bundle embedded Yarn
         run: |
-          for dir in resources/packages/*; do
-            [ "$dir" = "resources/packages/dsh" ] && continue
+          for dir in internal/cli/resources/packages/*; do
+            [ "$dir" = "internal/cli/resources/packages/dsh" ] && continue
             [ -f "$dir/package.json" ] || continue
             [ -f "$dir/package-lock.json" ] || { echo "缺少 $dir/package-lock.json：请提交内置包的锁文件" >&2; exit 1; }
             (cd "$dir" && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund)
           done
       - run: |
           mkdir -p bundle release
-          GOARM=${{ matrix.goarm }} CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags "-s -w -X main.Version=${GITHUB_REF_NAME} -X main.FrontendBuild=${GITHUB_REF_NAME}" -o "bundle/${{ matrix.binary }}" .
+          GOARM=${{ matrix.goarm }} CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build -trimpath -ldflags "-s -w -X main.Version=${GITHUB_REF_NAME} -X main.FrontendBuild=${GITHUB_REF_NAME}" -o "bundle/${{ matrix.binary }}" ./internal/cli
           printf '{"version":"%s","platform":"%s","architecture":"%s"}\n' "${GITHUB_REF_NAME}" "${{ matrix.goos }}" "${{ matrix.goarch }}" > bundle/alx-update.json
-          test -s resources/dsh/runtime.zip
+          test -s internal/cli/resources/dsh/runtime.zip
           (cd bundle && zip -r "../release/${{ matrix.bundle }}" .)
           (cd release && sha256sum "${{ matrix.bundle }}" > "${{ matrix.bundle }}.sha256")
       - uses: actions/upload-artifact@v4

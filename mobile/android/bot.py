@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 
 base = Path(__file__).resolve().parent
-bot = base.parents[1] / 'resources/templates/bot'
+bot = base.parents[1] / 'internal/cli/resources/templates/bot'
 out = base / 'build'
 archive = out / 'assets/bot.tar'
 with tempfile.TemporaryDirectory(dir=out) as work:

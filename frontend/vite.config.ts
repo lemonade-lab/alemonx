@@ -59,7 +59,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: '../dist',
+    outDir: '../internal/cli/dist',
     emptyOutDir: true,
     rolldownOptions: {
       output: {

@@ -29,16 +29,16 @@ mkdir -p "$app"
 
 cd "$repo_dir"
 if [ "${ALX_PREBUILT_FRONTEND:-0}" = 1 ]; then
-  test -s dist/index.html || { echo "缺少发布前端产物 dist/index.html" >&2; exit 1; }
+  test -s internal/cli/dist/index.html || { echo "缺少发布前端产物 internal/cli/dist/index.html" >&2; exit 1; }
 else
   yarn --cwd frontend build
 fi
-(cd resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu="$npm_arch")
+(cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu="$npm_arch")
 ALX_DSH_TARGET_OS=linux ALX_DSH_TARGET_ARCH="$arch" go run ./scripts/pack-dsh.go
-for dir in resources/packages/yarn resources/packages/pm2; do
+for dir in internal/cli/resources/packages/yarn internal/cli/resources/packages/pm2; do
   (cd "$dir" && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund)
 done
-CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$version -X main.FrontendBuild=$version" -o "$app/alx" .
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.Version=$version -X main.FrontendBuild=$version" -o "$app/alx" ./internal/cli
 
 cd "$desktop_dir"
 CGO_ENABLED=1 go build -tags production -trimpath -ldflags "-s -w -X main.desktopVersion=$version" -o "$app/alemonx-desktop" .

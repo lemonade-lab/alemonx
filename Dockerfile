@@ -7,7 +7,7 @@ ARG ALX_TOOLS_PLATFORM=$BUILDPLATFORM
 
 FROM ${ALX_RUNTIME_BASE} AS pm2
 WORKDIR /out/pm2
-COPY resources/packages/pm2/package.json resources/packages/pm2/package-lock.json ./
+COPY internal/cli/resources/packages/pm2/package.json internal/cli/resources/packages/pm2/package-lock.json ./
 RUN --mount=type=cache,id=alx-pm2,target=/root/.npm npm ci --prefer-offline --no-bin-links --ignore-scripts --no-audit --no-fund
 
 # Optional local BuildKit context for already downloaded official ZIP files.
@@ -33,7 +33,7 @@ FROM node:24 AS node-runtime
 # 资源准备阶段 - 安装内置 Yarn
 FROM node-runtime AS yarn-runtime
 WORKDIR /out
-COPY resources/packages/yarn/package.json resources/packages/yarn/package-lock.json ./yarn/
+COPY internal/cli/resources/packages/yarn/package.json internal/cli/resources/packages/yarn/package-lock.json ./yarn/
 RUN cd yarn && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund
 
 # DSH is an application-owned sidecar, never a user-global installation. The
@@ -41,10 +41,10 @@ RUN cd yarn && npm ci --no-bin-links --ignore-scripts --no-audit --no-fund
 # the expensive Harness dependency layer.
 FROM node-runtime AS dsh-runtime
 WORKDIR /out/dsh
-COPY resources/packages/dsh/package.json resources/packages/dsh/package-lock.json ./
-COPY resources/packages/dsh/plugins ./plugins
+COPY internal/cli/resources/packages/dsh/package.json internal/cli/resources/packages/dsh/package-lock.json ./
+COPY internal/cli/resources/packages/dsh/plugins ./plugins
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY resources/packages/dsh/scripts ./scripts
+COPY internal/cli/resources/packages/dsh/scripts ./scripts
 ARG BUILDPLATFORM
 ARG TARGETPLATFORM
 ARG DSH_WEB_STARTUP_TIMEOUT_MS
@@ -77,9 +77,9 @@ COPY . ./
 # The workbench is compiled by the machine that invokes Docker (or the CI
 # runner) before this build starts. Keeping Vite out of BuildKit avoids the
 # virtualized/emulated CPU bottleneck, especially during multi-platform builds.
-COPY dist ./dist
-COPY --from=yarn-runtime /out/yarn ./resources/packages/yarn
-COPY --from=dsh-runtime /out/dsh ./resources/packages/dsh
+COPY internal/cli/dist ./internal/cli/dist
+COPY --from=yarn-runtime /out/yarn ./internal/cli/resources/packages/yarn
+COPY --from=dsh-runtime /out/dsh ./internal/cli/resources/packages/dsh
 RUN go run ./scripts/pack-dsh.go
 
 # 打包 go 支持多架构
@@ -94,7 +94,7 @@ RUN set -eu; \
   GOOS=${TARGETOS} \
   GOARCH=${TARGETARCH} \
   GOARM=${GOARM_VALUE} \
-  go build -trimpath -ldflags "-s -w -X main.Version=${VERSION} -X main.BuildTime=$(date +%s)" -o /out/alx .
+  go build -trimpath -ldflags "-s -w -X main.Version=${VERSION} -X main.FrontendBuild=${VERSION}" -o /out/alx ./internal/cli
 
 RUN printf '%s\n' "$VERSION" > /out/version
 

@@ -28,7 +28,7 @@ RUN set -eux; \
 
 # The bot template supplies package metadata and the AlemonJS runtime entry;
 # the repositories above supply the Yunzai implementation and its plugins.
-COPY resources/templates/bot/ /opt/alx-yunzai-seed/bots/alemonb/
+COPY internal/cli/resources/templates/bot/ /opt/alx-yunzai-seed/bots/alemonb/
 COPY scripts/docker-yunzai-entrypoint.sh /usr/local/bin/alx-yunzai-entrypoint
 RUN chmod 755 /usr/local/bin/alx-yunzai-entrypoint
 

@@ -27,7 +27,7 @@ RUNTIME_ASSETS_URL 和 RUNTIME_ASSETS_SHA256，归档根目录应含 bin/ 和 bu
 - 当前使用系统 WebView 加载 X 内嵌站点，随机回环端口和每次启动独立的 HttpOnly 会话。
   宿主与业务之间只传递服务就绪地址和退出信号。通知提供停止入口。
 - 旧 App 仅提供锁定的 PRoot、解包工具、依赖库和 Debian 归档。
-  Bot 使用 X 的 resources/templates/bot 和锁定依赖。未导入旧账号和旧项目。
+  Bot 使用 X 的 internal/cli/resources/templates/bot 和锁定依赖。未导入旧账号和旧项目。
 - 构建目录与二进制缓存均忽略提交。build/ALemonX.apk 为调试安装包。
 
 

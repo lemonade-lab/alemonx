@@ -26,13 +26,13 @@ if [[ ${1:-} != --reuse-core ]]; then
     # Isolate ARM64 npm artifacts from desktop builds and local template dependencies.
     stage=$(mktemp -d "$out/core.XXXXXXXX")
     trap 'rm -rf "$stage"' EXIT
-    git ls-files -z --cached --others --exclude-standard -- '*.go' internal/web/alemonjs_theme.json internal/web/browser_requests.js go.mod go.sum resources Makefile | tar -cf - --null -T - | tar -xf - -C "$stage"
-    cp -R dist "$stage/"
+    git ls-files -z --cached --others --exclude-standard -- '*.go' internal/web/alemonjs_theme.json internal/web/browser_requests.js go.mod go.sum internal/cli/resources Makefile | tar -cf - --null -T - | tar -xf - -C "$stage"
+    cp -R internal/cli/dist "$stage/internal/cli/"
     cd "$stage"
     make bundle-resources
-    (cd resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu=arm64)
+    (cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund --os=linux --cpu=arm64)
     ALX_DSH_TARGET_OS=linux ALX_DSH_TARGET_ARCH=arm64 go run ./scripts/pack-dsh.go
-    CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$out/assets/alx" .
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$out/assets/alx" ./internal/cli
     cd "$out"
     rm -rf "$stage"
     trap - EXIT

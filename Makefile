@@ -7,12 +7,23 @@ ALX_RUNTIME_BASE ?= ccr.ccs.tencentyun.com/ningmengchongshui/alemonbase:latest
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
-dev: ## Start the setup guide; prepare DSH asynchronously after startup
+# The CLI is now part of ./internal/... and go:embed is resolved before tests run.
+internal/cli/dist/index.html:
+	$(MAKE) build-fe
+
+internal/cli/resources/dsh/runtime.zip:
+	$(MAKE) dsh-runtime
+
+test test-all test-sqlite lint verify-sse: internal/cli/dist/index.html internal/cli/resources/dsh/runtime.zip
+
+dev: internal/cli/dist/index.html ## Start the setup guide; prepare DSH asynchronously after startup
 	@set -e; \
 	port=17390; \
 	pids="$$(lsof -tiTCP:$$port -sTCP:LISTEN 2>/dev/null || true)"; \
 	for pid in $$pids; do \
-		command="$$(ps -p "$$pid" -o comm= | xargs basename)"; \
+		path="$$(ps -p "$$pid" -o comm=)"; \
+		command="$${path##*/}"; \
+		case "$$path" in */go-build*/exe/cli|*/go-build*/b*/exe/cli) command=alemonx ;; esac; \
 		if [ "$$command" != "alemonx" ] && [ "$$command" != "app" ]; then \
 			echo "端口 $$port 已被 $$command (PID $$pid) 占用；为避免误杀，未停止该进程。"; \
 			exit 1; \
@@ -28,12 +39,12 @@ dev: ## Start the setup guide; prepare DSH asynchronously after startup
 		echo "旧 ALemonX 后端未能在预期时间内退出，取消启动。"; \
 		exit 1; \
 	fi; \
-	go run -tags alxdev .
+	go run -tags alxdev ./internal/cli
 
 bundle-resources: ## Install the embedded Yarn package before building
 	@set -e; \
-	for dir in resources/packages/*; do \
-		[ "$$dir" = "resources/packages/dsh" ] && continue; \
+	for dir in internal/cli/resources/packages/*; do \
+		[ "$$dir" = "internal/cli/resources/packages/dsh" ] && continue; \
 		[ -f "$$dir/package.json" ] || continue; \
 		[ -f "$$dir/package-lock.json" ] || { echo "缺少 $$dir/package-lock.json：请先执行 npm install --package-lock-only 并提交锁文件" >&2; exit 1; }; \
 		echo "Bundling Yarn in $$dir"; \
@@ -42,12 +53,12 @@ bundle-resources: ## Install the embedded Yarn package before building
 
 dsh-runtime: ## Install and verify the pinned application-owned DSH runtime
 	@set -e; \
-	[ -f resources/packages/dsh/package-lock.json ] || { echo "缺少 DSH 锁文件" >&2; exit 1; }; \
-	(cd resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund && npm run check)
+	[ -f internal/cli/resources/packages/dsh/package-lock.json ] || { echo "缺少 DSH 锁文件" >&2; exit 1; }; \
+	(cd internal/cli/resources/packages/dsh && npm ci --ignore-scripts --no-audit --no-fund && npm run check)
 	go run ./scripts/pack-dsh.go
 
 build: bundle-resources dsh-runtime build-fe ## Build the production binary
-	go build -o app .
+	go build -o app ./internal/cli
 
 test: ## Run Go tests
 	go test ./internal/...
@@ -83,7 +94,7 @@ lint: ## Run Go vet and frontend lint
 dev-fe: ## Start the Vite development server
 	cd frontend && yarn dev
 
-build-fe: ## Build the frontend into dist/
+build-fe: ## Build the frontend into internal/cli/dist/
 	./scripts/build-frontend.sh
 
 build-frontend: build-fe ## Alias for the release gate

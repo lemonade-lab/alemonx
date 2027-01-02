@@ -43,7 +43,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release-frontend
-          path: dist
+          path: internal/cli/dist
       - name: Install Linux build dependencies
         if: matrix.script == 'linux'
         run: |

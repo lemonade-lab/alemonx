@@ -1,18 +1,21 @@
 .git
 .env
 dist
-# The workbench build writes to the repository-root dist/. Docker images embed
+# The workbench build writes to internal/cli/dist/. Docker images embed
 # it after it has been built on the invoking machine.
-!dist/
-!dist/**
+!internal/cli/dist/
+!internal/cli/dist/**
 frontend/node_modules
+desktop/bin
+mobile/android/build
+mobile/android/runtime
 frontend/.vite
 app
 workspace
 data
-resources/packages/*/node_modules
-resources/dsh/runtime.zip
-resources/dsh/prepare.log
+internal/cli/resources/packages/*/node_modules
+internal/cli/resources/dsh/runtime.zip
+internal/cli/resources/dsh/prepare.log
 secrets
 state
 ssh

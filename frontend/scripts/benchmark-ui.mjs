@@ -37,15 +37,15 @@ try {
                 '/api/v1/robot/tasks': []
               }[file] || {}
           })
-        const f = path.resolve('../dist', '.' + file)
-        if (!f.startsWith(path.resolve('../dist') + path.sep)) return r.abort()
+        const f = path.resolve('../internal/cli/dist', '.' + file)
+        if (!f.startsWith(path.resolve('../internal/cli/dist') + path.sep)) return r.abort()
         if (file.startsWith('/assets/') && /\.(js|css)$/.test(file))
           assets.add(f)
         return r.fulfill({
           path:
             fs.existsSync(f) && fs.statSync(f).isFile()
               ? f
-              : path.resolve('../dist/index.html')
+              : path.resolve('../internal/cli/dist/index.html')
         })
       })
       await p.addInitScript(

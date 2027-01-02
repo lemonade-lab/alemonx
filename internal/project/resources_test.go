@@ -30,7 +30,7 @@ func TestSelectedResourcesAreRevalidatedAndDeduplicated(t *testing.T) {
 }
 func TestOfficialNpmSelectionIsWrittenToTemplate(t *testing.T) {
 	root := t.TempDir()
-	if err := copyTemplate(os.DirFS("../../resources/templates"), "bot", root); err != nil {
+	if err := copyTemplate(os.DirFS("../cli/resources/templates"), "bot", root); err != nil {
 		t.Fatal(err)
 	}
 	config := Config{Template: "bot", PackageManager: "yarn", resolvedResources: []catalog.Resource{{Type: "connector", InstallMode: "npm", PackageName: "@example/new"}, {Type: "js-plugin", InstallMode: "git", RepositoryURL: "https://github.com/example/git"}}}

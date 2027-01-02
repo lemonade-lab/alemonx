@@ -81,7 +81,7 @@ func TestDSHOfficialWebThroughBrowserProxy(t *testing.T) {
 	t.Setenv("ALX_DSH_BIN", "")
 	t.Setenv("ALX_DSH_SECRET_FILE", "")
 	layout := workspace.Layout{Root: t.TempDir()}
-	resources.Init(os.DirFS("../../resources"), layout)
+	resources.Init(os.DirFS("../cli/resources"), layout)
 	defer resources.Init(nil, workspace.Layout{})
 	// Production prepares the archive in the background before the opener.
 	// Keep cold extraction outside the HTTP startup deadline in this smoke test.

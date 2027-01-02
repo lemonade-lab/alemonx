@@ -41,11 +41,11 @@ workspace/
 
 ## 程序交付
 
-`make dev` 使用 `alxdev` 开发构建：先启动工作台，再异步执行 DSH 的 npm 安装、校验、打包与工作区释放。首次开发启动不要求 `runtime.zip` 已存在；准备完成后无需重启即可连接。日志位于 `resources/dsh/prepare.log`，失败不会退出工作台，可通过 `make dsh-runtime` 重试。刷新期间已有的完整程序继续可用。
+`make dev` 使用 `alxdev` 开发构建：先启动工作台，再异步执行 DSH 的 npm 安装、校验、打包与工作区释放。首次开发启动不要求 `runtime.zip` 已存在；准备完成后无需重启即可连接。日志位于 `internal/cli/resources/dsh/prepare.log`，失败不会退出工作台，可通过 `make dsh-runtime` 重试。刷新期间已有的完整程序继续可用。
 
 正式 `make build`、CI 和 Docker 构建仍等待打包成功；发布程序不在用户启动时运行 npm。
 
-源代码与锁文件位于 `resources/packages/dsh/`。`make dsh-runtime` 安装并验证 SDK 兼容接口及官方 Web 启动、认证和静态资源，然后通过 `scripts/pack-dsh.go` 生成 `resources/dsh/runtime.zip`。该归档作为资源嵌入 `alx`；没有归档的构建会失败，避免发布缺少 DSH 的程序。
+源代码与锁文件位于 `internal/cli/resources/packages/dsh/`。`make dsh-runtime` 安装并验证 SDK 兼容接口及官方 Web 启动、认证和静态资源，然后通过 `scripts/pack-dsh.go` 生成 `internal/cli/resources/dsh/runtime.zip`。该归档作为资源嵌入 `alx`；没有归档的构建会失败，避免发布缺少 DSH 的程序。
 
 全局环境中的 DSH 页面展示内置版、外部覆盖状态、当前 Node 和凭据来源。检查更新只向 npm 请求官方包的 latest 元数据。内置 DSH 与工作台一起升级，Docker 需要使用包含新版工作台的镜像，并保留工作区挂载。更新前备份工作区，尤其是旧版 settings.yaml 和 profiles。新版会迁移配置，回滚二进制不会撤销数据迁移。
 

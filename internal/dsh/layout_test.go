@@ -145,7 +145,7 @@ func TestProjectRelocationRetainsStorageAndSessions(t *testing.T) {
 }
 
 func TestBundledWorkspaceDSHInitializesSDK(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "resources"))
+	root, err := filepath.Abs(filepath.Join("..", "cli", "resources"))
 	if err != nil {
 		t.Fatal(err)
 	}
