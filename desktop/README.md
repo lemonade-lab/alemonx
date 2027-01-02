@@ -2,12 +2,15 @@
 
 桌面模块从 Wails v3.0.0 的 vanilla 模板改造。Wails 窗口加载随应用分发的 `alx` 工作台，复用仓库的 React 前端、HTTP API 和认证。浏览器部署仍使用仓库根目录的 `alx serve`。
 
+## 构建准备
+
+各平台需要 Go 1.26+、Node.js 和 Yarn Classic。在仓库根目录执行一次 `yarn --cwd frontend install --frozen-lockfile`。下方各平台命令均从仓库根目录开始。
+
 ## 在 macOS 构建
 
-准备 Go 1.26 或更新版本、Xcode 命令行工具、Node.js 和 Yarn。在仓库根目录安装前端依赖后进入桌面模块：
+安装 Xcode 命令行工具后执行：
 
 ```sh
-yarn --cwd frontend install --frozen-lockfile
 cd desktop
 sh build/darwin/package.sh
 open "bin/ALemonX Desktop.app"
@@ -27,7 +30,7 @@ open "bin/ALemonX Desktop.app" --args --workspace "/path/to/workspace" --port 17
 
 ## 构建 Windows x64
 
-在 macOS 或 Linux 上准备 Go 1.26+、Node.js、Yarn、zip、NSIS（`makensis`）以及 Wails v3.0.0 CLI。安装前端依赖后执行：
+在 macOS 或 Linux 上准备 zip、NSIS（`makensis`）以及 Wails v3.0.0 CLI。执行：
 
 ```sh
 cd desktop
@@ -38,11 +41,10 @@ wails3 task package:windows
 
 ## 构建 Linux
 
-在 Ubuntu 24.04 或具有 GTK4 和 WebKitGTK 6.0 的 Linux 上构建。安装 Go 1.26+、Node.js、Yarn 和构建依赖：
+在 Ubuntu 24.04 或具有 GTK4 和 WebKitGTK 6.0 的 Linux 上构建。安装构建依赖：
 
 ```sh
 sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
-yarn --cwd frontend install --frozen-lockfile
 sh desktop/build/linux/package.sh
 ```
 

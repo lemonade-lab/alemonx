@@ -1,9 +1,16 @@
-# ALemonX Android ARM64 启动验证
+# ALemonX Android ARM64
 
-在 X 仓库根目录执行 `./mobile/android/build.sh --run`。只构建时去掉
-`--run`。已有 APK 时用 `./mobile/android/run.sh` 重试安装并打开。
-手机需允许 USB 调试和 USB 安装，首次解压需约 3 GiB 可用空间。
-包名为 `com.alemonjs.x.mobile`，默认构建使用本机调试签名。
+手机开启 USB 调试和 USB 安装，首次解压预留约 3 GiB。以下命令均在仓库根目录运行。
+
+| 目标 | 命令 |
+| --- | --- |
+| 构建并在真机启动 | `./mobile/android/build.sh --run` |
+| 只构建调试包 | `./mobile/android/build.sh` |
+| 重装并启动已有 APK | `./mobile/android/run.sh` |
+
+调试包使用本机调试签名，包名为 `com.alemonjs.x.mobile`。打开后加载页自动检查环境，准备完成后进入[工作台](../../docs/user-manual.md)。
+
+只改 Java 或 Android 资源时，可用 `./mobile/android/build.sh --reuse-core --run` 复用已构建的核心。修改 Go、前端、内嵌模板或运行包后执行完整构建。
 
 ## 全新检出
 

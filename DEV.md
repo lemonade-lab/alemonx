@@ -1,6 +1,22 @@
-# 开发者
+# ALemonX 本地开发
 
-lefthook install
+[文档总览](docs/README.md) · [桌面版](desktop/README.md) · [Android](mobile/android/README.md)
+
+在仓库根目录准备 Go（见 [go.mod](go.mod)）、Node.js 24（与 CI 一致）、Yarn Classic 和 Make。使用 Lefthook 时运行 `lefthook install`。
+
+```sh
+yarn --cwd frontend install --frozen-lockfile
+make dev
+```
+
+另开终端运行 `make dev-fe` 启动 Vite。生产构建用 `make build`。
+
+| 检查 | 命令 |
+| --- | --- |
+| Go vet 与前端 lint | `make lint` |
+| Go 全量测试 / SQLite 测试 | `make test-all` / `make test-sqlite` |
+| API 契约与覆盖报告生成 | `make test-api` |
+| 多标签页事件协调 | `make test-sse` |
 
 ## Go 入口与构建
 

@@ -2,31 +2,17 @@
 
 > 中文版：[../mcp.md](../mcp.md)。
 
-ALemonX supports both standard MCP transports: **stdio** and **Streamable HTTP**. Both use JSON-RPC 2.0 and expose the same restricted set of Setup control tools to local AI clients such as Codex and Doubao.
+Choose STDIO to run `alx mcp` as a local child process. Use Streamable HTTP for a persistent workbench token and monitoring. Both transports use JSON-RPC 2.0. Run `command -v alx` to check the command path. Client, account and organization policies still apply.
 
 ## Client compatibility and verification scope
 
-| Client type | Recommended mode | What this project guarantees | Still required on the client side |
-| --- | --- | --- | --- |
-| Codex desktop | STDIO; Streamable HTTP form also works | Coverage of `initialize`, `notifications/initialized`, tool discovery, invocation, resource discovery/read, and both transports | Make sure `alx` is on a PATH Codex can launch; fill in the Token for HTTP. |
-| Doubao and similar desktop agents | Standard MCP command or HTTP form provided by the product | Same JSON-RPC, tools, and permission boundary as Codex | Select STDIO or Streamable HTTP in the MCP settings; the product's authorization UI is the client's responsibility. |
-| Other MCP clients | STDIO or Streamable HTTP | No vendor-private APIs; tool schemas, annotations, text results, and structuredContent are all standard MCP data | The client must support MCP 2025-06-18 or a compatible version and show real user confirmation. |
-
-"Support" means protocol interoperability, not that any third-party client bypasses its own account, admin policy, network policy, or human-confirmation mechanisms. Before starting, you can run `command -v alx` to confirm a stdio client can find the binary.
+The compatibility tests cover initialization, tool listing and calls, resource discovery and reads. Codex and other MCP clients can use either transport when the client exposes it. Each client controls its own authorization UI.
 
 ## Connection modes
 
 ### STDIO (recommended)
 
-`alx mcp` is launched by the AI client as a local child process; it does not reuse the browser session and does not listen on a network port. In Codex's "Connect to custom MCP" form:
-
-| Field | Value |
-| --- | --- |
-| Name | `alemonx` |
-| Type | `STDIO` |
-| Launch command | `alx` |
-| Arguments | `mcp` |
-| Environment (optional) | `MCP_ALLOWED_ROOTS=/path/to/your/robot` |
+Set the command to `alx`, the sole argument to `mcp` and the name to `alemonx`. No port is opened. The process does not inherit browser login.
 
 ### Streamable HTTP
 
@@ -40,6 +26,8 @@ Each account has one workbench HTTP key. The UI defaults new keys to diagnostics
 | Type | Streamable HTTP |
 | URL | HTTPS workbench URL plus `/mcp`, or `http://127.0.0.1:17391/mcp` locally |
 | Auth | `Bearer <connection token>` |
+
+For standalone `alx mcp-http`, set `MCP_TOKEN` and use it as the Bearer token. The default loopback port is 17391. Override it with `--mcp-port` or `MCP_PORT`. With account authentication enabled, the process also requires a super administrator session in `ALX_AUTH_TOKEN`.
 
 The endpoint implements the Streamable HTTP `POST /mcp` request/response mode; standalone SSE push streams do not apply to this control plane and `GET /mcp` is rejected with `405` per the spec. It validates `Origin`, protocol version, and the Bearer token. The dedicated listener remains bound to loopback.
 
@@ -78,14 +66,6 @@ Import paths are relative to the robot directory on the server, for example `imp
 
 ## Capability model
 
-| Layer | MCP capability | Purpose |
-| --- | --- | --- |
-| Context | `resources/list`, `resources/read` | Fetch `alemonjs://mcp/capabilities` to learn the available scope and boundaries first. |
-| System checks | Environment, updates, version, official ecosystem catalog | Give the agent current facts before creating, installing, or publishing. |
-| Read-only | Project status, file listing, reading source, local package list | Let the agent inspect before deciding whether to modify. |
-| Modify | Writing project files, creating projects | Every call must include `confirm: true`. |
-| Async operations | Start project operations, query tasks, list tasks | Install, build, and Git operations do not block the MCP connection. |
-
 All tools return both a text result and `structuredContent`, so clients can show results to the model and read fields reliably.
 
 The `alemonjs://mcp/capabilities` resource returns the workspace paths (`workspace.root`, `workspace.templates`, `workspace.bots`). When `alemonjs_create_project` is called without a custom save location, new projects are created in `<workspace>/bots/<project-name>` by default.
@@ -122,6 +102,8 @@ To restart one background process, select an `online` process from diagnostics. 
 
 `alemonjs_get_package_runtime_config` and `alemonjs_get_catalog_package_config` use `configured` to indicate whether values are present. Credential values are omitted, and MCP rejects direct reads of `alemon.config.yaml`.
 
+Use `alemonjs_get_catalog_document` with a resource ID in `source`. For project files, pass `root` and a relative `path` to `alemonjs_read_project_file`. After explicit confirmation, `alemonjs_write_project_file` takes the full `content` and `confirm: true`. The parent directory must exist. Use `alemonjs_list_project_tasks` to find task IDs, optionally filtered by `root`.
+
 ## Recommended agent workflow
 
 1. Read `alemonjs://mcp/capabilities`.
@@ -142,7 +124,7 @@ The project root must contain `package.json`. MCP may manage project source and 
 
 Development mode, NPM publishing, Git publishing, and Setup plugin operations are all controlled by explicit tools and `confirm: true`; NPM and Git publishing must also pass their preflight tools before execution. The confirmation field is emitted by the MCP client, so the client must provide a real user-confirmation UI; it must not be treated as an independent authorization system.
 
-These constraints live in the Go service layer, not in client hints. With `MCP_ALLOWED_ROOTS` set, the server resolves real paths before comparing boundaries to avoid symlink bypasses. If remote MCP access is ever needed in the future, the HTTP adapter must sit behind a gateway with OAuth, project-scope policy, audit logging, and rate limiting; the current local controller must not be exposed directly to the public internet.
+These constraints live in the Go service layer, not in client hints. With `MCP_ALLOWED_ROOTS` set, the server resolves real paths before comparing boundaries to avoid symlink bypasses
 
 The protocol implementation follows the [MCP 2025-06-18 tool specification](https://modelcontextprotocol.io/specification/2025-06-18/server/tools): it declares tool capabilities, tool metadata, and structured results, and keeps user confirmation authority over modifying operations.
 

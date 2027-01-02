@@ -2,33 +2,17 @@
 
 > 本页还有 [English version](en/mcp.md)。
 
-ALemonX 同时支持 MCP 的两种标准传输：**stdio** 和 **Streamable HTTP**。两者均使用 JSON-RPC 2.0，向 Codex、豆包等本机 AI 客户端开放同一组受限的 Setup 控制工具。
+本机客户端用 STDIO 启动 `alx mcp`；需要持久密钥和常驻监控时用流式 HTTP。两种方式均使用 JSON-RPC 2.0。启动前用 `command -v alx` 检查命令路径。客户端的账号、管理员策略与用户确认仍然生效。
 
 ## 客户端兼容性与验证范围
 
-| 客户端类别 | 推荐方式 | 本项目的保证 | 客户端侧仍需完成 |
-| --- | --- | --- | --- |
-| Codex 桌面端 | STDIO；也可用流式 HTTP 表单 | 覆盖 `initialize`、`notifications/initialized`、工具发现、调用、资源发现/读取及两种传输 | 确保 `alx` 在 Codex 可启动的 PATH；HTTP 时填写 Token。 |
-| 豆包等桌面 Agent | 该产品提供的标准 MCP 命令或 HTTP 表单 | 与 Codex 使用相同 JSON-RPC、工具和权限边界 | 在各自的 MCP 设置中选择 STDIO 或流式 HTTP；产品的授权 UI 由客户端负责。 |
-| 其它 MCP 客户端 | STDIO 或 Streamable HTTP | 不依赖厂商私有 API；工具 schema、annotations、文本结果与 structuredContent 均为标准 MCP 数据 | 客户端必须支持 MCP 2025-06-18 或兼容版本，并展示真实的用户确认。 |
-
-“支持”指协议互操作，不表示任一第三方客户端会绕过自身的账号、管理员策略、网络策略或人工确认机制。启动前可用 `command -v alx` 确认 STDIO 客户端能够找到二进制文件。
+验证范围包括初始化、列出及调用工具、发现和读取资源。Codex 等客户端按自身支持的传输方式配置，授权界面由客户端提供。
 
 ## 连接方式
 
 ### STDIO（推荐）
 
-`alx mcp` 由 AI 客户端作为本机子进程启动，不复用浏览器会话，也不监听网络端口。在 Codex 的“连接至自定义 MCP”表单中填写：
-
-| 字段 | 值 |
-| --- | --- |
-| 名称 | `alemonx` |
-| 类型 | `STDIO` |
-| 启动命令 | `alx` |
-| 参数 | `mcp` |
-| 环境变量（可选） | `MCP_ALLOWED_ROOTS=/你的/机器人目录` |
-
-### 流式 HTTP
+客户端名称填 `alemonx`，命令填 `alx`，参数只填 `mcp`。子进程不监听端口，也不复用浏览器会话。
 
 在 ALemonX 工作台打开「设置 → MCP」，每个已登录账户可以创建、撤销或重新生成自己的连接密钥。启用账户认证后，由超级管理员启动和停止 HTTP 服务。工作台会记住上次的启停选择。启动后，重启工作台会自动恢复服务。手动停止后，重启仍保持停止。服务运行时，在 MCP 客户端填入连接地址和自己的 Bearer 密钥。
 
@@ -42,6 +26,8 @@ ALemonX 同时支持 MCP 的两种标准传输：**stdio** 和 **Streamable HTTP
 | 类型 | `流式 HTTP` |
 | 地址 | 远程使用工作台 HTTPS 地址加 `/mcp`，本机可用 `http://127.0.0.1:17391/mcp` |
 | 认证 | `Bearer <连接令牌>` |
+
+单独运行 `alx mcp-http` 时，设置 `MCP_TOKEN` 并将它用作客户端的 Bearer 令牌。默认回环端口为 17391，可用 `--mcp-port` 或 `MCP_PORT` 修改。工作台已开启认证时，进程还需要通过 `ALX_AUTH_TOKEN` 取得超级管理员会话。
 
 工作台同域入口需要启用账户认证和 MCP，并由 HTTPS 反向代理保留 `/mcp` 路径及 `Authorization` 请求头。独立 MCP 监听仍绑定回环地址。客户端使用 `POST /mcp` 完成初始化和工具调用，有效密钥发起的独立 SSE 请求返回 `405`。
 
@@ -91,14 +77,6 @@ Git 版本查询读取已拉取的远程引用。需要最新引用时，在确�
 
 ## 能力模型
 
-| 层级 | MCP 能力 | 用途 |
-| --- | --- | --- |
-| 上下文 | `resources/list`、`resources/read` | 获取 `alemonjs://mcp/capabilities`，先了解可用范围与边界。 |
-| 系统检查 | 环境、更新、版本与官方生态目录 | 让 Agent 在创建、安装或发布前取得当前事实。 |
-| 只读 | 项目状态、文件列表、读取源码、本地包列表 | 让 Agent 先检查，再决定是否需要修改。 |
-| 修改 | 写入项目文件、创建项目 | 每次调用都必须带 `confirm: true`。 |
-| 异步操作 | 启动项目操作、查询任务、列出任务 | 安装、构建、Git 操作不会阻塞 MCP 连接。 |
-
 所有工具同时提供文本结果和 `structuredContent`，因此客户端既可向模型展示结果，也可稳定读取字段。
 
 `alemonjs://mcp/capabilities` 资源会返回工作区路径（`workspace.root`、`workspace.templates`、`workspace.bots`）。`alemonjs_create_project` 未指定自定义保存位置时，新项目默认创建在 `<workspace>/bots/<项目名>`。
@@ -146,6 +124,8 @@ Git 版本查询读取已拉取的远程引用。需要最新引用时，在确�
 
 `alemonjs_get_package_runtime_config` 和 `alemonjs_get_catalog_package_config` 用 `configured` 表示字段是否已有值。凭据值不会通过这些接口返回，MCP 也拒绝直接读取 `alemon.config.yaml`。
 
+用 `alemonjs_get_catalog_document` 的 `source` 指定资源 ID 读取生态文档。读取项目文件时，向 `alemonjs_read_project_file` 传入项目根目录 `root` 和相对路径 `path`。用户明确确认后，向 `alemonjs_write_project_file` 追加完整内容 `content` 和 `confirm: true`，父目录须已存在。用 `alemonjs_list_project_tasks` 查找任务 ID，可按 `root` 过滤。
+
 ## 推荐的 Agent 工作流
 
 1. 读取 `alemonjs://mcp/capabilities`。
@@ -168,7 +148,7 @@ Git 版本查询读取已拉取的远程引用。需要最新引用时，在确�
 
 开发模式、NPM 发布、GIT 发布和 Setup 插件操作均经过显式工具与 `confirm: true` 控制；其中 NPM 发布和 GIT 发布还应在对应的预检工具通过后再执行。确认字段由 MCP 客户端发出，因此客户端必须提供真实的用户确认界面，不能将它视为独立的授权系统。
 
-这些约束位于 Go 服务层，而不是依赖客户端提示。设置 `MCP_ALLOWED_ROOTS` 时，服务端会先解析真实路径再比较边界，避免符号链接绕过。未来如需接入远程 MCP，应将 HTTP adapter 放在带 OAuth、项目范围策略、审计日志和速率限制的网关之后；不能直接把当前本机控制器暴露到公网。
+这些约束位于 Go 服务层，而不是依赖客户端提示。设置 `MCP_ALLOWED_ROOTS` 时，服务端会先解析真实路径再比较边界，避免符号链接绕过。
 
 协议实现遵循 [MCP 2025-06-18 工具规范](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)：声明工具能力、工具元数据和结构化结果，并保持用户对修改性操作的确认权。
 

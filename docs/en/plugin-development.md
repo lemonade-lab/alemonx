@@ -1,10 +1,8 @@
 # ALemonX System Plugin Development and Integration
 
-> 中文版：[../plugin-development.md](../plugin-development.md)。
+> 中文版：[../plugin-development.md](../plugin-development.md)。 · [Documentation](../README.md)
 
-System plugins add **global local-machine management capabilities** to ALemonX (`alx`), such as network checks, system services, firewall rules, or Docker management. They are unrelated to robot projects; do not use them to implement a robot's commands, config pages, or bot app pages - those capabilities belong in robot plugins.
-
-This document is the complete integration guide for system plugins, covering: plugin structure, the `alx.json` manifest, the **communication protocol** (console page ↔ host ↔ runner), **all available APIs**, host capabilities and the `ALXHost` SDK, local service proxying, uploads, privileged operations and audit, source development sessions, publishing and installation, and the **system features and components in the workbench**.
+To extend the host machine, start with the three-file example below. Use a bot plugin for commands, account settings or an in-bot page. Only install trusted runners: a plugin can run local code and serves its UI on the workbench origin.
 
 ## Contents
 
@@ -26,19 +24,13 @@ This document is the complete integration guide for system plugins, covering: pl
 
 ## Positioning and boundaries
 
-- **System plugins**: provide system-level capabilities to `alx` itself; the UI is the plugin's own web frontend, which performs local operations through host-forwarded action APIs. Examples: `alemonx-network` (network/port forwarding/firewall) and `alemonx-docker` (Docker Compose management).
-- **Robot plugins**: provide commands, config pages, bot app pages, etc. for a specific AlemonJS robot, managed through the robot platform lifecycle. The two are completely separate; do not mix them.
 - **The UI is the plugin**: the manifest no longer declares `pages`/`actions`/`fields` - those "redundant configs" have been removed. A plugin's UI is its `web.root` static frontend, served same-origin by ALemonX; complex interactions are implemented in the plugin page itself.
 - **Discovery never executes plugin code**: listing, rendering, and enabling/disabling never run the runner; an isolated process starts only when an action is invoked.
-
-### Terminology
-
-The repository has three easily confused "embedded page" mechanisms; docs and code distinguish them with these names:
 
 | Name | Provider | Entry | Injected SDK | Capability boundary |
 | --- | --- | --- | --- | --- |
 | **Plugin Console** | alx serves the system plugin's static directory same-origin | `/api/v1/setup/plugins/web/<id>/` | `ALXHost` | action forwarding, host capabilities, privileged operations |
-| **Host WebView** | opened by a system plugin via `ALXHost.webview.open` | host-managed window | none (plain iframe) | plugin static resources or external http(s) URLs only; no host privileges |
+| **Host WebView** | `ALXHost.webview.open` | Plugin window or browser tab | `ALXHost` for local resources only | `resource` loads plugin files. `url` opens an HTTP(S) browser tab. |
 | **Bot App Page** | plugin page inside a robot package, proxied by alx | `/api/v1/robot/webview/<token>/<id>/` | `window.__alxWebview` | only the current robot's `./api/*` |
 
 The complete bot app page spec is in [Bot app page specification](bot-app-page.md).
@@ -399,7 +391,7 @@ Plugin pages do not need to implement their own window chrome or overlay compone
 
 ### webview.open: host-managed WebView windows
 
-Plugins do not need their own webview. `webview.open` validates the parameters, then asks the workbench to open a standard floating window (draggable, resizable, minimizable, maximizable - behaving like built-in windows) containing an iframe; multiple WebViews cascade automatically to avoid exact overlap:
+Use `resource` for a local plugin window with the host bridge. Use `url` for a new tab in the built-in browser. External pages have no host bridge.
 
 ```js
 // Open a static page from the plugin's own web root (same-origin, ALXHost auto-injected)
@@ -505,19 +497,21 @@ Timeouts: host receipts for `webview.*` and `ui.*` wait **60 seconds** (returns 
 A plugin can declare one or more **loopback HTTP services** (e.g. an embedded WebUI); the host exposes them through an authenticated same-origin proxy, and browsers never access the host/port directly:
 
 ```json
-"services": [{
-  "id": "webui",
-  "name": "管理界面",
-  "host": "127.0.0.1",
-  "port": 8080,
-  "basePath": "/",
-  "healthPath": "/health",
-  "embed": true,
-  "rewriteHtml": true,
-  "rewriteApiBase": true,
-  "sse": true,
-  "websocket": true
-}]
+{
+  "services": [{
+    "id": "webui",
+    "name": "管理界面",
+    "host": "127.0.0.1",
+    "port": 8080,
+    "basePath": "/",
+    "healthPath": "/health",
+    "embed": true,
+    "rewriteHtml": true,
+    "rewriteApiBase": true,
+    "sse": true,
+    "websocket": true
+  }]
+}
 ```
 
 | Field | Description |
@@ -541,7 +535,9 @@ Browser files do not belong in JSON parameters. After a plugin declares upload a
 - `files` (or `file`): one or more file fields.
 
 ```json
-"uploads": [{ "action": "upload", "maxBytes": 2147483648 }]
+{
+  "uploads": [{ "action": "upload", "maxBytes": 2147483648 }]
+}
 ```
 
 Host behavior: enforce the total size against `maxBytes` (request body cap 2 GiB + 1 MiB), stream to a temporary directory (basename/length/duplicate validation on filenames), run the corresponding runner action with `params: { stagingDir, destination }`, and clean up the staging content when the action finishes. **Plugins cannot treat arbitrary action parameters as local files**; uploads go through this dedicated channel.
@@ -551,15 +547,17 @@ Host behavior: enforce the total size against `maxBytes` (request body cap 2 GiB
 Operations that need system authorization are declared through `privilegedOperations`. The host only provides **authorization, process startup, progress, and audit**; action semantics and platform details belong to the plugin, and the host does not validate the runner's internal behavior.
 
 ```json
-"privilegedOperations": [{
-  "action": "firewall-set",
-  "runnerAction": "firewall-set",
-  "planAction": "plan",
-  "title": "启用或停用系统防火墙",
-  "description": "网络插件将按已确认的变更计划启用或停用系统防火墙。",
-  "authorization": "native",
-  "platforms": ["linux", "windows"]
-}]
+{
+  "privilegedOperations": [{
+    "action": "firewall-set",
+    "runnerAction": "firewall-set",
+    "planAction": "plan",
+    "title": "启用或停用系统防火墙",
+    "description": "网络插件将按已确认的变更计划启用或停用系统防火墙。",
+    "authorization": "native",
+    "platforms": ["linux", "windows"]
+  }]
+}
 ```
 
 | Field | Description |
@@ -644,18 +642,13 @@ Source plugins can also request `privilegedOperations`; the workbench clearly ma
 
 ## System features and components
 
-System plugins are not isolated scripts; they integrate with the workbench's whole "windowed" UI. Below are the plugin-related system features and components.
-
 ### System windows
 
 The workbench hosts system features in desktop windows ([DesktopWindow.tsx](../../frontend/src/components/DesktopWindow.tsx) and [SidebarWindow.tsx](../../frontend/src/components/SidebarWindow.tsx)). System features fall into two categories:
 
-- **Built-in features**: `plugins` (Plugin Center), `tasks` (Tasks), `environment` (Environment Check), `accounts` (Accounts). Plugins/tasks/environment use the sidebar `SidebarWindow`; the rest use a plain `DesktopWindow`.
 - **Plugin windows**: every installed plugin gets a `setup:<pluginId>` window whose title comes from the plugin `name`, icon from `navigation.icon`, and content is the console page (same-origin iframe).
 
 ### Plugin Center (SystemPluginCenter)
-
-The workbench "Plugins" feature has three views:
 
 - **Marketplace**: online curated catalog (`/setup/plugins/market`) listing Releases and assets; installable.
 - **Mine**: local plugin list with enable/disable, uninstall, version switch, cached version deletion, cache cleanup, and local archive upload/install.
@@ -678,7 +671,7 @@ Manifest `navigation` puts the plugin into the workbench's global function bar: 
 ### Other host system components
 
 - **Capability catalog**: `/api/v1/system/capabilities` returns availability and unavailability reasons per capability; the frontend uses it for degradation hints.
-- **Host WebView windows**: windows opened by a plugin via `webview.open` reuse the `DesktopWindow` shell (drag/resize/minimize/maximize) and are rendered by `PluginHostUi`.
+- **Host WebView windows**: windows opened by a plugin via `webview.open({ resource })` reuse the `DesktopWindow` shell (drag/resize/minimize/maximize) and are rendered by `PluginHostUi`.
 - **Global UI components**: `ui.alert`/`ui.message`/`ui.modal`/`ui.notification` are rendered uniformly by the parent workbench (reusing `Modal`, `ConfirmDialog`, and toast); plugin pages only pass data, keeping interaction consistent.
 - **Privileged status and audit**: `/api/v1/system/privileged/status` and `/audit` show privileged mode and the audit chain; the frontend calls `preflight` before triggering privileged operations to show title, description, and source type (release/development).
 - **Version and cache management**: version list, switch, delete, and cache cleanup UIs are all built on `/setup/plugins/<id>/versions`, `/switch`, `/cache`, etc.

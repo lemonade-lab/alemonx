@@ -1,10 +1,8 @@
 # ALemonX 系统插件开发与接入
 
-> 本页还有 [English version](en/plugin-development.md)。
+> 本页还有 [English version](en/plugin-development.md)。 · [文档导航](README.md)
 
-系统插件用于为 ALemonX（`alx`）增加**全局的本机管理能力**，例如网络检查、系统服务、防火墙规则或 Docker 管理。它与机器人项目无关；不要用它实现某个机器人的命令、配置页或机器人应用页——那些能力应作为机器人插件提供。
-
-本文档是系统插件的完整接入指南，覆盖：插件结构、`alx.json` 清单、**通讯协议**（面板页 ↔ 宿主 ↔ 执行器）、**全部可用接口**、宿主能力与 `ALXHost` SDK、本地服务代理、上传、特权操作与审计、源码开发会话、发布与安装，以及**工作台中的系统功能与系统组件**。
+给工作台增加本机管理能力时，先按快速开始准备清单、面板和执行器。为某个机器人添加命令或页面时，选择机器人插件。系统插件能运行本机代码，页面与工作台同源，只安装可信来源的包。
 
 ## 目录
 
@@ -26,19 +24,13 @@
 
 ## 定位与边界
 
-- **系统插件**：为 `alx` 本身提供系统级能力，界面是插件自己的 Web 前端，通过宿主转发的动作接口执行本机操作。示例：`alemonx-network`（网络/端口转发/防火墙）、`alemonx-docker`（Docker Compose 管理）。
-- **机器人插件**：为某个 AlemonJS 机器人提供命令、配置页、机器人应用页等，通过机器人平台的生命周期管理。两者完全分离，不要混用。
 - **界面即插件**：清单不再声明 `pages`/`actions`/`fields`——那些「多余配置」已移除。插件的界面就是它的 `web.root` 静态前端，由 ALemonX 同源托管；复杂交互在插件页面里自己实现。
 - **发现阶段永不执行插件代码**：列出、渲染、启用/停用都不运行执行器；只有调用动作时才启动独立进程。
-
-### 术语对照
-
-仓库中有三种容易混淆的「嵌入页面」机制，文档与代码按以下名称区分：
 
 | 名称 | 提供者 | 入口 | 注入 SDK | 能力边界 |
 | --- | --- | --- | --- | --- |
 | **系统面板页**（Plugin Console） | alx 同源托管系统插件的静态目录 | `/api/v1/setup/plugins/web/<id>/` | `ALXHost` | 动作转发、宿主能力、特权操作 |
-| **宿主 WebView**（Host WebView） | 系统插件通过 `ALXHost.webview.open` 打开 | 宿主管理窗口 | 无（普通 iframe） | 仅插件静态资源或外部 http(s) URL，无宿主特权 |
+| **宿主 WebView** | `ALXHost.webview.open` | 插件窗口或浏览器标签 | 仅本地资源有 `ALXHost` | `resource` 加载插件静态页，`url` 在内置浏览器打开 HTTP(S) 地址。 |
 | **机器人应用页**（Bot App Page） | 机器人包内的插件页面，alx 代理 | `/api/v1/robot/webview/<token>/<id>/` | `window.__alxWebview` | 仅当前机器人的 `./api/*` |
 
 机器人应用页的完整规范见[机器人应用页规范](bot-app-page.md)。
@@ -518,19 +510,21 @@ await window.ALXHost.ui.notification('my-status', {
 插件可以声明一个或多个**回环 HTTP 服务**（如内嵌 WebUI），宿主以认证同源代理暴露，浏览器从不直接访问其 host/port：
 
 ```json
-"services": [{
-  "id": "webui",
-  "name": "管理界面",
-  "host": "127.0.0.1",
-  "port": 8080,
-  "basePath": "/",
-  "healthPath": "/health",
-  "embed": true,
-  "rewriteHtml": true,
-  "rewriteApiBase": true,
-  "sse": true,
-  "websocket": true
-}]
+{
+  "services": [{
+    "id": "webui",
+    "name": "管理界面",
+    "host": "127.0.0.1",
+    "port": 8080,
+    "basePath": "/",
+    "healthPath": "/health",
+    "embed": true,
+    "rewriteHtml": true,
+    "rewriteApiBase": true,
+    "sse": true,
+    "websocket": true
+  }]
+}
 ```
 
 | 字段 | 说明 |
@@ -554,7 +548,9 @@ await window.ALXHost.ui.notification('my-status', {
 - `files`（或 `file`）：一个或多个文件字段。
 
 ```json
-"uploads": [{ "action": "upload", "maxBytes": 2147483648 }]
+{
+  "uploads": [{ "action": "upload", "maxBytes": 2147483648 }]
+}
 ```
 
 宿主行为：按 `maxBytes` 限制总大小（请求体上限 2 GiB + 1 MiB）、流式暂存到临时目录（文件名做 basename/长度/重复校验）、执行对应的 runner 动作并传入 `params: { stagingDir, destination }`，动作结束后清理暂存内容。**插件不能把任意动作参数当本地文件**，上传走专用通道。
@@ -564,15 +560,17 @@ await window.ALXHost.ui.notification('my-status', {
 需要系统授权的操作通过 `privilegedOperations` 声明。宿主只提供**授权、进程启动、进度与审计**；动作语义与平台细节由插件拥有，宿主不校验执行器内部行为。
 
 ```json
-"privilegedOperations": [{
-  "action": "firewall-set",
-  "runnerAction": "firewall-set",
-  "planAction": "plan",
-  "title": "启用或停用系统防火墙",
-  "description": "网络插件将按已确认的变更计划启用或停用系统防火墙。",
-  "authorization": "native",
-  "platforms": ["linux", "windows"]
-}]
+{
+  "privilegedOperations": [{
+    "action": "firewall-set",
+    "runnerAction": "firewall-set",
+    "planAction": "plan",
+    "title": "启用或停用系统防火墙",
+    "description": "网络插件将按已确认的变更计划启用或停用系统防火墙。",
+    "authorization": "native",
+    "platforms": ["linux", "windows"]
+  }]
+}
 ```
 
 | 字段 | 说明 |
@@ -657,18 +655,13 @@ Web UI ── POST /setup/plugins/<id>/actions
 
 ## 系统功能与系统组件
 
-系统插件不是孤立脚本，它接入工作台整套「窗口化」界面。以下是插件相关的系统功能与组件。
-
 ### 系统窗口
 
 工作台以桌面窗口承载系统功能（[DesktopWindow.tsx](../frontend/src/components/DesktopWindow.tsx) 与 [SidebarWindow.tsx](../frontend/src/components/SidebarWindow.tsx)）。系统功能分两类：
 
-- **内置功能**：`plugins`（插件中心）、`tasks`（任务）、`environment`（环境检查）、`accounts`（账户）。其中插件/任务/环境使用带侧栏的 `SidebarWindow`，其余用普通 `DesktopWindow`。
 - **插件窗口**：每个已安装插件生成 `setup:<pluginId>` 窗口，标题取自插件 `name`，图标取自 `navigation.icon`，内容为系统面板页（同源 iframe）。
 
 ### 插件中心（SystemPluginCenter）
-
-工作台「插件」功能提供三个视图：
 
 - **市场**：在线精选目录（`/setup/plugins/market`），列出 Release 与资产，可安装。
 - **我的**：本地插件列表，支持启用/停用、卸载、切换版本、删除缓存版本、缓存清理、上传本地压缩包安装。
@@ -691,7 +684,7 @@ Web UI ── POST /setup/plugins/<id>/actions
 ### 其他宿主系统组件
 
 - **能力目录**：`/api/v1/system/capabilities` 返回每项能力的可用性与不可用原因，前端据此做降级提示。
-- **宿主 WebView 窗口**：插件经 `webview.open` 打开的窗口复用 `DesktopWindow` 外壳（拖拽/缩放/最小化/最大化），由 `PluginHostUi` 渲染。
+- **宿主 WebView 窗口**：插件经 `webview.open({ resource })` 打开的窗口复用 `DesktopWindow` 外壳（拖拽/缩放/最小化/最大化），由 `PluginHostUi` 渲染。
 - **全局 UI 组件**：`ui.alert`/`ui.message`/`ui.modal`/`ui.notification` 由父工作台统一渲染（复用 `Modal`、`ConfirmDialog` 与 toast），插件页面只传数据，交互一致。
 - **特权状态与审计**：`/api/v1/system/privileged/status`、`/audit` 展示特权模式与审计链；前端在触发特权操作前调用 `preflight` 展示标题、描述与来源类型（release/development）。
 - **版本与缓存管理**：版本列表、切换、删除、缓存清理界面均基于 `/setup/plugins/<id>/versions`、`/switch`、`/cache` 等接口。

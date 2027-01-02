@@ -1,4 +1,4 @@
-# AlemonJS Setup — 项目约定
+# ALemonX — 项目约定
 
 ## 前端样式规矩
 

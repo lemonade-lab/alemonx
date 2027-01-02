@@ -1,5 +1,7 @@
 # ALemonX 机器人应用页规范
 
+[文档导航](README.md) · [系统插件](plugin-development.md) · [WebView 边界](webview-architecture.md)
+
 > 本页还有 [English version](en/bot-app-page.md)。
 
 Setup 会把当前机器人的插件页面嵌入后台。机器人应用页是插件自己的前端，不是 Setup 的管理页面，也不会获得系统命令、文件系统或 Setup 登录态。

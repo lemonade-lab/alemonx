@@ -1,5 +1,7 @@
 # ALemonX Bot App Page Specification
 
+[All docs](../README.md) · [System plugins](plugin-development.md) · [WebView boundaries (中文)](../webview-architecture.md)
+
 > 中文版：[../bot-app-page.md](../bot-app-page.md)。
 
 Setup embeds the current robot's plugin pages into the backend. A bot app page is the plugin's own frontend - not a Setup management page - and never receives system commands, filesystem access, or the Setup login state.

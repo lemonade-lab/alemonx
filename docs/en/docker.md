@@ -4,9 +4,9 @@
 
 The ALemonX Docker image bundles the workbench plus Node.js, Corepack, Git, and SSH clients, and can manage AlemonJS projects mounted at `/app/workspace` inside the container. It does not mount the Docker socket and never receives host sudo or desktop permissions.
 
-## Quick start
+Deploy a [release](../../README.en.md) with Compose. Keep the host port firewalled until you create the first administrator account.
 
-On Linux or macOS:
+## Quick start
 
 ```sh
 mkdir alx-docker && cd alx-docker
@@ -34,33 +34,43 @@ The container's `/app` directory is separate from the persistent `/app/workspace
 
 ## Configuration and data
 
-The most common `.env` variables:
-
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ALX_IMAGE` | `ccr.ccs.tencentyun.com/ningmengchongshui/alemonx:latest` | Default Tencent Cloud image; use `alemonx:local` for local builds. |
 | `ALX_PORT` | `17390` | Port exposed to the host. |
 | `ALX_CONTAINER_NAME` | `alx` | Container name shown by `docker ps`; customize for multi-instance deployments. |
-| `ALX_DEPLOYMENT` | `production` | Production mode: missing SQLite or local auth only prints reminders and does not block startup; an admin can be created from the setup guide. |
+| `ALX_DEPLOYMENT` | `production` | Startup continues if authentication is off. Unauthenticated event requests receive the viewer role. |
+| `ALX_PRIVILEGED_MODE` | `enabled` | Controls system operations inside the container. Use `disabled` to turn them off. The default Compose listener binds all interfaces, so `local` fails at startup. |
 
-Runtime data is not kept in a named volume but in host directories next to the compose file:
+## Operations and backups
+
+```sh
+sh docker-install.sh status
+sh docker-install.sh logs
+sh docker-install.sh restart
+sh docker-install.sh down
+```
+
+Run `sh docker-install.sh restart` on the host to pull the image and recreate the container. Use `pull` alone to download it for later.
 
 | Host directory | Container path | Contents |
 | --- | --- | --- |
 | `./data` | `/root` | Workbench state: accounts, config, SQLite, download caches |
 | `./workspace` | `/app/workspace` | Unified workspace: templates, robots, bundled tools, system plugins |
 
+Back up both directories before an upgrade, including any external bot folders. Keep both mounts when recreating the container. `docker compose down` leaves the two bind mounts on disk. Never use `privileged` or mount `/var/run/docker.sock` for routine deployment.
+
 Yarn Classic caches packages in `/root/cache/yarn`. Keep the same `./data` mount when replacing a container to reuse this cache. The old `/app/.yarn_cache` directory is not migrated automatically. Native modules may still need separate downloads or compilation.
 
-The unified workspace inside the container is `/app/workspace`: on first start the embedded templates are materialized into its `templates/` directory (editable and persisted on the host under `./workspace`), and new robots land in `bots/` by default. The built-in Yarn is materialized into `packages/yarn`; The Docker image provides `/usr/local/bin/pm2`. The workbench prefers an installed PM2 in the robot directory. System plugins installed from the workbench or `alx plugin install` are written only to `plugins/`; the image-level `/app/plugins` directory is consulted only for compatibility and has lower priority than workspace plugins. Every system plugin receives a persistent default data directory at `store/<plugin ID>/`, which survives container replacement; for example, the QQ plugin should save downloaded components, sessions, and configuration in `store/alemonx-qq/`.
-
-The container runs as root, so the mounted directories work out of the box without any `chown`/`chmod` on the host. On macOS, the only host-side requirement is letting Docker Desktop access the deployment directory (System Settings → Privacy & Security → Files and Folders, and Docker Desktop → Settings → Resources → File sharing).
+The unified workspace inside the container is `/app/workspace`: on first start the embedded templates are materialized into its `templates/` directory (editable and persisted on the host under `./workspace`), and new robots land in `bots/` by default. The built-in Yarn is materialized into `packages/yarn`; The Docker image provides `/usr/local/bin/pm2`.
 
 Do not switch the container to privileged for convenience, and do not mount `/var/run/docker.sock`. `docker compose down` does not delete `./data` or `./workspace`; only deleting these directories manually removes the data.
 
-## Daily operations
+For an MCP stdio connection, run `docker compose exec -T alx /app/alx mcp`; to restrict which projects it can manage, set `MCP_ALLOWED_ROOTS=/app/workspace`. [MCP setup](mcp.md)
 
 ### Optional DSH Secret
+
+[Secret migration and runtime layout (中文)](../webview-architecture.md#dsh-工作区目录与迁移)
 
 The workbench starts without a DSH key. To enable DSH, obtain `docker-compose.dsh.yml` from the same repository version (new installer runs download it automatically). Create a private `secrets/` directory and use an editor to store the key in `secrets/deepseek_api_key`; use directory mode `700` and file mode `600`. Do not put the key in shell commands, `.env`, Git, or the image.
 
@@ -68,32 +78,42 @@ Add `COMPOSE_FILE=docker-compose.yml:docker-compose.dsh.yml` to `.env` on Linux/
 
 The native release already embeds DSH. Its versioned programs, sessions and events live under `workspace/dsh/`. Preserve both `data/` and `workspace/`, and back up credentials separately. The image defaults to Node 24 LTS; explicitly selected persistent NVM versions remain supported. Python is image-managed and ignores native Python selection records on startup.
 
-With the overlay enabled, a missing host Secret file prevents Compose from creating the container. Create the file first or disable the overlay. DSH-only errors apply to empty or unreadable credentials inside an already running container.
+## Browser rendering and QQ
+
+The image includes Noto CJK, Emoji, Chromium and the Xvfb libraries for QQ/NapCat. Compose reserves 1 GiB of shared memory. The plugin downloads QQ and handles sign-in. The desktop view is loopback only; open it from an authenticated workbench. The root container uses `--no-sandbox` for Chromium and Electron. Only render trusted pages.
+
+The optional injection overlay below adds `SYS_PTRACE` and relaxes seccomp. Only enable it on hosts that need it.
 
 ```sh
-sh docker-install.sh status
-sh docker-install.sh logs
-sh docker-install.sh pull
-sh docker-install.sh restart
-sh docker-install.sh down
+docker compose -f docker-compose.yml -f docker-compose.snowluma.yml up -d
 ```
 
-Update the image with `pull` followed by `restart`; do not run `alx update` inside the container. Self-update inside a container cannot safely replace the read-only image layer.
+## Yunzai pre-seeded image
 
-For an MCP stdio connection, run `docker compose exec -T alx /app/alx mcp`; to restrict which projects it can manage, set `MCP_ALLOWED_ROOTS=/app/workspace`.
+`alemonx-yunzai` layers QQ, Finder (its current upstream release only ships a Linux amd64 asset), LoadYunzai, TRSS-Yunzai, Miao, Genshin, and Guoba over the base ALemonX image. QQ and Finder use ALX's formal Release installation and verification flow; the Yunzai-related repositories retain their `.git` directories for in-workspace updates. On first start it copies the seed into the persistent `workspace/` directory without overwriting an existing bot, plugin configuration, or QQ login state.
+
+Run **Docker alemonx Yunzai push** separately. Set `base_image_ref` to the full application image reference, including its tag or digest. The workflow publishes `alemonx-yunzai` with the workflow commit SHA and `latest`.
+
+```sh
+make docker-yunzai-build
+ALX_YUNZAI_IMAGE=alemonx-yunzai:local docker compose -f docker-compose.yml -f docker-compose.yunzai.yml up -d
+```
+
+```sh
+make docker-yunzai-buildx
+ALX_YUNZAI_VERSION=v1.2.3 make docker-yunzai-buildx-push
+```
 
 ## Building from a native Linux release
 
 The final runtime base must supply Node 24 LTS; the application build fails if an older base is used. Every target architecture runs an SDK initialization and persisted-session recovery check against the final runtime environment, without sending model prompts. Verification tools and temporary state are excluded from the final image.
 
-For the first build, or whenever Debian security updates, Chromium, or the QQ/NapCat system dependencies should be refreshed, manually publish `alemonbase` from the local Builder first:
+With the overlay enabled, a missing host Secret file prevents Compose from creating the container. Create the file first or disable the overlay. DSH-only errors apply to empty or unreadable credentials inside an already running container.
 
 ```sh
 docker login ccr.ccs.tencentyun.com
 ALX_BASE_VERSION=20260822 make docker-base-buildx-push
 ```
-
-Routine ALemonX builds reuse Tencent Cloud's `alemonbase` layer and do not run `apt-get update` or `apt-get upgrade` again:
 
 ```sh
 make docker-build
@@ -108,37 +128,11 @@ Buildx and GitHub Actions download `alx-linux-amd64.zip` or `alx-linux-arm64.zip
 
 To test unpublished code, `make docker-local-dev` builds the local base and application from the checkout and recreates the development container.
 
-The image ships Noto CJK and Emoji fonts plus **Chromium**, so Chinese text and emoji render correctly in robot image messages (jsxp) and browser automation with Puppeteer/Playwright works out of the box (no manual download). The container runs as root, so browser and QQ/NapCat Electron launches need `--no-sandbox`; the QQ plugin adds it automatically. The image size grows noticeably (Chromium adds roughly 500 MB).
-
-It also preinstalls the Linux runtime required by QQ/NapCat: Xvfb, XKB, GTK/NSS/GBM, audio, CUPS, and X11 libraries. Compose reserves 1 GiB for `/dev/shm`, avoiding the small Docker default that can crash Electron renderers. Installing the QQ plugin therefore does not need the privileged “prepare QQ login runtime” action; the plugin still downloads QQ/NapCat and starts its isolated Xvfb display and login flow.
-
-## Yunzai pre-seeded image
-
-`alemonx-yunzai` layers QQ, Finder (its current upstream release only ships a Linux amd64 asset), LoadYunzai, TRSS-Yunzai, Miao, Genshin, and Guoba over the base ALemonX image. QQ and Finder use ALX's formal Release installation and verification flow; the Yunzai-related repositories retain their `.git` directories for in-workspace updates. On first start it copies the seed into the persistent `workspace/` directory without overwriting an existing bot, plugin configuration, or QQ login state.
-
-Run **Docker alemonx Yunzai push** separately. Set `base_image_ref` to the full application image reference, including its tag or digest. The workflow publishes `alemonx-yunzai` with the workflow commit SHA and `latest`.
-
-Build and run it locally:
-
-```sh
-make docker-yunzai-build
-ALX_YUNZAI_IMAGE=alemonx-yunzai:local docker compose -f docker-compose.yml -f docker-compose.yunzai.yml up -d
-```
-
-For multi-platform validation or publishing:
-
-```sh
-make docker-yunzai-buildx
-ALX_YUNZAI_VERSION=v1.2.3 make docker-yunzai-buildx-push
-```
-
 ## Publishing and build boundary
-
-The application image can be released manually through the GitHub Actions **Docker alemonx push** workflow. On the repository's **Actions** page, choose the workflow and select **Run workflow**, then enter the Tencent Cloud TCR/CCR registry domain, namespace, login username, and password or access token. The form defaults to the current Tencent Cloud registry and also accepts a custom Tencent Cloud registry domain. The workflow masks the password in logs; however, GitHub Actions manual forms have no password field type, so it may be retained in workflow-run metadata. Use it only in trusted repositories. The workflow builds for `linux/amd64` and `linux/arm64` and publishes `alemonx` with the latest stable release tag and `latest`. Publish the binaries and checksum list before building the image.
 
 Run **Docker alemonbase push** to publish `alemonbase` with the workflow commit SHA and `latest`.
 
-The base image is still built manually by the local Builder. Once `alemonbase` is published to Tencent Cloud, either GitHub Actions or the isolated Buildx builder can read it and build the multi-platform application image:
+Use `build_only` for validation without publishing. The base and app image workflows are separate. Before pushing, verify the registry, namespace, credentials and target version in [Actions](../../.github/workflows/).
 
 ```sh
 # Validate the application image only
